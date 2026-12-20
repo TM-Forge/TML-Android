@@ -290,6 +290,89 @@ pub fn translate_shadow(
     translate(vertex, fragment, Target::Buffers, Some(inputs), true)
 }
 
+/// Splits game-supplied gbuffers declarations (`GbuffersInputs::declarations`) into the
+/// header text and the loose `uniform` statements among them. The header is already GLSL 450,
+/// where a loose uniform needs a binding: these travel in the program's uniform block beside
+/// the pack's own, so `uniform int count;` becomes `("count", "int")` and an array `vec4[4]`.
+fn split_loose_uniforms(declarations: &str) -> (String, Vec<(String, String)>) {
+    fn significant(t: &&str) -> bool {
+        !t.trim().is_empty()
+    }
+    let mut header = String::new();
+    let mut uniforms = Vec::new();
+    let mut start = 0usize;
+    let mut depth = 0i32;
+    let flush = |stmt: &str, header: &mut String, uniforms: &mut Vec<(String, String)>| {
+        let tokens: Vec<&str> = crate::macros::lex(stmt)
+            .into_iter()
+            .filter(significant)
+            .collect();
+        let loose = tokens
+            .first()
+            .is_some_and(|t| *t == "uniform")
+            && tokens.len() >= 3
+            && !tokens.iter().any(|t| *t == "layout")
+            && !scan::is_sampler_type(tokens[1])
+            && !tokens[1].contains("image");
+        if !loose {
+            header.push_str(stmt);
+            return;
+        }
+        let ty = tokens[1];
+        let mut declarators: Vec<String> = Vec::new();
+        let mut cur = String::new();
+        for &t in &tokens[2..] {
+            match t {
+                ";" => break,
+                "," => {
+                    if !cur.is_empty() {
+                        declarators.push(std::mem::take(&mut cur));
+                    }
+                }
+                "[" | "]" => cur.push_str(t),
+                _ => cur.push_str(t),
+            }
+        }
+        if !cur.is_empty() {
+            declarators.push(cur);
+        }
+        for d in declarators {
+            let (name, array) = match d.split_once('[') {
+                Some((n, rest)) => (n, format!("[{rest}")),
+                None => (d.as_str(), String::new()),
+            };
+            uniforms.push((name.to_owned(), format!("{ty}{array}")));
+        }
+    };
+    for (i, c) in declarations.char_indices() {
+        match c {
+            '{' => depth += 1,
+            '}' => {
+                depth -= 1;
+                // A function's body ends at its `}` with no `;` after it, so the next
+                // statement would otherwise be glued to it and never split: flush here when
+                // the `;` is not coming (buffer blocks and structs end `};`).
+                if depth == 0 {
+                    let rest = declarations[i + 1..].trim_start();
+                    if !rest.starts_with(';') {
+                        flush(&declarations[start..=i], &mut header, &mut uniforms);
+                        start = i + 1;
+                    }
+                }
+            }
+            ';' if depth == 0 => {
+                flush(&declarations[start..=i], &mut header, &mut uniforms);
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    if start < declarations.len() {
+        header.push_str(&declarations[start..]);
+    }
+    (header, uniforms)
+}
+
 /// The matrices of the compatibility profile in a gbuffers-style program, from the frame's.
 const GBUFFERS_MATRICES: &str = "    hz_ModelViewMatrix = gbufferModelView;\n    \
      hz_ProjectionMatrix = gbufferProjection;\n    \
@@ -331,6 +414,9 @@ fn translate(
     } else {
         GBUFFERS_MATRICES.to_owned()
     };
+    // Game-supplied declarations may hold loose uniforms (dynamic lights): split them out so
+    // they join the program's uniform block instead of sitting unbindable in the header.
+    let declarations = gbuffers.map(|g| split_loose_uniforms(&g.declarations));
     // The pack's own depth, before our `main` is appended (the one `far_depth` may set): a pack
     // that writes `gl_FragDepth` cannot be followed by the game's depth prepass (`writes_depth`).
     // `gl_FragDepthEXT` (the `GL_EXT_frag_depth` spelling) is a distinct identifier to the scan.
@@ -439,6 +525,11 @@ fn translate(
         }
         for (name, ty) in &stage.samplers {
             samplers.insert(name.clone(), ty.clone());
+        }
+    }
+    if let Some((_, extra)) = &declarations {
+        for (name, ty) in extra {
+            uniforms.insert(name.clone(), ty.clone());
         }
     }
     if gbuffers.is_some() {
@@ -587,8 +678,10 @@ fn translate(
                 writeln!(h, "{decl}").unwrap();
             }
         }
-        if let (Some(inputs), ShaderStage::Vertex) = (gbuffers, stage.kind) {
-            h.push_str(&inputs.declarations);
+        if let (Some(_), ShaderStage::Vertex) = (gbuffers, stage.kind) {
+            if let Some((decls, _)) = &declarations {
+                h.push_str(decls);
+            }
             h.push('\n');
             if let Some(at) = prepass_uv {
                 writeln!(h, "layout(location = {at}) out vec2 hz_prepass_uv;").unwrap();
@@ -1880,6 +1973,95 @@ mod tests {
                 .iter()
                 .any(|u| u.name == "textureMatrix" && u.ty == "mat4")
         );
+    }
+
+    /// Loose uniforms in the game's vertex declarations (dynamic lights) join the program's
+    /// uniform block, with arrays kept as arrays; other declarations stay in the header.
+    #[test]
+    fn game_declaration_uniforms_join_the_uniform_block() {
+        let vertex = "#version 330 compatibility\nvoid main() { gl_Position = ftransform(); }\n";
+        let fragment = "#version 330 compatibility\nout vec4 color;\n\
+                        void main() { color = vec4(1.0); }";
+        let files = [
+            ("shaders/gbuffers_terrain.vsh", vertex),
+            ("shaders/gbuffers_terrain.fsh", fragment),
+        ];
+        let pack = Pack::from_zip_bytes("declaration-uniforms.zip", zip(&files)).unwrap();
+        let macros = Macros::standard();
+        let inputs = GbuffersInputs {
+            declarations: "layout(location = 0) in vec3 hz_v_pos;\n\
+                           uniform int horizonDynamicLightCount;\n\
+                           uniform vec4 horizonDynamicLight0;\n\
+                           uniform vec4 horizonDynamicLight1[2];\n"
+                .to_owned(),
+            body: "    hz_Vertex = vec4(hz_v_pos, 1.0);\n    \
+                   hz_MultiTexCoord1.x = float(horizonDynamicLightCount) + \
+                   horizonDynamicLight0.x + horizonDynamicLight1[1].x;\n"
+                .to_owned(),
+            ..Default::default()
+        };
+        let p = translate_gbuffers(
+            &preprocess(&pack, "gbuffers_terrain.vsh", &macros),
+            &preprocess(&pack, "gbuffers_terrain.fsh", &macros),
+            Target::Buffers,
+            &inputs,
+        )
+        .unwrap();
+        let uniforms: Vec<(&str, &str)> = p
+            .interface
+            .uniforms
+            .iter()
+            .map(|u| (u.name.as_str(), u.ty.as_str()))
+            .collect();
+        assert!(uniforms.contains(&("horizonDynamicLightCount", "int")));
+        assert!(uniforms.contains(&("horizonDynamicLight0", "vec4")));
+        assert!(uniforms.contains(&("horizonDynamicLight1", "vec4[2]")));
+    }
+
+    /// A helper function in the declarations ends at `}`, with no `;`: the loose uniforms
+    /// after it must still be split out, or they stay in the header and naga refuses them
+    /// (the entities' `at_velocity` helper sits before the dynamic lights).
+    #[test]
+    fn game_declaration_uniforms_after_a_function_join_the_uniform_block() {
+        let vertex = "#version 330 compatibility\nvoid main() { gl_Position = ftransform(); }\n";
+        let fragment = "#version 330 compatibility\nout vec4 color;\n\
+                        void main() { color = vec4(1.0); }";
+        let files = [
+            ("shaders/gbuffers_terrain.vsh", vertex),
+            ("shaders/gbuffers_terrain.fsh", fragment),
+        ];
+        let pack = Pack::from_zip_bytes("declaration-function-uniforms.zip", zip(&files)).unwrap();
+        let macros = Macros::standard();
+        let inputs = GbuffersInputs {
+            declarations: "uint hz_vi;\n\
+                           vec3 hz_helper(mat4 view) {\n    \
+                               if (hz_vi == 0u) return vec3(0.0);\n    \
+                               return (view * vec4(1.0)).xyz;\n\
+                           }\n\
+                           uniform int horizonDynamicLightCount;\n\
+                           uniform vec4 horizonDynamicLight0;\n"
+                .to_owned(),
+            body: "    hz_Vertex = vec4(hz_helper(gbufferModelView), 1.0);\n    \
+                   hz_MultiTexCoord1.x = float(horizonDynamicLightCount) + \
+                   horizonDynamicLight0.x;\n"
+                .to_owned(),
+            ..Default::default()
+        };
+        let p = translate_gbuffers(
+            &preprocess(&pack, "gbuffers_terrain.vsh", &macros),
+            &preprocess(&pack, "gbuffers_terrain.fsh", &macros),
+            Target::Buffers,
+            &inputs,
+        )
+        .unwrap();
+        let uniforms: Vec<(&str, &str)> = p
+            .interface
+            .uniforms
+            .iter()
+            .map(|u| (u.name.as_str(), u.ty.as_str()))
+            .collect();
+        assert!(uniforms.contains(&("horizonDynamicLightCount", "int")));
+        assert!(uniforms.contains(&("horizonDynamicLight0", "vec4")));
     }
 
     #[test]

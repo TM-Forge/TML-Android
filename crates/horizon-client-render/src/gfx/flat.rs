@@ -112,12 +112,16 @@ pub struct Flat {
     origins: wgpu::Buffer,
     origin_capacity: u64,
     origin_data: Vec<[f32; 4]>,
+    /// The origins last written to `origins`, to skip unchanged uploads.
+    submitted_origins: Vec<[f32; 4]>,
     /// The frame's index list.
     pub indices: wgpu::Buffer,
     index_capacity: u64,
     ranges: wgpu::Buffer,
     range_capacity: u64,
     range_data: Vec<Range>,
+    /// The ranges last written to `ranges`, to skip unchanged uploads.
+    submitted_ranges: Vec<Range>,
     /// Solid index ranges from the last submitted flat frame.
     quad_ranges: Vec<Range>,
     quad_ranges_submitted: bool,
@@ -501,6 +505,7 @@ impl Flat {
             origins: buffer(device, "Section origins by id", 16, storage_usage),
             origin_capacity: 1,
             origin_data: Vec::new(),
+            submitted_origins: Vec::new(),
             indices: buffer(
                 device,
                 "Flat section indices",
@@ -511,6 +516,7 @@ impl Flat {
             ranges: buffer(device, "Flat section ranges", 16, storage_usage),
             range_capacity: 1,
             range_data: Vec::new(),
+            submitted_ranges: Vec::new(),
             quad_ranges: Vec::new(),
             quad_ranges_submitted: false,
             segments: Vec::new(),
@@ -605,6 +611,8 @@ impl Flat {
         self.free_ids.clear();
         self.next_id = 0;
         self.quad_ranges_submitted = false;
+        self.submitted_origins.clear();
+        self.submitted_ranges.clear();
     }
     pub fn submitted(&mut self) {
         self.quad_ranges_submitted = !self.quad_ranges.is_empty();
@@ -669,17 +677,20 @@ impl Flat {
                 self.origin_capacity * 16,
                 wgpu::BufferUsages::STORAGE,
             );
+            self.submitted_origins.clear();
             for page in self.pages.iter_mut().flatten() {
                 page.group = None;
             }
         }
-        if !self.origin_data.is_empty() {
+        if !self.origin_data.is_empty() && self.origin_data != self.submitted_origins {
             uploads.buffer(
                 encoder,
                 &self.origins,
                 0,
                 bytemuck::cast_slice(&self.origin_data),
             );
+            self.submitted_origins.clear();
+            self.submitted_origins.extend_from_slice(&self.origin_data);
         }
         let Plan {
             phase1_calls,
@@ -725,6 +736,7 @@ impl Flat {
                 self.range_capacity * 16,
                 wgpu::BufferUsages::STORAGE,
             );
+            self.submitted_ranges.clear();
         }
         if total > self.index_capacity {
             self.index_capacity = total.next_power_of_two();
@@ -753,12 +765,16 @@ impl Flat {
             self.quad_ranges.extend_from_slice(quad_ranges);
         }
         self.quad_ranges_submitted = false;
-        uploads.buffer(
-            encoder,
-            &self.ranges,
-            0,
-            bytemuck::cast_slice(&self.range_data),
-        );
+        if self.range_data != self.submitted_ranges {
+            uploads.buffer(
+                encoder,
+                &self.ranges,
+                0,
+                bytemuck::cast_slice(&self.range_data),
+            );
+            self.submitted_ranges.clear();
+            self.submitted_ranges.extend_from_slice(&self.range_data);
+        }
         // Phase 2's calls start empty, each at the start of its room.
         self.phase2_call_data.clear();
         self.phase2_call_data.extend(

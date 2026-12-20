@@ -980,8 +980,10 @@ impl FrameUniforms {
                 "viewHeight" => Value::f(&[size[1] as f32]),
                 "aspectRatio" => Value::f(&[aspect]),
                 "near" => Value::f(&[0.05]),
-                // The chunk render distance, not the distant terrain's reach.
-                "far" => Value::f(&[frame.detail_distance]),
+                // The furthest terrain the frame draws: the distant terrain's reach with LOD on,
+                // the streaming radius otherwise. Packs scale their fog by it, so it must cover
+                // the LOD mesh too; `detail_distance` stays the streamed chunks' radius.
+                "far" => Value::f(&[frame.distance]),
                 "rainStrength" => Value::f(&[inputs.rain]),
                 "wetness" => Value::f(&[self.wetness]),
                 "thunderStrength" => Value::f(&[inputs.thunder]),
@@ -2324,6 +2326,24 @@ pub(super) mod initial_history_tests {
         assert_eq!(int(&u, index("entityId").unwrap()), 0);
         assert_eq!(int(&u, index("fogMode").unwrap()), 0);
         assert_eq!(int(&u, index("fogShape").unwrap()), -1);
+    }
+
+    /// `far` is the furthest terrain the frame draws: with LOD on it is the LOD reach
+    /// (`distance`), past the streamed chunks (`detail_distance`), so the pack's own fog and
+    /// sky haze cover the distant mesh instead of ending at the streamed world.
+    #[test]
+    fn far_reaches_the_lod_terrain() {
+        let hud = HudBatch::new([800, 450]);
+        let mut f = frame(&hud);
+        f.detail_distance = 12.0 * 16.0;
+        f.distance = 128.0 * 16.0;
+        let mut u = FrameUniforms::default();
+        u.update(&f, &PackInputs::default(), [800, 450]);
+        assert_eq!(float(&u, "far")[0], f.distance);
+        // Without LOD the two are the same, so `far` is unchanged.
+        f.distance = f.detail_distance;
+        u.update(&f, &PackInputs::default(), [800, 450]);
+        assert_eq!(float(&u, "far")[0], f.detail_distance);
     }
 
     /// Iris 1.11.7, read back with a probe pack in gbuffers_terrain and in deferred, in a cave

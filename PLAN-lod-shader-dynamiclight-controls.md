@@ -1,6 +1,6 @@
 # แผนงาน: LOD, ปรับปรุง shader (ใบไม้หนาแบบ vanilla), Dynamic light เปิดเป็นค่าเริ่มต้น และถอดระบบ JoyControl
 
-> **สถานะ:** ร่างแผนเพื่อทบทวนและอนุมัติ (ยังไม่เริ่มแก้โค้ด)
+> **สถานะ:** ลงโค้ดครบทั้ง 5 งานแล้วใน `work/TML-Android` (commit ภายในเครื่อง ยังไม่ push/deploy) — ข้อที่ต้องวัดบนเครื่องจริง (FPS/1% low/ภาพเทียบ) ยังไม่ได้วัด ดู §9
 > **ที่เก็บโค้ด:** `work/TML-Android` (fork ของ TML / Horizon — Minecraft Java 26.3 บน Rust)
 > **อ้างอิงที่ศึกษา:** <https://github.com/starling-client/starling> และ release `v0.9.3` (17 ธ.ค. 2026)
 > **หลักการ:** ไม่มีงานไหนแตะ `work/Mod` (ฝั่งเซิร์ฟเวอร์) และไม่มีงานไหน deploy อะไรเองโดยไม่สั่ง
@@ -367,3 +367,99 @@
 | default dynamic light ทำเครื่องต่ำตก FPS | วัดก่อน + ย้อน `MAX` หรือระยะแสงได้โดยไม่ต้องปิดระบบ |
 | งาน 1 (dynamic light) เพิ่มต้นทุน fragment แล้วไปกินผลของงาน 3 (ความลื่น) | วัดทั้งสองงานบนตาราง baseline เดียวกัน ห้ามวัดแยกคนละรอบ |
 | แก้ใบไม้ผิดจุด (แก้แล้วไม่หาย) | บันทึกค่า 6 ตัวแปรทุกครั้งที่ถ่ายภาพเทียบ |
+
+
+---
+
+## 9. สถานะงานและหลักฐาน (อัปเดต 20 ธ.ค. 2026)
+
+### 9.1 commit ทั้งหมดในเครื่อง (ยังไม่ push)
+
+| งาน | commit | ข้อความ |
+|---|---|---|
+| 5 | `9e0ae19` | controls: remove alternate joystick style and migrate layouts to MCPE |
+| 1 | `e867d80` | extras: enable dynamic lights by default and migrate old files once |
+| 2 | `4a090a8` | terrain: match vanilla 0.1 cutout alpha for thick leaves |
+| — | `e3318f2` | docs: note removal of the alternate touch control style in release notes |
+| 4 | `c595207` | lod: port kept tiles, zoom aim, return, detail budget and thread sizing from starling |
+| 4 | `3f6665c` | extras: add lodZoomDetail key and wire zoom aim into the far plan |
+| 4 | `7a94aa5` | graphics: enable far terrain and entity culling on mobile defaults and expose LOD rows |
+| 3 | `433a5e9` | flatten: skip re-uploading unchanged section origins and ranges |
+
+### 9.2 งาน 1 — Dynamic light เปิดเป็นค่าเริ่มต้น
+
+- `Extras::VERSION = 1`, `dynamic_lights: true` เป็นค่าเริ่มต้น
+- migration ครั้งเดียว: ไฟล์ที่ไม่มี `version` ถูกสวิตช์ `dynamicLights` เป็น true หนึ่งครั้งแล้วเขียน `version:1`; `version:1` ที่ผู้ใช้ตั้ง `dynamicLights:false` เองยังเป็น false
+- `serialize()` เขียน `version`; tooltip ใน `en_us.json` ขึ้นต้น "On by default."; `ROADMAP.md` อัปเดตแล้ว
+- ทดสอบ: `extras::tests` 7 passed (รวม round-trip ของ `lodZoomDetail` และ migration)
+- ยังไม่ได้ทำ/วัด: FPS เครื่อง mid/low-end ตอนถือคบไฟ; ไฟล์ภาษาอื่นนอกจาก `en_us.json` ยังใช้ข้อความ tooltip เดิม (fallback เป็นอังกฤษ)
+
+### 9.3 งาน 2 — ใบไม้หนาแบบ vanilla (shader ของ TML เอง)
+
+- `terrain.wgsl`: เปลี่ยน alpha test จาก `0.5` เป็น `CUTOUT_ALPHA: f32 = 0.1` ที่จุด discard ทั้ง 4 จุด (ตรงกับ vanilla `terrain.fsh`) และคงบิต 15 ของ layer สำหรับใบไม้ทึบ (forceOpaque) ไว้
+- path ของ shader pack ถูกถอด/ทำให้ inert ไปก่อนหน้านี้แล้ว (`275e351`, `fc892c8`, `ba8f1fe`, `95a50aa`, `ad71ea0`); ตัวเลือก `cutout_leaves`/`leaf_culling` และ preset ไม่ถูกแก้ในงานนี้
+- ยังไม่ได้ทำ/วัด: ภาพเทียบ 4 ชุด {ใกล้, ไกล} × {Performance, Quality} เทียบ vanilla บนเครื่องจริง — ไม่มี baseline/after image ในสภาพแวดล้อมนี้
+
+### 9.4 งาน 3 — ปรับ shader TML ให้ลื่นที่สุด
+
+**ทำแล้ว (ความเสี่ยงต่ำ ไม่ rewrite shader):**
+
+- P2.7: `apply_mobile_defaults` ตั้ง `entity_culling = EntityCullingMode::Asynchronous` ทุก tier ของมือถือ (ค่า default เดสก์ท็อปยังเป็น `Off`)
+- P2.8: `gfx.rs` + `gfx/flat.rs` — เก็บสำเนา `origins`/`origin_data`/`range_data` ที่ส่งขึ้น GPU ล่าสุด แล้วข้าม `uploads.buffer` เมื่อข้อมูลเฟรมนี้ไม่เปลี่ยน (บังคับส่งใหม่เมื่อ buffer ถูกสร้างใหม่/`clear()`)
+- ตรวจสถานะของที่เหลือในแผนแล้ว **ไม่ต้องแก้เพิ่มหรือถูกตัดสินไปแล้วในประวัติ repo**:
+  - `5874019` ล็อก Present Mode เป็นอัตโนมัติตาม surface, Frame Pacing เป็น Efficient, Graphics API เป็น Vulkan (ยังมี fallback OpenGL ตอน init ล้มเหลว), ถอด FXAA/TAA/TAA upscaling และแถว UI ออก
+  - `resolution_scale` ยังเป็นตัวเลือกผู้เล่น (มือถือ default 100%), `FrameGeneration::ALL` มีแค่ `Off` (FSR 3.1 ยังไม่เปิดขาย — ยังไม่มีผลวัด input lag/1% low)
+  - ระบบ shader pack ถูกถอด/inert → งาน shader variant/คอมไพล์ทีละโปรแกรมของ starling ไม่เข้าเงื่อนไข
+  - `terrain.wgsl`: `discard` ของ cutout เกิดก่อน `solid_finish` (แสง emission/fog); `dynamic_block_light` วนตาม `globals.time.z` (0 เมื่อ dynamic light ปิด) สูงสุด 16 แหล่งต่อ vertex — **ไม่ได้แก้ shader เพิ่ม** เพราะไม่มีผลวัดรองรับ
+- ทดสอบ: `graphics::tests` 13 passed; `extras::tests` 7 passed; `lod::tests` 46 passed / 4 ignored
+- ปัญหาเดิมของ snapshot ที่ยังค้าง (ไม่ใช่จากงานนี้): `cargo test` ทั้ง crate คอมไพล์ไม่ผ่านเพราะขาด `gfx/pack_material_tests.rs` / `gfx/pack_paged_maps_tests.rs` (อ้างใน `gfx/pack_post.rs`) และเทสต์เก่าหลายตัวเรียก API เก่า (`section_visibility`, `GuiScale`, `mesher::packed`, `TerrainSource`, `test_gpu`, `Light::from_slice`, `Chunk::from_sections`); `graphics_ui::tests` ล้ม 4 ตัวจากของเดิม (BlueMap ถูกลบ, ป้าย Leaf Culling เปลี่ยนชื่อ, ตารางภาษา de_de ขาดข้อความเดิม) — ตรวจ lod/graphics/extras โดยปิดโมดูลเทสต์ที่พังชั่วคราวแล้ว revert กลับหมด (working tree สะอาด)
+
+**ยังไม่ได้วัด (ต้องมีเครื่องจริง):**
+
+| ตัวชี้วัด | สถานะ |
+|---|---|
+| FPS เฉลี่ย / 1% low / frame-time deviation เทียบ baseline (≥ 2 สเปก, 3 สถานการณ์) | ไม่มีข้อมูล |
+| เวลาต่อพาส (World/Flatten/Hand/Post/HUD) ก่อน/หลัง | ใช้ตัวเลขเดิมใน `FPS_PLAN.md` เท่านั้น ยังไม่มีการวัดใหม่ |
+| จำนวน draw/เวลา GPU จาก entity culling และการข้าม upload | ไม่มีข้อมูล |
+| ต้นทุน dynamic light ตอนเปิดเป็นค่าเริ่มต้นต่อ fragment/vertex | ไม่มีข้อมูล |
+| ภาพยืนยันหน้าตาไม่เปลี่ยน | ไม่มีภาพ |
+
+### 9.5 งาน 4 — LOD: พอร์ตจาก starling v0.9.3
+
+**พอร์ตแล้ว (ทีละจุดจากแท็ก `v0.9.3`):**
+
+- `lod/kept.rs` เหมือน starling ทุกไบต์ (ตรวจ `diff` = 0): kept-tile cache, budget, คืน tile ตามลำดับ finest-first
+- `ZoomAim` (`MAX_ZOOM_BOOST = 3`, `ZOOM_YAW_STEP = 5.0`, `covers`), `Plan` รองรับ `aim`/hold, `Lod::update(..., aim)`, `Game::zoom_magnification` + `Game::lod_aim`
+- `DETAIL_BUDGET` ผ่าน `detail_backlog` (`take_summary`/`apply_summary`, กันคำขอถัดไปเมื่อเกินงบ), `RETURN = (20, 19)`, `RETURN_BACKLOG = 32`, `RETURN_FINE_LEVEL = 4`, `RETURN_SEAM_WAIT = 10s`, `kept`/`returning`/`returned_at`, `over_covered`, `seam_open`, `bring_back`, `replan`
+- `request_detail` กัน backlog, `request_samples` ข้าม kept + `try_lock`, `refresh`/`resample_over` `kept.forget`
+- extra `lodZoomDetail`: field/default/parse/serialize เป็น key-only (ไม่อยู่ใน `Extras::rows()` เหมือน starling; หน้า TML Extras ถูกถอดไปก่อนแล้ว)
+- thread sizing: `sampling_threads` (>=8: `(cores*2/3).min(8)`, <8: `(cores/4).clamp(1,3)`) และ `meshing_threads` (`cores - (sampling+1)` clamp 1..16) พร้อมคอมเมนต์ตารางวัดจริง 12 thread ของ starling และเทสต์ invariant
+- ค่าคงที่ที่คงไว้ตามของ TML พร้อมเหตุผลในคอมเมนต์: `SAMPLE_JOBS = 16`, `QUEUED_PER_SAMPLER = 64`, `HELD_SAMPLE_STEP = 250ms` — ของ starling (4/32/500ms) ไม่มีผลวัดบนอุปกรณ์ TML จึงไม่ก๊อปตาม
+- ค่าเริ่มต้น/UI: `apply_mobile_defaults` ตั้ง `lod_distance = 128` (เดิม 0 = ปิด) และ `far_detail = Mobile` ทุก tier; `graphics_ui::rows()` แสดงแถว LOD Distance และ Far Detail พร้อมคำอธิบาย (รวมเพดาน 128 chunks บน integrated GPU และข้อความ suggested Reduced ตาม `reduced_far_detail_suggested`) — commit `7a94aa5`
+- ยังไม่พอร์ต (ต่างจาก starling โดยเจตนา): โมดูล `bake`, `detail`, `packed`, `samples` (`mesh_samples`/`sync_sample`), `step_behind`/`far_terrain_current`/`far_terrain_behind` (TML ใช้ `behind_server()`), `detail_widths`, `near_loading` atomic, และ `self.mesh_samples.retain(...)` ใน `replan`; เทสต์ starling 6 ตัวที่ต้องใช้ของเหล่านี้ไม่ได้พอร์ต
+- เทสต์: เพิ่มเทสต์ starling 7 ตัว (zoomed view, slight zoom, cone turn, plan ahead, split tile, summary budget, return coarse-first) — `lod::tests` 46 passed / 4 ignored / 0 failed; `lod::kept::tests` 4 passed
+
+**ยังไม่ได้วัด (ต้องมีเครื่องจริง):**
+
+| ตัวชี้วัด | สถานะ |
+|---|---|
+| `lod_grid_bench` / FPS / RAM / VRAM ที่ RD 16, 24, 32 × FarDetail 3 ค่า | ไม่มีข้อมูล |
+| ทดสอบเลื่อนไปมา/ซูมตามขอบ chunk บน ≥ 2 สเปก (ภาพกระตุก/ขอบแตก/tile ค้างเบลอ) | ไม่มีข้อมูล |
+| ผลของ `lod_distance = 128` + `far_detail = Mobile` ต่อ FPS เทียบค่าเดิม `lod_distance = 0` | ไม่มีข้อมูล |
+
+### 9.6 งาน 5 — ถอด GoyControl
+
+- `grep -ri "goy" crates/` → 0
+- `ControlStyle` เหลือ variant เดียว `Mcpe`; `Settings` มี custom `Deserialize` แปลงสไตล์ใดก็ตามเป็น `Mcpe`; `Settings::legacy_style_notice` ถูกตั้งเมื่อ JSON เดิมมี `control_style` ไม่ใช่ `"mcpe"` (ไม่สนตัวพิมพ์) แล้วแสดง toast ครั้งเดียวใน `mobile_init` ("Controls updated" / "The old joystick control style was removed. Your layout now uses MCPE.") ล้างธงและบันทึก
+- เก็บ `android_control_theme.rs` (ใช้ร่วม), คง token `mouse.virtual.toggle` และพฤติกรรมเป็น `in_game_mouse`; คงปุ่ม custom, เมนูลอย, virtual mouse และ layout editor ของ MCPE
+- `cargo check --offline -p horizon-client-render -p horizon-client` ผ่าน
+- ยังไม่ได้ทำ/วัด: checklist บนเครื่องจริง (จอย/D-pad/แตะ, ปุ่ม custom, เมนูลอย, virtual mouse); `cargo test` ทั้ง workspace ติดปัญหาเดิมใน §9.4
+
+### 9.7 checklist §7 สรุป
+
+- [x] commit แยกเป็นจุด ๆ (8 commits ในตาราง §9.1)
+- [x] ไม่มีไฟล์ใน `work/Mod` ถูกแตะ
+- [x] ไม่มีการ deploy/jar อะไรเอง
+- [ ] `cargo build` / `cargo test` ผ่านทั้ง workspace — `cargo check` ผ่านทั้งสอง crate; `cargo test` ติดเทสต์ที่พังอยู่ก่อนแล้ว (ดู §9.4)
+- [ ] ตาราง ms/เฟรมต่อพาส + 1% low ก่อน/หลัง และภาพยืนยันหน้าตาไม่เปลี่ยน (งาน 2, 3, 4) — ต้องวัดบนเครื่องจริง ยังไม่มีในสภาพแวดล้อมนี้
+- [ ] ทดสอบพฤติกรรม MCPE บนเครื่องจริง (งาน 5)

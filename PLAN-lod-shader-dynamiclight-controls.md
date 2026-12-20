@@ -483,6 +483,21 @@
 - **ผลเทสต์:** `cargo test --offline --workspace -j1 --no-fail-fast` → **5007 passed, 0 failed, 86 ignored** (log `/tmp/opencode/workspace-tests5.log`); `horizon-client-render --lib` → 1375 passed, 0 failed, 46 ignored; `android_control_ui` 21 passed; `lod` 74 passed / 4 ignored (render) และ 12 passed / 4 ignored (client)
 - **ยังไม่ได้ทำ/วัด:** แตะปุ่ม LOD บนอุปกรณ์จริง, FPS/RAM เมื่อเปิด-ปิด LOD, และการวางปุ่มบนจอแคบกว่า 400 หน่วย logical (ทดสอบพิกัดที่ 400×240 แล้ว)
 
+### 9.9 งาน 6 — shader pack: fog ตาม LOD, ไฟไดนามิก, ใบไม้สว่างเกิน, เมฆ, SMP hub
+
+- **`far` ตามระยะ LOD:** `pack_uniforms.rs` เปลี่ยน `"far"` จาก `frame.detail_distance` เป็น `frame.distance` (ระยะที่เฟรมวาดจริง = LOD reach เมื่อเปิด, เท่า `detail_distance` เมื่อปิด) เพื่อให้ fog/หมอกขอบฟ้าของแพ็กคลุมพื้นดินไกลด้วย; เทสต์ `far_reaches_the_lod_terrain`
+- **ไฟไดนามิกของ TML Extras ใต้แพ็ก:** โมดูลใหม่ `gfx/pack_dynamic_light.rs` (`declarations()` + `body()`) ส่ง `horizonDynamicLightCount`/`horizonDynamicLight0..15` เป็น uniform และยก `hz_MultiTexCoord1.x` (block light 16 ต่อระดับ) ใน vertex body ของ `pack_atlas::terrain_inputs` และ `pack_entities::inputs` (มือใช้ชุดเดียวกับ entity); เทสต์ `one_statement_per_light`
+- **บั๊ก translator ที่เจอระหว่างทาง:** `GbuffersInputs::declarations` มี loose uniform ปนอยู่แล้ว emit ลง header เป็น GLSL 450 ที่ต้องมี `layout(binding=)` → naga ปฏิเสธ `uniform/buffer blocks require layout(binding=X)`. แก้ด้วย `split_loose_uniforms` ใน `horizon-shaders/src/translate/mod.rs` ย้าย loose uniform (ไม่ใช่ sampler/image/ไม่ใช่ `layout`) เข้า uniform block พร้อมคงรูป array (`vec4[4]`)
+  - รอบแรกยังพังกับ entity เพราะฟังก์ชัน `hz_velocity(...) { ... }` ลงท้ายด้วย `}` ไม่มี `;` ตัวแยกจึงตัดไม่ขาด; เพิ่มการ flush ที่ `}` ระดับบนสุดเมื่อตัวถัดไปไม่ใช่ `;` (block/struct ยังเป็น `};` ตามเดิม)
+  - เทสต์: `game_declaration_uniforms_join_the_uniform_block`, `game_declaration_uniforms_after_a_function_join_the_uniform_block`, `bundled_terrain_takes_the_dynamic_light_snippet`
+- **ใบไม้ร่วงสว่างเกิน:** `gfx.rs` (~7609) เดิมเป็น `true && true && ...` ตั้ง `hdr.lighting` เปิดเสมอ เปลี่ยนเป็น `self.pack_post.is_none() && ...` ให้ mark ของ HDR ปิดเมื่อมีแพ็ก (แพ็ก grade เฟรมเอง) เหมือน starling; เป็นสาเหตุที่แสงซ้อนกับใบไม้โปร่งแสง
+- **เมฆ:** `TML-Bliss-Light.zip` เพิ่ม `shaders/gbuffers_clouds.vsh`/`.fsh` (โปรแกรมสไตล์วานิลลา: sample `texture`, ลงเงาตาม `gl_Color`, จางตาม `fogEnd`) เอนจินข้ามการวาดเมฆเองเมื่อ `hides_clouds`; เพิ่ม `gfx/pack_post/bundled_pack_tests.rs` แปลงแพ็กที่ ship จริงทั้ง 3 โฟลเดอร์ (มิติ) และเมฆ
+- **SMP hub เฉพาะ `timesmp openworld`:** `remote.rs` เพิ่ม `on_timesmp_openworld()` (แท็บ header แบรนด์ Time SMP + command tree มี `/queue` ไม่มี `/map`) และ `refresh_smp_hub()` เรียกจาก `C::TabList`/`C::Commands` และรีเซ็ตตอน disconnect; `android_control_ui.rs` มีตาราง `SMP_BUTTONS(_OPENWORLD)` และ `SMP_ROW3(_OPENWORLD)` ใช้ทั้งเส้นวาดและเส้นแตะ (openworld ได้ `/queue`, `/skin`, `/pregen`, `/timesmp` แทน `/world`, `/img`, `/map`, `/duel`)
+- **Improved Transparency:** ถอดแถว "Textures" ใน `graphics_ui.rs` และ arm ของ `Item::Vanilla(Opt::ImprovedTransparency)`; คง option, settings, runtime OIT และ debug key ไว้
+- **ผลเทสต์:** `cargo test --offline --workspace -j1 --no-fail-fast` ผ่านทั้ง workspace (ไม่มี target ล้ม); `horizon-client-render --lib` → 1379 passed, 0 failed, 46 ignored; `horizon-shaders --lib` → 264 passed, 0 failed, 3 ignored; `horizon-client-lib` android_control → 29 passed
+- **commit:** `44b6a14`, `73dea59`, `67cf28e`, `9bd4485`, `0a6be95`, `e942692`, `7b74eab`
+- **ยังไม่ได้ทำ/วัด:** ภาพยืนยันเมฆ/ใบไม้บนอุปกรณ์จริง, FPS และค่าใช้จ่ายของ dynamic light ใต้แพ็ก, การยืนยันสัญญาณ openworld กับเซิร์ฟเวอร์จริง (ยังไม่มี brand packet ที่ชัดเจน) — host นี้ headless ไม่มี GPU/อุปกรณ์ Android
+
 ### 9.8 checklist §7 สรุป
 
 - [x] commit แยกเป็นจุด ๆ (ดูตาราง §9.1)

@@ -1320,6 +1320,14 @@ impl Game<'_> {
         if let Some(mut r) = self.remote.take() {
             r.session.disconnect();
         }
+        // The next server starts as an unknown one until its header and commands say.
+        #[cfg(target_os = "android")]
+        {
+            self.mobile.ui.smp_allowed = false;
+            self.mobile.ui.smp_openworld = false;
+            self.mobile.ui.smp_open = false;
+            self.mobile.ui.sell_pad_open = false;
+        }
         super::lan::forget_sync_data();
         self.gui.atlas.object_skins.clear();
         self.server_packs_disconnect();
@@ -1787,6 +1795,34 @@ impl Game<'_> {
         source: horizon_client::chat::ChatSource,
     ) -> bool {
         self.signed_chat_line(content, source, None, ChatTrust::Secure)
+    }
+
+    /// True when the connected server is Time SMP's `openworld` build. The build keeps the
+    /// same tab-header brand as the main one and sends no brand packet, but its command tree
+    /// installs `/queue` and drops the main server's mod commands (`/map`, `/img`, `/duel`,
+    /// `/world`). Both conditions together are the hub gate.
+    #[cfg(target_os = "android")]
+    fn on_timesmp_openworld(&self) -> bool {
+        let Some(r) = self.remote.as_ref() else {
+            return false;
+        };
+        r.chat_tree_received
+            && self.on_time_smp()
+            && r.chat_tree.find("queue").is_some()
+            && r.chat_tree.find("map").is_none()
+    }
+
+    /// The Android SMP hub is shown only on `timesmp openworld`: follows the tab header and
+    /// the server's command tree, and closes the hub's panels when either says otherwise.
+    #[cfg(target_os = "android")]
+    fn refresh_smp_hub(&mut self) {
+        let openworld = self.on_timesmp_openworld();
+        self.mobile.ui.smp_allowed = openworld;
+        self.mobile.ui.smp_openworld = openworld;
+        if !openworld {
+            self.mobile.ui.smp_open = false;
+            self.mobile.ui.sell_pad_open = false;
+        }
     }
 
     /// True while the connected server announces itself as Time SMP in the tab
@@ -5016,6 +5052,8 @@ impl Game<'_> {
                     r.chat_tree = chat_tree;
                     r.chat_tree_received = true;
                 }
+                #[cfg(target_os = "android")]
+                self.refresh_smp_hub();
             }
             C::Cooldown(p) => {
                 // ClientPacketListener.handleItemCooldown: the server starts
@@ -5259,14 +5297,7 @@ impl Game<'_> {
                 self.tab_list.header = text(&p.header);
                 self.tab_list.footer = text(&p.footer);
                 #[cfg(target_os = "android")]
-                {
-                    let is_time_smp = self.on_time_smp();
-                    self.mobile.ui.smp_allowed = is_time_smp;
-                    if !is_time_smp {
-                        self.mobile.ui.smp_open = false;
-                        self.mobile.ui.sell_pad_open = false;
-                    }
-                }
+                self.refresh_smp_hub();
             }
             C::InitializeBorder(p) => {
                 let b = &mut self.border;

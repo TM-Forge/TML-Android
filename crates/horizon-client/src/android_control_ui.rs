@@ -13,6 +13,36 @@ use std::{
 };
 use winit::{event::TouchPhase, keyboard::KeyCode};
 
+/// The SMP hub's first rows: label and command, in a fixed 3-wide grid. The openworld
+/// (`timesmp openworld`) server drops `/world`, `/img`, `/map` and `/duel` and installs
+/// `/queue`; its hub keeps the commands both servers run.
+const SMP_BUTTONS: [(&str, &str); 9] = [
+    ("Sell", "sell"),
+    ("Buy", "buy"),
+    ("AH", "ah"),
+    ("Mail", "mail"),
+    ("Home", "home"),
+    ("World", "world"),
+    ("SB", "sb"),
+    ("Pay", "pay"),
+    ("Img", "img"),
+];
+const SMP_BUTTONS_OPENWORLD: [(&str, &str); 9] = [
+    ("Sell", "sell"),
+    ("Buy", "buy"),
+    ("AH", "ah"),
+    ("Mail", "mail"),
+    ("Home", "home"),
+    ("Queue", "queue"),
+    ("SB", "sb"),
+    ("Pay", "pay"),
+    ("Skin", "skin"),
+];
+/// The hub's second command row.
+const SMP_ROW3: [(&str, &str); 3] = [("Order", "order"), ("Map", "map"), ("Duel", "duel")];
+const SMP_ROW3_OPENWORLD: [(&str, &str); 3] =
+    [("Order", "order"), ("Pregen", "pregen"), ("Timesmp", "timesmp")];
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PresetDialogState {
     pub is_copy: bool,
@@ -82,6 +112,9 @@ pub struct TouchUi {
     held_keys: BTreeMap<u64, KeyCode>,
     pub f3_latched: bool,
     pub smp_allowed: bool,
+    /// The server is Time SMP's `openworld` build (`/queue` in, `/map` out): the hub hides
+    /// the commands that build drops.
+    pub smp_openworld: bool,
     /// Top edge of the SMP hub button (and the rows below it). 42 clears the top-right FPS
     /// overlay; when nothing draws there it matches the top-left utility row's top edge.
     pub smp_y: f32,
@@ -143,6 +176,7 @@ impl Default for TouchUi {
             held_keys: BTreeMap::new(),
             f3_latched: false,
             smp_allowed: false,
+            smp_openworld: false,
             smp_y: 42.0,
             smp_open: false,
             sell_pad_open: false,
@@ -943,10 +977,14 @@ impl TouchUi {
             }
             let smp_x = w - 156.0;
             if self.smp_open && !self.sell_pad_open && (smp_x..smp_x + 150.0).contains(&raw_x) && (self.smp_y + 24.0..self.smp_y + 96.0).contains(&p[1]) {
-                const SMP_CMDS: [&str; 9] = ["sell", "buy", "ah", "mail", "home", "wo", "sb", "pay", "img"];
+                let buttons = if self.smp_openworld {
+                    SMP_BUTTONS_OPENWORLD
+                } else {
+                    SMP_BUTTONS
+                };
                 let col = ((raw_x - smp_x) / 50.0) as usize;
                 let row = ((p[1] - (self.smp_y + 24.0)) / 24.0) as usize;
-                if let Some(&cmd) = SMP_CMDS.get(row * 3 + col) {
+                if let Some(&(_, cmd)) = buttons.get(row * 3 + col) {
                     return Some(Action::RunCommand(cmd.to_string()));
                 }
             }
@@ -959,11 +997,12 @@ impl TouchUi {
                 };
             }
             if self.smp_open && !self.sell_pad_open && (smp_x..smp_x + 150.0).contains(&raw_x) && (self.smp_y + 120.0..self.smp_y + 140.0).contains(&p[1]) {
-                let cmd = match ((raw_x - smp_x) / 50.0) as usize {
-                    0 => "order",
-                    1 => "map",
-                    _ => "duel",
+                let row = if self.smp_openworld {
+                    SMP_ROW3_OPENWORLD
+                } else {
+                    SMP_ROW3
                 };
+                let (_, cmd) = row[(((raw_x - smp_x) / 50.0) as usize).min(2)];
                 return Some(Action::RunCommand(cmd.to_string()));
             }
             if self.smp_open && !self.sell_pad_open && (smp_x..smp_x + 150.0).contains(&raw_x) && (self.smp_y + 144.0..self.smp_y + 164.0).contains(&p[1]) {
@@ -1043,10 +1082,12 @@ impl TouchUi {
             if self.smp_open {
                 let smp_x = b.width - 156.0;
                 if !self.sell_pad_open {
-                    for (i, label) in ["Sell", "Buy", "AH", "Mail", "Home", "World", "SB", "Pay", "Img"]
-                        .into_iter()
-                        .enumerate()
-                    {
+                    let buttons = if self.smp_openworld {
+                        SMP_BUTTONS_OPENWORLD
+                    } else {
+                        SMP_BUTTONS
+                    };
+                    for (i, (label, _)) in buttons.into_iter().enumerate() {
                         let bx = smp_x + (i % 3) as f32 * 50.0;
                         let by = self.smp_y + 24.0 + (i / 3) as f32 * 24.0;
                         button(b, a, label, bx, by, 47.0);
@@ -1054,9 +1095,15 @@ impl TouchUi {
                     button(b, a, "Price", smp_x, self.smp_y + 96.0, 47.0);
                     button(b, a, "List $", smp_x + 50.0, self.smp_y + 96.0, 47.0);
                     button(b, a, "AH $", smp_x + 100.0, self.smp_y + 96.0, 47.0);
-                    button(b, a, "Order", smp_x, self.smp_y + 120.0, 47.0);
-                    button(b, a, "Map", smp_x + 50.0, self.smp_y + 120.0, 47.0);
-                    button(b, a, "Duel", smp_x + 100.0, self.smp_y + 120.0, 47.0);
+                    let row3 = if self.smp_openworld {
+                        SMP_ROW3_OPENWORLD
+                    } else {
+                        SMP_ROW3
+                    };
+                    for (i, (label, _)) in row3.into_iter().enumerate() {
+                        let x = smp_x + i as f32 * 50.0;
+                        button(b, a, label, x, self.smp_y + 120.0, 47.0);
+                    }
                     button(b, a, "TPA", smp_x, self.smp_y + 144.0, 147.0);
                     button(
                         b,

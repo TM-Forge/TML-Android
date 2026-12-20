@@ -1083,6 +1083,9 @@ pub(crate) fn summarize(chunk: &Chunk, kinds: &[u8]) -> Arc<[Column; 256]> {
 
     let mut air_state = None;
     for (col, column) in columns.iter_mut().enumerate() {
+        // As `Column::from_chunk`: open water and its floor lit as open sky,
+        // or the chunks a player passed draw a darker band through the sea.
+        column.light_open_water(kinds);
         let mut top_water = None;
         for span in column.spans.iter().rev() {
             if kind_of(kinds, span.state.0) & FLUID != 0 {

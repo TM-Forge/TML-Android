@@ -97,7 +97,7 @@ fn update_for_abi(latest: &serde_json::Value, current: &str, abi: &str) -> Optio
         let Some(name) = a["name"].as_str() else {
             return false;
         };
-        name.ends_with(&format!("-{abi}.apk")) || name.ends_with(".apk")
+        name.ends_with(&format!("-{abi}.apk"))
     })?;
     Some(Update {
         version: version.to_owned(),

@@ -275,11 +275,6 @@ pub fn rows() -> Vec<(Page, Vec<(&'static str, Vec<Setting>)>)> {
                             Medium,
                             "Leaves with see-through gaps. Off draws them solid.",
                         ),
-                        v(
-                            Opt::ImprovedTransparency,
-                            Medium,
-                            "Sorts water and glass more exactly behind each other.",
-                        ),
                         h(
                             H::AnimatedTextures,
                             Low,
@@ -900,7 +895,6 @@ impl Item {
             Item::Vanilla(Opt::Vignette) => s.vignette,
             Item::Vanilla(Opt::Autosave) => s.autosave_indicator,
             Item::Vanilla(Opt::CutoutLeaves) => s.cutout_leaves,
-            Item::Vanilla(Opt::ImprovedTransparency) => s.improved_transparency,
             _ => return None,
         })
     }

@@ -6,6 +6,10 @@
 use std::{collections::VecDeque, fs, path::Path};
 
 pub const FILE: &str = "horizon-extras.txt";
+/// The format version this build writes as the first line (`version`). Files
+/// without it predate the version line: [`Extras::parse`] migrates them once
+/// (dynamic lights became on by default in version 1).
+pub const VERSION: u32 = 1;
 /// The name the options screen uses while the sort key waits for a key.
 pub const SORT_KEY: &str = "horizon.sort";
 
@@ -154,7 +158,9 @@ impl Default for Extras {
     fn default() -> Self {
         Self {
             fullbright: false,
-            dynamic_lights: false,
+            // On by default: a held torch, torch on the ground or a burning mob
+            // lights the blocks around it without the player finding the setting.
+            dynamic_lights: true,
             zoom: false,
             zoom_key: "key.keyboard.z".into(),
             zoom_level: 4,
@@ -212,6 +218,7 @@ impl Extras {
     }
     pub fn parse(text: &str) -> Self {
         let mut e = Self::default();
+        let mut version = 0;
         for line in text.lines() {
             let Some((key, value)) = line.split_once(':') else {
                 continue;
@@ -223,6 +230,7 @@ impl Extras {
                 _ => d,
             };
             match key.trim() {
+                "version" => version = value.parse().unwrap_or(0),
                 "fullbright" => e.fullbright = flag(e.fullbright),
                 "dynamicLights" => e.dynamic_lights = flag(e.dynamic_lights),
                 "zoom" => e.zoom = flag(e.zoom),
@@ -296,11 +304,18 @@ impl Extras {
                 _ => {}
             }
         }
+        // Version 1 turned dynamic lights on by default. A file written before
+        // the version line has whatever the old default saved (`false`) and must
+        // not keep them off; a file with `version:1` is the player's own choice.
+        if version < 1 {
+            e.dynamic_lights = true;
+        }
         e
     }
     pub fn serialize(&self) -> String {
         format!(
-            "fullbright:{}\ndynamicLights:{}\nzoom:{}\nzoomKey:{}\nzoomLevel:{}\nzoomSmooth:{}\nzoomSensitivity:{}\nfps:{}\nfpsCorner:{}\nfpsLows:{}\nkeystrokes:{}\nkeystrokesCorner:{}\nkeystrokesCps:{}\nmovedToMods:{}\nminimap:{}\nminimapCorner:{}\nminimapSize:{}\nminimapShape:{}\nminimapZoom:{}\nminimapRotate:{}\nautoReconnect:{}\nuiSoundReserve:{}\nownNameTag:{}\nhideBlockParticles:{}\nmouseTweaks:{}\nmouseTweaksWheel:{}\nsort:{}\nsortKey:{}\nchatAnimation:{}\nchatIndicator:{}\nchatHudHidden:{}\n{}:{}\nagentControl:{}\nreproKeys:{}\ndiscordPresence:{}\nsplitscreen:{}\nsplitscreenTwo:{}\nsplitscreenThree:{}\nsplitscreenNames:{}\nwheelCyclesSettings:{}\nmusicOff:{}\nmusicPage:{}\n",
+            "version:{}\nfullbright:{}\ndynamicLights:{}\nzoom:{}\nzoomKey:{}\nzoomLevel:{}\nzoomSmooth:{}\nzoomSensitivity:{}\nfps:{}\nfpsCorner:{}\nfpsLows:{}\nkeystrokes:{}\nkeystrokesCorner:{}\nkeystrokesCps:{}\nmovedToMods:{}\nminimap:{}\nminimapCorner:{}\nminimapSize:{}\nminimapShape:{}\nminimapZoom:{}\nminimapRotate:{}\nautoReconnect:{}\nuiSoundReserve:{}\nownNameTag:{}\nhideBlockParticles:{}\nmouseTweaks:{}\nmouseTweaksWheel:{}\nsort:{}\nsortKey:{}\nchatAnimation:{}\nchatIndicator:{}\nchatHudHidden:{}\n{}:{}\nagentControl:{}\nreproKeys:{}\ndiscordPresence:{}\nsplitscreen:{}\nsplitscreenTwo:{}\nsplitscreenThree:{}\nsplitscreenNames:{}\nwheelCyclesSettings:{}\nmusicOff:{}\nmusicPage:{}\n",
+            VERSION,
             bool_text(self.fullbright),
             bool_text(self.dynamic_lights),
             bool_text(self.zoom),
@@ -774,7 +789,7 @@ mod tests {
     #[test]
     fn only_auto_reconnect_is_on_by_default_and_everything_round_trips() {
         let d = Extras::default();
-        assert!(!d.fullbright && !d.dynamic_lights);
+        assert!(!d.fullbright && d.dynamic_lights);
         assert!(!d.zoom && !d.fps && !d.keystrokes && !d.minimap && d.auto_reconnect);
         assert!(!d.mouse_tweaks && !d.sort && !d.own_name_tag && !d.ui_sound_reserve);
         assert!(!d.hide_block_particles);
@@ -808,6 +823,10 @@ mod tests {
         Item::HideBlockParticles.cycle(&mut e, false);
         assert!(e.hide_block_particles);
         assert_eq!(Item::HideBlockParticles.switch(&e), Some(true));
+        // Old files (no version line) get dynamic lights once; a file that has
+        // the version line keeps the player's own choice.
+        assert!(Extras::parse("dynamicLights:false\n").dynamic_lights);
+        assert!(!Extras::parse(&format!("version:{}\ndynamicLights:false\n", VERSION)).dynamic_lights);
         let only = Extras::parse("hideBlockParticles:true\n");
         assert!(only.hide_block_particles && !only.own_name_tag);
         e.mouse_tweaks = true;

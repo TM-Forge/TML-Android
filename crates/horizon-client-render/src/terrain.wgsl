@@ -1,5 +1,10 @@
 // Terrain, sky and outline shaders, ported from the pinned vanilla
 // terrain.vsh/fsh, fog.glsl and sample_lightmap.glsl.
+// Vanilla's cutout test (`GREATER 0.1`, terrain.fsh: `if (color.a < 0.1) discard;`). Leaves,
+// grass and flowers keep every texel above it; a higher reference (0.5 used to be here) drops
+// the half-transparent texels that give vanilla's fancy leaves their density.
+const CUTOUT_ALPHA: f32 = 0.1;
+
 struct Globals {
     view_proj: mat4x4<f32>,
     fog_color: vec4<f32>,
@@ -508,7 +513,7 @@ fn hdr_mark(tier: u32, y: f32) -> f32 {
     if !SETTLED_TERRAIN {
         color = mix(globals.fog_color * vec4(1.0, 1.0, 1.0, color.a), color, in.visibility);
     }
-    if color.a < 0.5 && (in.layer & 0x8000u) == 0u { discard; }
+    if color.a < CUTOUT_ALPHA && (in.layer & 0x8000u) == 0u { discard; }
     return solid_finish(in, texel, color);
 }
 // `fs_cutout_static` without HDR normal derivatives or HDR emission texture lookups for SDR output.
@@ -518,7 +523,7 @@ fn hdr_mark(tier: u32, y: f32) -> f32 {
     if !SETTLED_TERRAIN {
         color = mix(globals.fog_color * vec4(1.0, 1.0, 1.0, color.a), color, in.visibility);
     }
-    if color.a < 0.5 && (in.layer & 0x8000u) == 0u { discard; }
+    if color.a < CUTOUT_ALPHA && (in.layer & 0x8000u) == 0u { discard; }
     if in.emissive_layer != 0xffffffffu {
         var mask = sprite(in.uv, in.emissive_layer & 0x7fffffffu);
         if (in.emissive_layer & 0x80000000u) != 0u {
@@ -539,7 +544,7 @@ fn hdr_mark(tier: u32, y: f32) -> f32 {
     if !SETTLED_TERRAIN {
         color = mix(globals.fog_color * vec4(1.0, 1.0, 1.0, color.a), color, in.visibility);
     }
-    if color.a < 0.5 && (in.layer & 0x8000u) == 0u { discard; }
+    if color.a < CUTOUT_ALPHA && (in.layer & 0x8000u) == 0u { discard; }
     if in.emissive_layer != 0xffffffffu {
         var mask = sprite(in.uv, in.emissive_layer & 0x7fffffffu);
         if (in.emissive_layer & 0x80000000u) != 0u {
@@ -559,7 +564,7 @@ fn solid_color(in: TerrainOut) -> vec4<f32> {
     var color = texel * in.color;
     // terrain.fsh: the fade-in mixes toward the fog colour.
     color = mix(globals.fog_color * vec4(1.0, 1.0, 1.0, color.a), color, in.visibility);
-    if color.a < 0.5 && (in.layer & 0x8000u) == 0u { discard; }
+    if color.a < CUTOUT_ALPHA && (in.layer & 0x8000u) == 0u { discard; }
     return solid_finish(in, texel, color);
 }
 // The rest of a solid pixel's colour once it is kept: emission and fog.

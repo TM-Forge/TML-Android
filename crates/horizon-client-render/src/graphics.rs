@@ -559,6 +559,10 @@ impl Graphics {
     pub fn lod_distance_on(&self, info: &wgpu::AdapterInfo) -> u32 {
         lod_distance_capped(self.lod_distance, info, self.far_detail)
     }
+    /// Whether far terrain is switched on and has a distance to draw.
+    pub fn lod_on(&self) -> bool {
+        self.lod && self.lod_distance > 0
+    }
     /// Whether the selected packs leave vanilla's block models in place.
     /// TML's occlusion assumptions (entity and leaf culling) hold only
     /// for those: a pack can replace an opaque cube's model or a leaf's.
@@ -603,8 +607,10 @@ impl Graphics {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Graphics {
     pub preset: Preset,
-    /// Distant surface terrain range, in chunks; 0 disables LODs.
+    /// Distant surface terrain range, in chunks; 0 draws no far terrain.
     pub lod_distance: u32,
+    /// Far terrain (LOD) is on. Off keeps `lod_distance` so the toggle can turn it back on.
+    pub lod: bool,
     /// How finely far terrain is drawn; Full unless the player picks Reduced.
     pub far_detail: FarDetail,
     /// Far terrain from servers' BlueMap web maps; no server has one unless
@@ -700,6 +706,7 @@ impl Default for Graphics {
         Self {
             preset: Preset::Custom,
             lod_distance: 0,
+            lod: true,
             far_detail: FarDetail::Full,
             blue_map: crate::bluemap::Settings::default(),
             cave_culling: true,
@@ -817,6 +824,7 @@ impl Graphics {
                 "lodDistance" => {
                     g.lod_distance = number(g.lod_distance).min(crate::lod::MAX_CHUNKS)
                 }
+                "lodEnabled" => g.lod = flag(g.lod),
                 "farDetail" => g.far_detail = FarDetail::parse(value),
                 "blueMapRadius" => {
                     if let Some(radius) = crate::bluemap::Settings::parse_radius(value) {
@@ -916,9 +924,10 @@ impl Graphics {
     }
     pub fn serialize(&self) -> String {
         let mut text = format!(
-            "preset:{}\nlodDistance:{}\nfarDetail:{}\ncaveCulling:{}\nentityCulling:{}\nleafCulling:{}\nblockEntityCacheShulkerBoxes:{}\nblockEntityCacheSigns:{}\nblockEntityCacheDecoratedPots:{}\nblockEntityCacheBells:{}\nblockEntityCacheChests:{}\nblockEntityCacheBanners:{}\nblockEntityCacheCopperGolemStatues:{}\nchunkUpdates:{}\nuploadBudgetKiB:{}\ntextureBudgetMiB:{}\nsky:{}\nfog:{}\nweather:{}\nanimatedTextures:{}\nditherCutoutMips:{}\npresentMode:{}\nframePacing:{}\nworkers:{}\noverlay:{}\nresolutionScale:{}\nfxaa:{}\ntaa:{}\nupscaling:{}\nscreenshotQuality:{}\nframeGeneration:{}\nhdr:{}\nhdrPaperWhite:{}\nhdrPeak:{}\nhdrBlackLevel:{}\nhdrUiBrightness:{}\nhdrKey:{}\nshadersEnabled:{}\nshadowCache:{}\ngraphicsApi:{}\nbatchTranslucent:{}\n",
+            "preset:{}\nlodDistance:{}\nlodEnabled:{}\nfarDetail:{}\ncaveCulling:{}\nentityCulling:{}\nleafCulling:{}\nblockEntityCacheShulkerBoxes:{}\nblockEntityCacheSigns:{}\nblockEntityCacheDecoratedPots:{}\nblockEntityCacheBells:{}\nblockEntityCacheChests:{}\nblockEntityCacheBanners:{}\nblockEntityCacheCopperGolemStatues:{}\nchunkUpdates:{}\nuploadBudgetKiB:{}\ntextureBudgetMiB:{}\nsky:{}\nfog:{}\nweather:{}\nanimatedTextures:{}\nditherCutoutMips:{}\npresentMode:{}\nframePacing:{}\nworkers:{}\noverlay:{}\nresolutionScale:{}\nfxaa:{}\ntaa:{}\nupscaling:{}\nscreenshotQuality:{}\nframeGeneration:{}\nhdr:{}\nhdrPaperWhite:{}\nhdrPeak:{}\nhdrBlackLevel:{}\nhdrUiBrightness:{}\nhdrKey:{}\nshadersEnabled:{}\nshadowCache:{}\ngraphicsApi:{}\nbatchTranslucent:{}\n",
             self.preset.name(),
             self.lod_distance,
+            bool_text(self.lod),
             self.far_detail.name(),
             bool_text(self.cave_culling),
             self.entity_culling.name(),
@@ -1111,6 +1120,7 @@ pub fn apply_mobile_defaults(tier: crate::system_stats::Tier, s: &mut crate::set
     // arrives: `lod_capped` trims this further on integrated GPUs, and Mobile
     // far detail already draws a fraction of Full's cells. Off (0) showed a
     // hard edge past the render distance; 128 chunks is 2,048 blocks.
+    g.lod = true;
     g.lod_distance = 128;
     // TML default: Ultra quality with 6 chunks render and simulation distance.
     apply_preset(Preset::Ultra, s);
@@ -1166,6 +1176,7 @@ mod tests {
         // Far terrain on for every tier rather than a hard edge at the render distance.
         assert_eq!(high.horizon.lod_distance, 128);
         assert_eq!(low.horizon.lod_distance, 128);
+        assert!(high.horizon.lod_on() && low.horizon.lod_on());
         // What the options screens read back.
         let file = high.to_file();
         let back = crate::settings::Settings::from_file(file);
@@ -1194,6 +1205,7 @@ mod tests {
             preset: Preset::Balanced,
             shaders_enabled: true,
             lod_distance: 256,
+            lod: false,
             far_detail: FarDetail::Reduced,
             blue_map: crate::bluemap::Settings {
                 radius: 40,
@@ -1441,6 +1453,23 @@ mod tests {
         );
         assert_eq!(Graphics::parse("lodDistance:-1\n").lod_distance, 0);
         assert_eq!(Graphics::parse("lodDistance:invalid\n").lod_distance, 0);
+    }
+
+    #[test]
+    fn lod_switch_is_persisted_and_keeps_its_distance() {
+        let mut g = Graphics::default();
+        assert!(g.lod, "on by default");
+        g.lod_distance = 256;
+        assert!(g.lod_on());
+        g.lod = false;
+        assert!(!g.lod_on());
+        assert_eq!(g.lod_distance, 256, "distance survives being switched off");
+        let restored = Graphics::parse(&g.serialize());
+        assert!(!restored.lod);
+        assert_eq!(restored.lod_distance, 256);
+        assert!(!Graphics::parse("lodEnabled:false\nlodDistance:128\n").lod_on());
+        assert!(Graphics::parse("lodEnabled:true\nlodDistance:128\n").lod_on());
+        assert!(!Graphics::parse("lodEnabled:true\nlodDistance:0\n").lod_on());
     }
 
     #[test]

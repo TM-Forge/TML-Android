@@ -784,6 +784,7 @@ impl Game<'_> {
                     .into());
                 }
                 self.settings.horizon.lod_distance = n;
+                self.settings.horizon.lod = n > 0;
                 self.apply_settings();
                 ok()
             }

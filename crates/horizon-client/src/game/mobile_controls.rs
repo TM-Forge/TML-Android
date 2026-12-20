@@ -212,6 +212,22 @@ impl Game<'_> {
             .ui
             .refresh_presets_cache(self.mobile.controls.settings.control_style);
     }
+    /// Turns far terrain (LOD) off, or back on at the last distance (128 chunks if it
+    /// was never set), and saves the graphics file for the next start.
+    fn toggle_lod(&mut self) {
+        let g = &mut self.settings.horizon;
+        if g.lod_on() {
+            g.lod = false;
+        } else {
+            g.lod = true;
+            if g.lod_distance == 0 {
+                g.lod_distance = 128;
+            }
+        }
+        self.mobile.ui.lod_on = self.settings.horizon.lod_on();
+        self.settings.save(&Self::options_path());
+        self.apply_settings();
+    }
     pub(in crate::game) fn mobile_keyboard_active(&self) -> bool {
         mobile_platform::active()
     }
@@ -248,6 +264,7 @@ impl Game<'_> {
         };
         // The SMP hub's chat button label follows the saved extras setting.
         self.mobile.ui.chat_hidden = self.settings.extras.chat_hud_hidden;
+        self.mobile.ui.lod_on = self.settings.horizon.lod_on();
         self.android_poll_keyboard();
         let now = Instant::now();
         let dt = self
@@ -1568,6 +1585,7 @@ impl Game<'_> {
                         r.animated_textures = self.settings.horizon.animated_textures && !next;
                     }
                 }
+                InGameMenuAction::ToggleLod => self.toggle_lod(),
                 InGameMenuAction::SendCustomInput(token) => {
                     self.android_sync_pointer();
                     self.android_custom_token_tap(&token);
@@ -1666,6 +1684,7 @@ impl Game<'_> {
                             self.android_key_up(KeyCode::F3);
                         }
                     }
+                    Action::ToggleLod => self.toggle_lod(),
                     Action::Pick => {
                         self.play_mouse(MouseButton::Middle, true)?;
                         self.play_mouse(MouseButton::Middle, false)?;

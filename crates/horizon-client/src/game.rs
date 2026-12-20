@@ -16593,11 +16593,17 @@ impl Game<'_> {
     }
     /// LOD Distance and Far Detail coarseness as the player chose them, the
     /// distance no farther than a server sampling far terrain for us allows.
-    /// LOD system is completely disabled (returns distance 0).
     fn far_terrain_choice(&self) -> (u32, u8) {
         let g = &self.settings.horizon;
-        let coarseness = g.far_detail.coarseness();
-        (0, coarseness)
+        let distance = if g.lod {
+            match self.server_far_terrain() {
+                Some(offer) => g.lod_distance.min(offer.distance),
+                None => g.lod_distance,
+            }
+        } else {
+            0
+        };
+        (distance, g.far_detail.coarseness())
     }
     /// The far terrain another machine's server samples for us
     /// (`lod_net`): a client of a dedicated server or of a LAN world, not of

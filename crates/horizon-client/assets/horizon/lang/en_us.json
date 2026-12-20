@@ -106,6 +106,8 @@
   "horizon.multiplayer.invite_code": "Invite Code",
   "horizon.multiplayer.relay": "Relay (optional)",
   "Preset": "Preset",
+  "LOD": "LOD",
+  "Far terrain past the render distance. Off skips it and keeps the distance.": "Far terrain past the render distance. Off skips it and keeps the distance.",
   "LOD Distance": "LOD Distance",
   "Far Detail": "Far Detail",
   "Mobile": "Mobile",

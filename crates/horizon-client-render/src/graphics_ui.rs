@@ -55,6 +55,7 @@ impl Page {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum H {
     Preset,
+    Lod,
     LodDistance,
     FarDetail,
     BlueMapAutoDetect,
@@ -155,6 +156,11 @@ pub fn rows() -> Vec<(Page, Vec<(&'static str, Vec<Setting>)>)> {
                             Opt::RenderDistance,
                             High,
                             "Full-detail terrain range. LOD Distance can extend local worlds farther.",
+                        ),
+                        h(
+                            H::Lod,
+                            Medium,
+                            "Far terrain past the render distance. Off skips it and keeps the distance.",
                         ),
                         h(
                             H::LodDistance,
@@ -568,9 +574,10 @@ impl H {
         let g = &s.horizon;
         match self {
             H::Preset => labelled("Preset", g.preset.label()),
-            H::LodDistance => match g.lod_distance {
-                0 => labelled("LOD Distance", "Off"),
-                n => labelled("LOD Distance", lang::tr("%s chunks", &[&n])),
+            H::Lod => labelled("LOD", on_off(g.lod_on())),
+            H::LodDistance => match (g.lod, g.lod_distance) {
+                (false, _) | (true, 0) => labelled("LOD Distance", "Off"),
+                (true, n) => labelled("LOD Distance", lang::tr("%s chunks", &[&n])),
             },
             H::FarDetail => labelled("Far Detail", g.far_detail.label()),
             H::BlueMapAutoDetect => labelled("Find BlueMap", on_off(g.blue_map.auto_detect)),
@@ -691,7 +698,8 @@ impl H {
                     UPLOAD_STEPS[(v * (UPLOAD_STEPS.len() - 1) as f32).round() as usize]
             }
             H::LodDistance => {
-                g.lod_distance = LOD_STEPS[(v * (LOD_STEPS.len() - 1) as f32).round() as usize]
+                g.lod_distance = LOD_STEPS[(v * (LOD_STEPS.len() - 1) as f32).round() as usize];
+                g.lod = g.lod_distance > 0;
             }
             H::Workers => g.workers = (v * max_workers() as f32).round() as u32,
             H::ResolutionScale => g.resolution_scale = (25.0 + (v * 35.0).round() * 5.0) as u32,
@@ -721,6 +729,16 @@ impl H {
         }
         let g = &mut s.horizon;
         match self {
+            H::Lod => {
+                if g.lod_on() {
+                    g.lod = false;
+                } else {
+                    g.lod = true;
+                    if g.lod_distance == 0 {
+                        g.lod_distance = 128;
+                    }
+                }
+            }
             H::FarDetail => {
                 g.far_detail =
                     step(&[FarDetail::Full, FarDetail::Reduced, FarDetail::Mobile], g.far_detail, back)
@@ -859,6 +877,7 @@ impl Item {
     pub fn switch(self, s: &Settings) -> Option<bool> {
         let g = &s.horizon;
         Some(match self {
+            Item::Horizon(H::Lod) => g.lod_on(),
             Item::Horizon(H::BlueMapAutoDetect) => g.blue_map.auto_detect,
             Item::Horizon(H::CacheDecoratedPots) => g.cache_decorated_pots,
             Item::Horizon(H::CacheBells) => g.cache_bells,
@@ -2693,6 +2712,32 @@ mod tests {
         // A distance between stops (from the file) sits on the next one.
         s.horizon.lod_distance = 3000;
         assert_eq!(item.slider(&s), Some(7.0 / 17.0));
+    }
+
+    #[test]
+    fn lod_toggle_switches_far_terrain_without_losing_its_distance() {
+        let mut s = Settings::default();
+        let toggle = Item::Horizon(H::Lod);
+        let distance = Item::Horizon(H::LodDistance);
+        assert_eq!(toggle.switch(&s), Some(false));
+        assert_eq!(toggle.label(&s).plain(), "LOD: Off");
+        toggle.cycle(&mut s, false, FB);
+        assert!(s.horizon.lod);
+        assert_eq!(s.horizon.lod_distance, 128);
+        assert_eq!(toggle.switch(&s), Some(true));
+        assert_eq!(toggle.label(&s).plain(), "LOD: On");
+        assert_eq!(distance.label(&s).plain(), "LOD Distance: 128 chunks");
+        s.horizon.lod_distance = 512;
+        toggle.cycle(&mut s, false, FB);
+        assert!(!s.horizon.lod_on());
+        assert_eq!(s.horizon.lod_distance, 512);
+        assert_eq!(distance.label(&s).plain(), "LOD Distance: Off");
+        toggle.cycle(&mut s, false, FB);
+        assert!(s.horizon.lod_on());
+        assert_eq!(s.horizon.lod_distance, 512);
+        distance.set_slider(&mut s, 0.0);
+        assert!(!s.horizon.lod_on());
+        assert_eq!(s.horizon.lod_distance, 0);
     }
 
     #[test]

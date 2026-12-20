@@ -1217,6 +1217,8 @@ pub struct Renderer {
     shadow_visible: Vec<resident::Visible>,
     translucent_draws: Vec<(u64, usize, [u32; 5], (u32, Option<u32>))>,
     origins: Vec<[f32; 4]>,
+    /// The instance data last written to `instances`, to skip unchanged uploads.
+    origins_submitted: Vec<[f32; 4]>,
     /// `DrawIndexedIndirectArgs` words: index count, instance count, first
     /// index, base vertex, first instance.
     draws: Vec<[u32; 5]>,
@@ -4522,6 +4524,7 @@ impl Renderer {
             shadow_visible: Vec::new(),
             translucent_draws: Vec::new(),
             origins: Vec::new(),
+            origins_submitted: Vec::new(),
             draws: Vec::new(),
             draw_pages: Vec::new(),
             phase2_draws: Vec::new(),
@@ -7199,6 +7202,7 @@ impl Renderer {
                     | wgpu::BufferUsages::STORAGE,
                 mapped_at_creation: false,
             });
+            self.origins_submitted.clear();
         }
         self.origins.clear();
         let (sections, retiring) = (&self.sections, &self.lod_retiring);
@@ -7241,13 +7245,15 @@ impl Renderer {
                         .map(|v| section_instance(v.origin, 0, visibility(v.key))),
                 ),
         );
-        if !self.origins.is_empty() {
+        if !self.origins.is_empty() && self.origins != self.origins_submitted {
             self.uploads.buffer(
                 &mut encoder,
                 &self.instances,
                 0,
                 bytemuck::cast_slice(&self.origins),
             );
+            self.origins_submitted.clear();
+            self.origins_submitted.extend_from_slice(&self.origins);
         }
         // Solid sections front to back, then translucent ones back to front,
         // as one list of indirect draws over the section arena.

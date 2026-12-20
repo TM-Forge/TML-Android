@@ -59,7 +59,7 @@ pub struct Editor {
     pub key_picker: bool,
     pub key_page: usize,
     pub raw_keys: bool,
-    /// True when the Main Floating Control Manager Dialog (MCPE vs GoyControl, Save, Default Always) is open.
+    /// True when the Main Floating Control Manager Dialog (Save, Default Always) is open.
     pub menu_open: bool,
     /// True when the Component Property Inspector Dialog (Style, Hint Text, Stroke, Colors, Shadow, Events, Joystick) is open.
     pub props_open: bool,
@@ -242,9 +242,6 @@ impl TouchControls {
                 let def = Settings::default_for_style(self.settings.control_style);
                 self.settings.layouts[self.settings.mode.index()] =
                     def.layouts[self.settings.mode.index()];
-                if self.settings.control_style == ControlStyle::GoyControl {
-                    self.settings.custom_buttons = def.custom_buttons;
-                }
                 if e.selected_custom
                     .is_some_and(|idx| idx >= self.settings.custom_buttons.len())
                 {
@@ -616,13 +613,8 @@ impl TouchControls {
                         if layout::contains(key_rect(i), p)
                             && let Some(index) = e.selected_custom
                         {
-                            let is_mcpe = self.settings.control_style == ControlStyle::Mcpe;
                             if let Some(btn) = self.settings.custom_buttons.get_mut(index) {
-                                if is_mcpe {
-                                    btn.set_exclusive_binding(token);
-                                } else {
-                                    btn.key = token;
-                                }
+                                btn.set_exclusive_binding(token);
                             }
                             e.key_picker = false;
                             break;
@@ -831,28 +823,14 @@ impl TouchControls {
         if crate::keybinds::key_code(name).is_none() {
             return false;
         }
-        let is_mcpe = self.settings.control_style == ControlStyle::Mcpe;
         if let Some(e) = &mut self.editor
             && (e.key_picker || e.picker_step != PickerStep::None)
             && let Some(i) = e.selected_custom
             && let Some(btn) = self.settings.custom_buttons.get_mut(i)
         {
-            let slot = match e.picker_step {
-                PickerStep::AskInputType { event_slot }
-                | PickerStep::Keyboard { event_slot }
-                | PickerStep::MouseAndActions { event_slot } => event_slot,
-                _ => 0,
-            };
             let lbl = super::custom::friendly_token_name(name);
-            if is_mcpe {
-                btn.set_exclusive_binding(name.into());
-                btn.custom_label = lbl.clone();
-            } else {
-                btn.set_event_slot(slot, name.into());
-                if slot == 0 && (btn.custom_label.is_empty() || btn.custom_label == "BTN") {
-                    btn.custom_label = lbl.clone();
-                }
-            }
+            btn.set_exclusive_binding(name.into());
+            btn.custom_label = lbl.clone();
             e.key_picker = false;
             e.picker_step = PickerStep::None;
             e.status_msg = Some(format!("Captured key '{lbl}'."));

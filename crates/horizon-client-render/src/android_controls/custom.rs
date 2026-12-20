@@ -233,7 +233,7 @@ impl TouchControls {
         }
         false
     }
-    /// Handles touch input for `visible_in_menu` GoyControl buttons & auxiliary controls while any
+    /// Handles touch input for `visible_in_menu` custom buttons and auxiliary controls while any
     /// menu (Main Title Menu, Inventory, Container, Pause, Options) is open.
     pub fn menu_update(&mut self, id: u64, point: [f32; 2], started: bool, ended: bool) -> bool {
         if self.custom_fingers.contains_key(&id) || (started && self.custom_at(point).is_some()) {
@@ -274,8 +274,7 @@ impl TouchControls {
             return true;
         }
         if self.settings.custom_buttons[index].key == "mouse.virtual.toggle"
-            && (!self.settings.virtual_mouse_enabled
-                || in_menu && self.settings.control_style == super::ControlStyle::Mcpe)
+            && (!self.settings.virtual_mouse_enabled || in_menu)
         {
             return false;
         }
@@ -499,11 +498,6 @@ impl TouchControls {
                 continue;
             }
             let p = self.custom_placement(i);
-            let is_goy =
-                self.settings.control_style == layout::ControlStyle::GoyControl || p.use_goy_style;
-            if is_goy && self.goy_rendered_by_ui && self.editor.is_none() {
-                continue;
-            }
             let [nx, ny, nw, nh] = p.rect(self.aspect());
             let rect = [nx * b.width, ny * b.height, nw * b.width, nh * b.height];
             let held = self.custom_fingers.values().any(|key| *key == button.key);
@@ -518,19 +512,15 @@ impl TouchControls {
             if opacity <= 0.001 {
                 continue;
             }
-            if is_goy {
-                draw_goy_static_button(b, a, rect, &p, &button.label(), held, toggled, opacity);
-            } else {
-                text_button(
-                    b,
-                    a,
-                    rect,
-                    &button.label(),
-                    pressed,
-                    rgba(255, 255, 255, (opacity * 255.0).round() as u8),
-                    true,
-                );
-            }
+            text_button(
+                b,
+                a,
+                rect,
+                &button.label(),
+                pressed,
+                rgba(255, 255, 255, (opacity * 255.0).round() as u8),
+                true,
+            );
         }
     }
 }

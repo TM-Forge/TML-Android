@@ -131,9 +131,9 @@
   --space-9: 96px;
   --gutter: 64px;
   --gutter-narrow: 16px;
-  --radius: 8px;
-  --radius-plate: 12px;
-  --radius-pill: 999px;
+  --radius: 0px;
+  --radius-plate: 0px;
+  --radius-pill: 0px;
   --rule-width: 1px;
   --control: 32px;
   --control-large: 40px;
@@ -144,7 +144,7 @@
   --plate-bleed: 16px;
   --rise: 8px;
   --night-pixel-corner: 4px;
-  --night-radius-control: 8px;
+  --night-radius-control: 0px;
   --night-play: 56px;
   --measure: 56ch;
   --quick: 150ms;

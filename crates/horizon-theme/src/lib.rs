@@ -408,7 +408,7 @@ pub const DARK: Palette = Palette {
     muted: 0x9c8f85,
     accent: 0xff6600,
     on_accent: 0x000000,
-    danger: 0xf07a68,
+    danger: 0xf68876,
     success: 0x45c27a,
     dark: true,
 };

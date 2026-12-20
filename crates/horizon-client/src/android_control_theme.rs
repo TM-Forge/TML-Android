@@ -1537,10 +1537,10 @@ impl<'a> Ui<'a> {
         );
     }
 
-    /// Draws a GoyControl shape (0=RoundedRect, 1=Square, 2=Circle/Pill, 3=CutOctagon, 4=Diamond, 5=Hexagon)
+    /// Draws a custom button shape (0=RoundedRect, 1=Square, 2=Circle/Pill, 3=CutOctagon, 4=Diamond, 5=Hexagon)
     /// with customizable shadow, fill, stroke thickness, stroke margin, and stroke roundness.
     #[allow(clippy::too_many_arguments)]
-    pub fn goy_box(
+    pub fn button_box(
         &mut self,
         x: f32,
         y: f32,
@@ -1572,7 +1572,7 @@ impl<'a> Ui<'a> {
                 (w + stroke_margin * 2.0).min(h + stroke_margin * 2.0) * 0.5,
             ),
         };
-        // Flat 2D GoyControl plate (3D drop shadow disabled for clean 2D look & lower GPU cost)
+        // Flat 2D plate (3D drop shadow disabled for a clean 2D look & lower GPU cost)
         let _ = (shadow_size, shadow_color);
         // 2. Main Fill Shape
         match shape {

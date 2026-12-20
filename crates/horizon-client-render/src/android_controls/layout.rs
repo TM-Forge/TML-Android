@@ -89,39 +89,33 @@ impl Control {
         }
     }
 }
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ControlStyle {
     /// Classic Bedrock look: every built-in control in the MCPE style.
     #[default]
     Mcpe,
-    /// GoyControl style (customizable static buttons, custom joystick, up to 3 events, no icons).
-    GoyControl,
+}
+impl<'de> Deserialize<'de> for ControlStyle {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        // Older builds wrote another style name here. All layouts now load as
+        // MCPE and keep their saved positions and custom buttons.
+        let _ = serde::de::IgnoredAny::deserialize(d)?;
+        Ok(Self::Mcpe)
+    }
 }
 impl ControlStyle {
     pub fn label(self) -> &'static str {
-        match self {
-            Self::Mcpe => "MCPE (Default)",
-            Self::GoyControl => "GoyControl",
-        }
+        "MCPE (Default)"
     }
     pub fn subtitle(self) -> &'static str {
-        match self {
-            Self::Mcpe => "Vanilla touch controls",
-            Self::GoyControl => "Custom layout with more options",
-        }
+        "Vanilla touch controls"
     }
     pub fn section_title(self) -> &'static str {
-        match self {
-            Self::Mcpe => "MCPE Controls",
-            Self::GoyControl => "GoyControl Controls",
-        }
+        "MCPE Controls"
     }
     pub fn storage_subdir(self) -> &'static str {
-        match self {
-            Self::Mcpe => "controls/mcpe",
-            Self::GoyControl => "controls/goycontrol",
-        }
+        "controls/mcpe"
     }
 }
 
@@ -281,13 +275,13 @@ pub struct Placement {
     pub center: [f32; 2],
     pub size: f32,
     pub opacity: f32,
-    /// GoyControl Pass-through: dragging on this button also turns the camera.
+    /// Pass-through: dragging on this button also turns the camera.
     #[serde(default)]
     pub passthrough: bool,
-    /// GoyControl Toggle mode: tapping latches the button on/off until tapped again.
+    /// Toggle mode: tapping latches the button on/off until tapped again.
     #[serde(default)]
     pub toggleable: bool,
-    /// GoyControl Swipeable: sliding a finger from outside onto this button activates it.
+    /// Swipeable: sliding a finger from outside onto this button activates it.
     #[serde(default)]
     pub swipeable: bool,
     /// Button shape: 0 = Rounded, 1 = Square, 2 = Circle/Pill, 3 = CutOctagon, 4 = Diamond, 5 = Hexagon.
@@ -302,9 +296,6 @@ pub struct Placement {
     /// Independent vertical expansion ratio (drag bottom/top handle).
     #[serde(default = "default_one")]
     pub height_ratio: f32,
-    /// Component Style Manager: false = Default (MCPE look), true = Static (GoyControl look).
-    #[serde(default)]
-    pub use_goy_style: bool,
     #[serde(default = "default_stroke_size")]
     pub stroke_size: f32,
     #[serde(default)]
@@ -349,7 +340,6 @@ impl Placement {
             icon_id: 0,
             width_ratio: 1.0,
             height_ratio: 1.0,
-            use_goy_style: false,
             stroke_size: 1.6,
             stroke_margin: 0.0,
             stroke_roundness: 10.0,
@@ -559,10 +549,12 @@ pub struct Settings {
     pub preset_description: String,
     #[serde(default = "default_profile_name")]
     pub active_mcpe_preset: String,
-    #[serde(default = "default_profile_name")]
-    pub active_goy_preset: String,
     #[serde(default)]
     pub control_style: ControlStyle,
+    /// Set when a layout file named a removed control style and was moved to
+    /// MCPE: the controls screen shows the move once, then saves it away.
+    #[serde(skip)]
+    pub legacy_style_notice: bool,
     #[serde(default)]
     pub joystick_style: JoystickStyle,
     #[serde(default = "default_floating_pos")]
@@ -580,9 +572,6 @@ fn default_preset_display_name() -> String {
 }
 fn default_mcpe_preset_desc() -> String {
     "Vanilla touch controls".into()
-}
-fn default_goy_preset_desc() -> String {
-    "Custom layout with more options".into()
 }
 fn default_feedback_enabled() -> bool {
     true
@@ -705,8 +694,8 @@ impl Default for Settings {
             preset_name: default_preset_display_name(),
             preset_description: default_mcpe_preset_desc(),
             active_mcpe_preset: default_profile_name(),
-            active_goy_preset: default_profile_name(),
             control_style: ControlStyle::Mcpe,
+            legacy_style_notice: false,
             joystick_style: JoystickStyle::default(),
             floating_menu_pos: default_floating_pos(),
             snap_to_grid: false,
@@ -718,7 +707,6 @@ impl Settings {
     /// Default built-in MCPE custom buttons (includes the built-in Zoom button at the top bar).
     pub fn default_mcpe_buttons() -> Vec<super::CustomButton> {
         let mut p = Placement::new(0.64, 0.055, 0.075);
-        p.use_goy_style = false;
         p.visible_in_game = true;
         p.visible_in_menu = false;
         vec![super::CustomButton {
@@ -738,36 +726,12 @@ impl Settings {
         s
     }
 
-    /// Protected factory Default layout for GoyControl.
-    pub fn default_goycontrol() -> Self {
-        let mut s = Self {
-            control_style: ControlStyle::GoyControl,
-            mode: Mode::Crosshair,
-            split_controls: true,
-            preset_id: default_profile_name(),
-            active_profile: default_profile_name(),
-            preset_name: default_preset_display_name(),
-            preset_description: default_goy_preset_desc(),
-            joystick_style: JoystickStyle::default(),
-            custom_buttons: Self::default_goy_buttons(),
-            ..Self::default()
-        };
-        for c in Control::ALL {
-            s.button_visibility[c as usize] = if c == Control::Move { 1 } else { 2 };
-        }
-        s.sanitize();
-        s
-    }
-
     /// Returns the protected Default configuration for the specified control system.
-    pub fn default_for_style(style: ControlStyle) -> Self {
-        match style {
-            ControlStyle::Mcpe => Self::default_mcpe(),
-            ControlStyle::GoyControl => Self::default_goycontrol(),
-        }
+    pub fn default_for_style(_style: ControlStyle) -> Self {
+        Self::default_mcpe()
     }
 
-    /// Storage directory for a control system (`controls/mcpe` or `controls/goycontrol`).
+    /// Storage directory for the MCPE control system (`controls/mcpe`).
     pub fn system_dir(game_home: &std::path::Path, style: ControlStyle) -> std::path::PathBuf {
         game_home.join(style.storage_subdir())
     }
@@ -778,11 +742,8 @@ impl Settings {
     }
 
     /// Returns the active preset ID for the given control system.
-    pub fn active_preset_for(&self, style: ControlStyle) -> &str {
-        let id = match style {
-            ControlStyle::Mcpe => self.active_mcpe_preset.as_str(),
-            ControlStyle::GoyControl => self.active_goy_preset.as_str(),
-        };
+    pub fn active_preset_for(&self, _style: ControlStyle) -> &str {
+        let id = self.active_mcpe_preset.as_str();
         if id.trim().is_empty() { "default" } else { id }
     }
 
@@ -790,35 +751,25 @@ impl Settings {
         Self::load_from(std::path::Path::new("horizon-touch.json"))
     }
     pub fn load_from(path: &std::path::Path) -> Self {
-        let mut s: Self = std::fs::read(path)
-            .ok()
-            .and_then(|b| serde_json::from_slice(&b).ok())
+        let bytes = std::fs::read(path).ok();
+        let moved = bytes.as_ref().is_some_and(|b| {
+            serde_json::from_slice::<serde_json::Value>(b)
+                .ok()
+                .and_then(|v| {
+                    v.get("control_style")
+                        .and_then(|s| s.as_str())
+                        .map(|s| !s.eq_ignore_ascii_case("mcpe"))
+                })
+                .unwrap_or(false)
+        });
+        let mut s: Self = bytes
+            .as_ref()
+            .and_then(|b| serde_json::from_slice(b).ok())
             .unwrap_or_default();
+        s.legacy_style_notice = moved;
         s.sanitize();
-        // If GoyControl is loaded with empty custom buttons, initialize default GoyControl buttons (including ZOOM)
-        if s.control_style == ControlStyle::GoyControl && s.custom_buttons.is_empty() {
-            s.custom_buttons = Self::default_goy_buttons();
-            for c in Control::ALL {
-                s.button_visibility[c as usize] = if c == Control::Move { 1 } else { 2 };
-            }
-        }
-        // Ensure ZOOM button exists in GoyControl layout if missing from an older layout version
-        if s.control_style == ControlStyle::GoyControl
-            && !s
-                .custom_buttons
-                .iter()
-                .any(|b| b.custom_label.eq_ignore_ascii_case("ZOOM") || b.key == "key.keyboard.c")
-        {
-            if let Some(zoom_btn) = Self::default_goy_buttons()
-                .into_iter()
-                .find(|b| b.custom_label == "ZOOM")
-            {
-                s.custom_buttons.push(zoom_btn);
-            }
-        }
         // Ensure built-in Zoom button exists in MCPE layout if missing from an older layout version
-        if s.control_style == ControlStyle::Mcpe
-            && !s
+        if !s
                 .custom_buttons
                 .iter()
                 .any(|b| b.custom_label.eq_ignore_ascii_case("ZOOM") || b.key == "key.keyboard.c")
@@ -999,23 +950,10 @@ impl Settings {
         } else {
             self.active_mcpe_preset = Self::sanitize_profile_name(&self.active_mcpe_preset);
         }
-        if self.active_goy_preset.trim().is_empty() {
-            self.active_goy_preset = default_profile_name();
-        } else {
-            self.active_goy_preset = Self::sanitize_profile_name(&self.active_goy_preset);
-        }
         if self.preset_id == "default" {
             self.preset_name = "Default".into();
-            if self.preset_description.trim().is_empty()
-                || (self.control_style == ControlStyle::GoyControl
-                    && self.preset_description == default_mcpe_preset_desc())
-                || (self.control_style == ControlStyle::Mcpe
-                    && self.preset_description == default_goy_preset_desc())
-            {
-                self.preset_description = match self.control_style {
-                    ControlStyle::Mcpe => default_mcpe_preset_desc(),
-                    ControlStyle::GoyControl => default_goy_preset_desc(),
-                };
+            if self.preset_description.trim().is_empty() {
+                self.preset_description = default_mcpe_preset_desc();
             }
         } else if self.preset_name.trim().is_empty()
             || (self.preset_name == "Default" && self.preset_id != "default")
@@ -1078,7 +1016,7 @@ impl Settings {
     }
 
     /// Ensures the independent storage directory for `style` (`controls/mcpe` or
-    /// `controls/goycontrol`) exists, guarantees its protected `default.json` is intact,
+    /// `controls/mcpe`) exists, guarantees its protected `default.json` is intact,
     /// and migrates any legacy user profiles from `controlmap/` that match `style`.
     pub fn ensure_system_storage(game_home: &std::path::Path, style: ControlStyle) {
         let sys_dir = Self::system_dir(game_home, style);
@@ -1142,14 +1080,10 @@ impl Settings {
         }
     }
 
-    /// Lists all presets belonging to `style` (`MCPE` or `GoyControl` independently).
-    /// Always includes the protected `Default` preset first, followed by user-created presets.
+    /// Lists all presets: the protected `Default` first, then the player's own.
     pub fn list_presets(game_home: &std::path::Path, style: ControlStyle) -> Vec<PresetMeta> {
         Self::ensure_system_storage(game_home, style);
-        let default_desc = match style {
-            ControlStyle::Mcpe => default_mcpe_preset_desc(),
-            ControlStyle::GoyControl => default_goy_preset_desc(),
-        };
+        let default_desc = default_mcpe_preset_desc();
         let mut out = vec![PresetMeta {
             id: "default".into(),
             name: "Default".into(),
@@ -1200,7 +1134,7 @@ impl Settings {
         out
     }
 
-    /// Loads a preset for a specific control system (`MCPE` or `GoyControl`).
+    /// Loads a preset.
     /// Loading `"default"` always returns the protected factory Default for that system.
     pub fn load_preset(game_home: &std::path::Path, style: ControlStyle, id: &str) -> Self {
         Self::ensure_system_storage(game_home, style);
@@ -1282,10 +1216,7 @@ impl Settings {
         duplicated.active_profile = new_id.clone();
         duplicated.preset_name = display_name.clone();
         duplicated.preset_description = display_desc.clone();
-        match style {
-            ControlStyle::Mcpe => duplicated.active_mcpe_preset = new_id.clone(),
-            ControlStyle::GoyControl => duplicated.active_goy_preset = new_id.clone(),
-        }
+        duplicated.active_mcpe_preset = new_id.clone();
         duplicated.sanitize();
         let target = Self::system_dir(game_home, style).join(format!("{new_id}.json"));
         duplicated.save_to(&target)?;
@@ -1351,7 +1282,6 @@ impl Settings {
     /// Selects and activates a preset within `style`, preserving both systems' remembered selections.
     pub fn select_preset(&mut self, game_home: &std::path::Path, style: ControlStyle, id: &str) {
         let prev_mcpe = self.active_mcpe_preset.clone();
-        let prev_goy = self.active_goy_preset.clone();
         let prev_floating = self.floating_menu_pos;
         let prev_invert_y = self.invert_y;
         let prev_vm_enabled = self.virtual_mouse_enabled;
@@ -1363,16 +1293,9 @@ impl Settings {
         let prev_auto_jump = self.auto_jump;
         let mut loaded = Self::load_preset(game_home, style, id);
         let clean = loaded.preset_id.clone();
-        loaded.active_mcpe_preset = if style == ControlStyle::Mcpe {
-            clean.clone()
-        } else {
-            prev_mcpe
-        };
-        loaded.active_goy_preset = if style == ControlStyle::GoyControl {
-            clean.clone()
-        } else {
-            prev_goy
-        };
+        let _ = style;
+        loaded.active_mcpe_preset = clean.clone();
+        let _ = prev_mcpe;
         loaded.floating_menu_pos = prev_floating;
         loaded.invert_y = prev_invert_y;
         loaded.virtual_mouse_enabled = prev_vm_enabled;
@@ -1387,54 +1310,15 @@ impl Settings {
         let _ = self.save_to(&game_home.join("horizon-touch.json"));
     }
 
-    /// Switches between MCPE and GoyControl.
-    /// Immediately activates the selected system's saved configuration and remembered preset
-    /// without transferring, merging, resetting, or overwriting the other system's layouts.
+    /// Kept for the callers that used to switch control systems: there is one
+    /// system now (MCPE), so this only makes sure its storage and active preset
+    /// are in place.
     pub fn switch_control_system(&mut self, game_home: &std::path::Path, target: ControlStyle) {
-        Self::ensure_system_storage(game_home, ControlStyle::Mcpe);
-        Self::ensure_system_storage(game_home, ControlStyle::GoyControl);
-        // Remember current system's active preset ID
-        let current_id = Self::sanitize_profile_name(&self.preset_id);
-        match self.control_style {
-            ControlStyle::Mcpe => self.active_mcpe_preset = current_id,
-            ControlStyle::GoyControl => self.active_goy_preset = current_id,
-        }
-        // Persist any unsaved state of a user-created preset in its own system folder before switching
-        if !self.is_default_preset() {
-            let current_path = Self::system_dir(game_home, self.control_style)
-                .join(format!("{}.json", self.preset_id));
-            let _ = self.save_to(&current_path);
-        }
-        let target_preset_id = match target {
-            ControlStyle::Mcpe => self.active_mcpe_preset.clone(),
-            ControlStyle::GoyControl => self.active_goy_preset.clone(),
-        };
-        let prev_mcpe = self.active_mcpe_preset.clone();
-        let prev_goy = self.active_goy_preset.clone();
-        let prev_floating = self.floating_menu_pos;
-        let prev_invert_y = self.invert_y;
-        let prev_vm_enabled = self.virtual_mouse_enabled;
-        let prev_vm_sens = self.virtual_mouse_sensitivity;
-        let prev_pointer_scale = self.virtual_mouse_pointer_scale;
-        let prev_vibrate = self.vibrate;
-        let prev_ui_vibrate = self.ui_vibrate;
-        let prev_hub = self.show_control_hub;
-        let prev_auto_jump = self.auto_jump;
-        let mut loaded = Self::load_preset(game_home, target, &target_preset_id);
-        loaded.control_style = target;
-        loaded.active_mcpe_preset = prev_mcpe;
-        loaded.active_goy_preset = prev_goy;
-        loaded.floating_menu_pos = prev_floating;
-        loaded.invert_y = prev_invert_y;
-        loaded.virtual_mouse_enabled = prev_vm_enabled;
-        loaded.keyboard_button = self.keyboard_button;
-        loaded.virtual_mouse_sensitivity = prev_vm_sens;
-        loaded.virtual_mouse_pointer_scale = prev_pointer_scale;
-        loaded.vibrate = prev_vibrate;
-        loaded.ui_vibrate = prev_ui_vibrate;
-        loaded.show_control_hub = prev_hub;
-        loaded.auto_jump = prev_auto_jump;
-        *self = loaded;
+        Self::ensure_system_storage(game_home, target);
+        self.control_style = target;
+        let id = Self::sanitize_profile_name(&self.preset_id);
+        self.active_mcpe_preset = id;
+        self.sanitize();
         let _ = self.save_to(&game_home.join("horizon-touch.json"));
     }
 
@@ -1451,10 +1335,7 @@ impl Settings {
         let clean = Self::sanitize_profile_name(&self.preset_id);
         self.preset_id = clean.clone();
         self.active_profile = clean.clone();
-        match self.control_style {
-            ControlStyle::Mcpe => self.active_mcpe_preset = clean.clone(),
-            ControlStyle::GoyControl => self.active_goy_preset = clean.clone(),
-        }
+        self.active_mcpe_preset = clean.clone();
         self.sanitize();
         let target = Self::system_dir(game_home, self.control_style).join(format!("{clean}.json"));
         self.save_to(&target)?;
@@ -1494,10 +1375,7 @@ impl Settings {
         self.active_profile = new_id.clone();
         self.preset_name = display_name.clone();
         self.preset_description = display_desc.clone();
-        match style {
-            ControlStyle::Mcpe => self.active_mcpe_preset = new_id.clone(),
-            ControlStyle::GoyControl => self.active_goy_preset = new_id.clone(),
-        }
+        self.active_mcpe_preset = new_id.clone();
         self.sanitize();
         let target = Self::system_dir(game_home, style).join(format!("{new_id}.json"));
         self.save_to(&target)?;
@@ -1541,10 +1419,7 @@ impl Settings {
         if copy.preset_name.trim().is_empty() || copy.preset_name == "Default" {
             copy.preset_name = name.trim().to_owned();
         }
-        match style {
-            ControlStyle::Mcpe => copy.active_mcpe_preset = clean.clone(),
-            ControlStyle::GoyControl => copy.active_goy_preset = clean.clone(),
-        }
+        copy.active_mcpe_preset = clean.clone();
         let target = dir.join(format!("{clean}.json"));
         copy.save_to(&target)?;
         let active_file = game_home.join("horizon-touch.json");
@@ -1557,301 +1432,13 @@ impl Settings {
         "Protected default layout for the active control system",
     )];
 
-    /// Builds the super-optimized default GoyControl button layout (static buttons, no icons,
-    /// custom stroke/shadow/roundness, comfortable touch sizes, dedicated Mouse button, and
-    /// smart `visible_in_game` / `visible_in_menu` defaults).
-    pub fn default_goy_buttons() -> Vec<super::CustomButton> {
-        #[allow(clippy::too_many_arguments)]
-        let make = |label: &str,
-                    k1: &str,
-                    k2: &str,
-                    x: f32,
-                    y: f32,
-                    sz: f32,
-                    wr: f32,
-                    hr: f32,
-                    pass: bool,
-                    tog: bool,
-                    shape: u8,
-                    in_game: bool,
-                    in_menu: bool| {
-            let mut p = Placement::new(x, y, sz);
-            p.width_ratio = wr;
-            p.height_ratio = hr;
-            p.passthrough = pass;
-            p.toggleable = tog;
-            p.use_goy_style = true;
-            p.shape = shape;
-            p.opacity = 0.82;
-            p.stroke_size = 1.8;
-            p.stroke_margin = 0.0;
-            p.roundness = 12.0;
-            p.stroke_roundness = 12.0;
-            p.shadow_size = 0.0;
-            p.visible_in_game = in_game;
-            p.visible_in_menu = in_menu;
-            super::CustomButton {
-                key: k1.into(),
-                second_key: k2.into(),
-                third_key: String::new(),
-                custom_label: label.into(),
-                always_visible: in_menu,
-                layouts: [p; 3],
-            }
-        };
-        vec![
-            // Left combat & menu interaction triggers above joystick (visible in game AND menu)
-            make(
-                "PRI",
-                "key.mouse.left",
-                "",
-                0.11,
-                0.39,
-                0.155,
-                1.18,
-                0.96,
-                true,
-                false,
-                0,
-                true,
-                true,
-            ),
-            make(
-                "SEC",
-                "key.mouse.right",
-                "",
-                0.26,
-                0.39,
-                0.155,
-                1.18,
-                0.96,
-                true,
-                false,
-                0,
-                true,
-                true,
-            ),
-            // Right movement & action cluster (visible in game only by default)
-            make(
-                "JUMP",
-                "key.keyboard.space",
-                "",
-                0.89,
-                0.73,
-                0.165,
-                1.12,
-                1.0,
-                true,
-                false,
-                0,
-                true,
-                false,
-            ),
-            make(
-                "SNEAK",
-                "key.keyboard.left.shift",
-                "",
-                0.74,
-                0.84,
-                0.138,
-                1.12,
-                0.96,
-                false,
-                true,
-                0,
-                true,
-                false,
-            ),
-            make(
-                "SPRINT",
-                "key.keyboard.left.control",
-                "",
-                0.89,
-                0.52,
-                0.138,
-                1.12,
-                0.96,
-                false,
-                true,
-                0,
-                true,
-                false,
-            ),
-            make(
-                "SWAP",
-                "key.keyboard.f",
-                "",
-                0.74,
-                0.63,
-                0.122,
-                1.08,
-                0.94,
-                false,
-                false,
-                0,
-                true,
-                false,
-            ),
-            make(
-                "INV",
-                "key.keyboard.e",
-                "",
-                0.60,
-                0.85,
-                0.122,
-                1.18,
-                0.94,
-                false,
-                false,
-                0,
-                true,
-                true,
-            ),
-            make(
-                "DROP",
-                "key.keyboard.q",
-                "",
-                0.89,
-                0.34,
-                0.115,
-                1.08,
-                0.92,
-                false,
-                false,
-                0,
-                true,
-                false,
-            ),
-            // Top utility bar (with prominent MOUSE toggle & ESC visible in both game & menus)
-            make(
-                "ESC",
-                "key.keyboard.escape",
-                "",
-                0.07,
-                0.08,
-                0.095,
-                1.30,
-                0.90,
-                false,
-                false,
-                0,
-                true,
-                true,
-            ),
-            make(
-                "DEBUG",
-                "key.keyboard.f3",
-                "",
-                0.19,
-                0.08,
-                0.095,
-                1.34,
-                0.90,
-                false,
-                false,
-                0,
-                true,
-                false,
-            ),
-            make(
-                "3RD",
-                "key.keyboard.f5",
-                "",
-                0.31,
-                0.08,
-                0.095,
-                1.28,
-                0.90,
-                false,
-                false,
-                0,
-                true,
-                false,
-            ),
-            make(
-                "CHAT",
-                "key.keyboard.t",
-                "",
-                0.63,
-                0.08,
-                0.095,
-                1.30,
-                0.90,
-                false,
-                false,
-                0,
-                true,
-                false,
-            ),
-            make(
-                "TAB",
-                "key.keyboard.tab",
-                "",
-                0.75,
-                0.08,
-                0.095,
-                1.28,
-                0.90,
-                false,
-                false,
-                0,
-                true,
-                false,
-            ),
-            make(
-                "ZOOM",
-                "key.keyboard.c",
-                "",
-                0.82,
-                0.08,
-                0.095,
-                1.28,
-                0.90,
-                false,
-                false,
-                0,
-                true,
-                false,
-            ),
-            make(
-                "MOUSE",
-                "mouse.virtual.toggle",
-                "",
-                0.92,
-                0.08,
-                0.098,
-                1.36,
-                0.92,
-                false,
-                false,
-                0,
-                true,
-                true,
-            ),
-        ]
-    }
-
     /// Applies the smart preset visibility (`Visible in Game` vs `Visible in Menu`) across all
-    /// built-in controls and custom GoyControl buttons.
+    /// built-in controls and custom buttons.
     pub fn apply_visibility_preset_all(&mut self) {
-        let is_mcpe = self.control_style == ControlStyle::Mcpe;
         for row in &mut self.layouts {
             for c in Control::ALL {
-                let in_menu = if is_mcpe {
-                    false
-                } else {
-                    !matches!(
-                        c,
-                        Control::Move
-                            | Control::Jump
-                            | Control::Sneak
-                            | Control::Sprint
-                            | Control::Offhand
-                            | Control::Shield
-                    )
-                };
                 row[c as usize].visible_in_game = true;
-                row[c as usize].visible_in_menu = in_menu;
+                row[c as usize].visible_in_menu = false;
             }
         }
         for btn in &mut self.custom_buttons {
@@ -1892,28 +1479,13 @@ impl Settings {
 
     pub fn set_control_style(&mut self, style: ControlStyle) {
         self.control_style = style;
-        match style {
-            ControlStyle::Mcpe => {
-                self.button_visibility = [0; 14];
-                self.custom_buttons.retain(|b| !b.layouts[0].use_goy_style);
-                if !self
-                    .custom_buttons
-                    .iter()
-                    .any(|b| b.custom_label.eq_ignore_ascii_case("ZOOM") || b.key == "key.keyboard.c")
-                {
-                    self.custom_buttons.extend(Self::default_mcpe_buttons());
-                }
-            }
-            ControlStyle::GoyControl => {
-                self.mode = Mode::Crosshair;
-                self.split_controls = true;
-                if self.custom_buttons.is_empty() {
-                    self.custom_buttons = Self::default_goy_buttons();
-                }
-                for c in Control::ALL {
-                    self.button_visibility[c as usize] = if c == Control::Move { 1 } else { 2 };
-                }
-            }
+        self.button_visibility = [0; 14];
+        if !self
+            .custom_buttons
+            .iter()
+            .any(|b| b.custom_label.eq_ignore_ascii_case("ZOOM") || b.key == "key.keyboard.c")
+        {
+            self.custom_buttons.extend(Self::default_mcpe_buttons());
         }
         self.sanitize();
     }
@@ -1923,7 +1495,6 @@ impl Settings {
         if clean == "default" {
             let style = self.control_style;
             let prev_mcpe = self.active_mcpe_preset.clone();
-            let prev_goy = self.active_goy_preset.clone();
             let prev_floating = self.floating_menu_pos;
             let prev_invert_y = self.invert_y;
             let prev_vm_enabled = self.virtual_mouse_enabled;
@@ -1936,7 +1507,6 @@ impl Settings {
             let prev_auto_jump = self.auto_jump;
             *self = Self::default_for_style(style);
             self.active_mcpe_preset = prev_mcpe;
-            self.active_goy_preset = prev_goy;
             self.floating_menu_pos = prev_floating;
             self.invert_y = prev_invert_y;
             self.virtual_mouse_enabled = prev_vm_enabled;
@@ -1947,10 +1517,8 @@ impl Settings {
             self.ui_vibrate = prev_ui_vibrate;
             self.show_control_hub = prev_hub;
             self.auto_jump = prev_auto_jump;
-            match style {
-                ControlStyle::Mcpe => self.active_mcpe_preset = "default".into(),
-                ControlStyle::GoyControl => self.active_goy_preset = "default".into(),
-            }
+            self.active_mcpe_preset = "default".into();
+            let _ = style;
             return;
         }
         self.active_profile = clean.clone();
@@ -1960,10 +1528,7 @@ impl Settings {
 
     pub fn set_as_default_always(&mut self, game_home: &std::path::Path) {
         self.default_profile = self.preset_id.clone();
-        match self.control_style {
-            ControlStyle::Mcpe => self.active_mcpe_preset = self.preset_id.clone(),
-            ControlStyle::GoyControl => self.active_goy_preset = self.preset_id.clone(),
-        }
+        self.active_mcpe_preset = self.preset_id.clone();
         if !self.is_default_preset() {
             let _ = self.save_profile(game_home, &self.preset_id);
         }
@@ -1974,7 +1539,6 @@ impl Settings {
         let active = Self::load_from(&game_home.join("horizon-touch.json"));
         let mut loaded = Self::load_preset(game_home, active.control_style, name);
         loaded.active_mcpe_preset = active.active_mcpe_preset;
-        loaded.active_goy_preset = active.active_goy_preset;
         loaded.floating_menu_pos = active.floating_menu_pos;
         loaded.invert_y = active.invert_y;
         loaded.virtual_mouse_enabled = active.virtual_mouse_enabled;
@@ -1985,10 +1549,7 @@ impl Settings {
         loaded.ui_vibrate = active.ui_vibrate;
         loaded.show_control_hub = active.show_control_hub;
         loaded.auto_jump = active.auto_jump;
-        match loaded.control_style {
-            ControlStyle::Mcpe => loaded.active_mcpe_preset = loaded.preset_id.clone(),
-            ControlStyle::GoyControl => loaded.active_goy_preset = loaded.preset_id.clone(),
-        }
+        loaded.active_mcpe_preset = loaded.preset_id.clone();
         let _ = loaded.save_to(&game_home.join("horizon-touch.json"));
         loaded
     }
@@ -2026,9 +1587,6 @@ impl Settings {
         }
     }
     pub fn visible(&self, c: Control) -> bool {
-        if self.control_style == ControlStyle::GoyControl && c != Control::Move {
-            return false;
-        }
         match self.button_visibility[c as usize] {
             1 => return true,
             2 => return false,
@@ -2220,16 +1778,14 @@ mod tests {
         std::fs::remove_file(file).unwrap();
     }
     #[test]
-    fn goy_control_style_and_three_events_roundtrip_and_resize() {
+    fn mcpe_custom_button_geometry_and_three_event_roundtrip() {
         let mut settings = Settings::default();
-        settings.set_control_style(ControlStyle::GoyControl);
-        assert_eq!(settings.control_style, ControlStyle::GoyControl);
-        assert!(!settings.custom_buttons.is_empty());
+        assert_eq!(settings.control_style, ControlStyle::Mcpe);
+        assert_eq!(settings.custom_buttons.len(), 1);
         let mut btn = super::super::CustomButton::new("key.mouse.left".into(), 0);
         btn.set_event_slot(1, "key.keyboard.left.control".into());
         btn.set_event_slot(2, "key.keyboard.w".into());
         btn.custom_label = "MACRO".into();
-        btn.layouts[0].use_goy_style = true;
         btn.layouts[0].width_ratio = 1.5;
         btn.layouts[0].height_ratio = 0.8;
         btn.layouts[0].stroke_size = 2.5;
@@ -2242,7 +1798,7 @@ mod tests {
         settings.joystick_style.move_area = JoystickMoveArea::MidBottomLeft;
         let json = serde_json::to_vec(&settings).unwrap();
         let restored: Settings = serde_json::from_slice(&json).unwrap();
-        assert_eq!(restored.control_style, ControlStyle::GoyControl);
+        assert_eq!(restored.control_style, ControlStyle::Mcpe);
         assert_eq!(
             restored.joystick_style.move_area,
             JoystickMoveArea::MidBottomLeft
@@ -2254,30 +1810,15 @@ mod tests {
     }
 
     #[test]
-    fn visible_in_game_and_menu_presets_and_named_profiles_roundtrip() {
+    fn visible_in_game_and_menu_and_named_profiles_roundtrip() {
         let mut settings = Settings::default();
-        settings.set_control_style(ControlStyle::GoyControl);
-        // Move joystick is visible in game only
+        // Movement is visible in game only.
         assert!(settings.layouts[0][Control::Move as usize].visible_in_game);
         assert!(!settings.layouts[0][Control::Move as usize].visible_in_menu);
-        // PRI, SEC, MOUSE, INV, ESC are visible in both game and menu; JUMP, SNEAK, SPRINT are game-only
-        let find_btn = |lbl: &str| {
-            settings
-                .custom_buttons
-                .iter()
-                .find(|b| b.custom_label == lbl)
-                .unwrap()
-        };
-        for menu_btn in ["PRI", "SEC", "MOUSE", "INV", "ESC"] {
-            let b = find_btn(menu_btn);
-            assert!(b.layouts[0].visible_in_game, "{menu_btn} in game");
-            assert!(b.layouts[0].visible_in_menu, "{menu_btn} in menu");
-        }
-        for game_btn in ["JUMP", "SNEAK", "SPRINT", "SWAP", "DROP"] {
-            let b = find_btn(game_btn);
-            assert!(b.layouts[0].visible_in_game, "{game_btn} in game");
-            assert!(!b.layouts[0].visible_in_menu, "{game_btn} not in menu");
-        }
+        // The built-in Zoom custom button is game-only too.
+        let zoom = settings.custom_buttons.first().unwrap();
+        assert!(zoom.layouts[0].visible_in_game);
+        assert!(!zoom.layouts[0].visible_in_menu);
         // Named profile save & load
         let tmp = std::env::temp_dir().join(format!("horizon-named-prof-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
@@ -2290,11 +1831,10 @@ mod tests {
     }
 
     #[test]
-    fn independent_mcpe_and_goycontrol_storage_and_protected_defaults() {
+    fn mcpe_storage_and_protected_defaults() {
         let tmp = std::env::temp_dir().join(format!("horizon-sep-systems-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
 
-        // Fresh default is MCPE Default
         let mut settings = Settings::default();
         assert_eq!(settings.control_style, ControlStyle::Mcpe);
         assert!(settings.is_default_preset());
@@ -2302,7 +1842,6 @@ mod tests {
         // Default preset cannot be replaced
         assert!(settings.save_replace_preset(&tmp).is_err());
 
-        // Copy Default MCPE preset into a new MCPE preset
         let mcpe_copy = Settings::copy_preset(
             &tmp,
             ControlStyle::Mcpe,
@@ -2318,52 +1857,59 @@ mod tests {
             tmp.join("controls/mcpe/my-mcpe-layout.json").is_file(),
             "MCPE preset stored in controls/mcpe/"
         );
-        assert!(
-            !tmp.join("controls/goycontrol/my-mcpe-layout.json")
-                .is_file(),
-            "MCPE preset never leaks into controls/goycontrol/"
-        );
 
-        // Select MCPE custom preset and modify Jump position, then Replace existing preset
         settings.select_preset(&tmp, ControlStyle::Mcpe, &mcpe_copy.id);
         assert!(!settings.is_default_preset());
         settings.layouts[0][Control::Jump as usize].center = [0.85, 0.70];
         settings.save_replace_preset(&tmp).unwrap();
 
-        // Switch to GoyControl: activates GoyControl Default, remembers MCPE preset
-        settings.switch_control_system(&tmp, ControlStyle::GoyControl);
-        assert_eq!(settings.control_style, ControlStyle::GoyControl);
-        assert_eq!(settings.preset_id, "default");
-        assert_eq!(settings.active_mcpe_preset, "my-mcpe-layout");
-
-        // Save a new GoyControl preset via Option B (Create new preset as...)
-        settings.custom_buttons[0].layouts[0].center = [0.20, 0.25];
-        let goy_new = settings
-            .save_new_preset(&tmp, "Claw Pro", "4-finger GoyControl claw")
+        let fresh = settings
+            .save_new_preset(&tmp, "Claw Pro", "4-finger claw layout")
             .unwrap();
-        assert_eq!(goy_new.id, "claw-pro");
-        assert!(tmp.join("controls/goycontrol/claw-pro.json").is_file());
-        assert!(!tmp.join("controls/mcpe/claw-pro.json").is_file());
-
-        // Switch back to MCPE: immediately restores "my-mcpe-layout" and its Jump position,
-        // while remembering GoyControl's "claw-pro"
-        settings.switch_control_system(&tmp, ControlStyle::Mcpe);
-        assert_eq!(settings.control_style, ControlStyle::Mcpe);
-        assert_eq!(settings.preset_id, "my-mcpe-layout");
-        assert_eq!(settings.active_goy_preset, "claw-pro");
+        assert_eq!(fresh.id, "claw-pro");
+        assert!(tmp.join("controls/mcpe/claw-pro.json").is_file());
+        assert_eq!(settings.active_mcpe_preset, "claw-pro");
         assert_eq!(
             settings.layouts[0][Control::Jump as usize].center,
             [0.85, 0.70]
         );
 
-        // Verify MCPE Default was never modified
-        let mcpe_def = Settings::load_preset(&tmp, ControlStyle::Mcpe, "default");
+        // Verify Default was never modified
+        let def = Settings::load_preset(&tmp, ControlStyle::Mcpe, "default");
         assert_eq!(
-            mcpe_def.layouts[0][Control::Jump as usize].center,
+            def.layouts[0][Control::Jump as usize].center,
             [0.92, 0.78]
         );
 
         let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn legacy_style_file_loads_as_mcpe_and_keeps_layout() {
+        let tmp = std::env::temp_dir().join(format!("horizon-legacy-style-{}.json", std::process::id()));
+        let mut settings = Settings::default();
+        settings.layouts[0][Control::Jump as usize].center = [0.77, 0.66];
+        let mut value = serde_json::to_value(&settings).unwrap();
+        value["control_style"] = serde_json::Value::String("custom-static".into());
+        value["active_legacy_preset"] = serde_json::Value::String("old".into());
+        serde_json::to_writer(&std::fs::File::create(&tmp).unwrap(), &value).unwrap();
+        let loaded = Settings::load_from(&tmp);
+        assert_eq!(loaded.control_style, ControlStyle::Mcpe);
+        assert!(loaded.legacy_style_notice);
+        assert_eq!(
+            loaded.layouts[0][Control::Jump as usize].center,
+            [0.77, 0.66]
+        );
+        // Saving the moved settings clears the notice on the next load.
+        settings.legacy_style_notice = false;
+        settings.save_to(&tmp).unwrap();
+        let again = Settings::load_from(&tmp);
+        assert!(!again.legacy_style_notice);
+        assert_eq!(
+            again.layouts[0][Control::Jump as usize].center,
+            [0.77, 0.66]
+        );
+        let _ = std::fs::remove_file(&tmp);
     }
 
     #[test]
@@ -2383,7 +1929,7 @@ mod tests {
         settings.sanitize();
         assert!(settings.sprint_toggle);
 
-        settings.switch_control_system(&tmp, ControlStyle::GoyControl);
+        settings.switch_control_system(&tmp, ControlStyle::Mcpe);
         assert!(!settings.virtual_mouse_enabled);
         assert_eq!(settings.virtual_mouse_sensitivity, 1.75);
         assert_eq!(settings.virtual_mouse_pointer_scale, 1.6);

@@ -189,16 +189,24 @@ impl Game<'_> {
         self.mobile.controls.settings = self.settings.touch.clone();
         self.settings.touch.virtual_mouse_hidden = true;
         self.mobile.controls.settings.virtual_mouse_hidden = true;
-        self.mobile.controls.goy_rendered_by_ui = true;
         self.mobile.controls.in_menu = in_menu;
         self.mobile.controls.in_inventory =
             matches!(self.screen, Screen::Inventory | Screen::Creative);
         self.mobile.controls.viewport(width, height);
         self.mobile.controls.update_visibility(shown, 1.0);
         self.mobile.ui.menu_direct_pointer = true;
-        self.mobile.ui.goy_in_game_mouse = false;
-        self.mobile.ui.goy_mode = self.mobile.controls.settings.control_style
-            == horizon_client::android_controls::ControlStyle::GoyControl;
+        self.mobile.ui.in_game_mouse = false;
+        if self.mobile.controls.settings.legacy_style_notice {
+            self.mobile.controls.settings.legacy_style_notice = false;
+            self.settings.touch = self.mobile.controls.settings.clone();
+            let _ = self.mobile.controls.settings.save();
+            let title = "Controls updated".to_owned();
+            let message = Some(
+                "The old joystick control style was removed. Your layout now uses MCPE.".to_owned(),
+            );
+            self.server_packs.load_fail =
+                Some(horizon_client::toasts::SystemToast::new(title, message));
+        }
         self.mobile.ui.hub_visible = self.mobile.controls.settings.show_control_hub;
         self.mobile
             .ui
@@ -272,7 +280,6 @@ impl Game<'_> {
         tc.auxiliary_only = self.settings.keypad.enabled;
         tc.shield_available = shield_available;
         tc.context_use = tc.settings.contextual_interact && context_use;
-        tc.goy_rendered_by_ui = true;
         tc.break_progress = breaking;
         tc.in_menu = in_menu;
         tc.in_inventory = matches!(self.screen, Screen::Inventory | Screen::Creative);
@@ -383,13 +390,6 @@ impl Game<'_> {
             ) {
                 tc.draw(b, &self.gui.atlas);
             }
-            ui::draw_goy_hud(
-                tc,
-                b,
-                &self.gui.atlas,
-                self.pad_in_menu(),
-                self.mobile.ui.virtual_mouse,
-            );
             self.mobile.ui.draw(b, &self.gui.atlas, self.pad_in_menu());
             self.mobile
                 .ui
@@ -864,8 +864,8 @@ impl Game<'_> {
                     self.settings.touch = self.mobile.controls.settings.clone();
                     let _ = self.mobile.controls.settings.save();
                 } else {
-                    self.mobile.ui.goy_in_game_mouse ^= true;
-                    self.mobile.ui.menu_direct_pointer = !self.mobile.ui.goy_in_game_mouse;
+                    self.mobile.ui.in_game_mouse ^= true;
+                    self.mobile.ui.menu_direct_pointer = !self.mobile.ui.in_game_mouse;
                 }
                 self.android_sync_pointer();
                 self.android_touch_haptic(14);
@@ -1054,7 +1054,7 @@ impl Game<'_> {
         }
     }
 
-    /// State-driven Virtual Mouse visibility synchronization across MCPE and GoyControl.
+    /// State-driven Virtual Mouse visibility synchronization.
     pub(super) fn android_sync_pointer(&mut self) {
         self.mobile.ui.pointer_off = !self.mobile.controls.settings.virtual_mouse_enabled;
         let in_menu = self.pad_in_menu();
@@ -1220,8 +1220,6 @@ impl Game<'_> {
         events: &dyn super::event_loop::EventLoopCtl,
         id: WindowId,
     ) -> Result<bool> {
-        self.mobile.ui.goy_mode = self.mobile.controls.settings.control_style
-            == horizon_client::android_controls::ControlStyle::GoyControl;
         if t.phase == TouchPhase::Ended
             && let Some((right, last)) = self.mobile.ui.release_mouse(t.id)
         {
@@ -1272,19 +1270,6 @@ impl Game<'_> {
                 InGameMenuAction::Close => {}
                 InGameMenuAction::OpenControlEditor => {
                     self.mobile.controls.open_editor();
-                    self.android_sync_pointer();
-                }
-                InGameMenuAction::SetControlStyle(style) => {
-                    self.android_release_touch_keys(true);
-                    self.mobile.ui.goy_in_game_mouse = false;
-                    self.mobile.controls.clear();
-                    self.mobile
-                        .controls
-                        .settings
-                        .switch_control_system(std::path::Path::new("."), style);
-                    self.mobile.ui.goy_mode =
-                        style == horizon_client::android_controls::ControlStyle::GoyControl;
-                    self.mobile.ui.refresh_presets_cache(style);
                     self.android_sync_pointer();
                 }
                 InGameMenuAction::SelectPreset(preset_id) => {
@@ -1461,7 +1446,7 @@ impl Game<'_> {
                     self.mobile.ui.pointer_off = !next;
                     self.mobile.ui.menu_direct_pointer = true;
                     self.mobile.controls.settings.virtual_mouse_hidden = true;
-                    self.mobile.ui.goy_in_game_mouse = false;
+                    self.mobile.ui.in_game_mouse = false;
                     let _ = self.mobile.controls.settings.save();
                     self.android_sync_pointer();
                 }

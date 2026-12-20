@@ -199,8 +199,6 @@ pub struct TouchControls {
     pub in_menu: bool,
     /// True when an inventory or container screen (`Screen::Inventory | Screen::Creative`) is open.
     pub in_inventory: bool,
-    /// True when `touch_ui::draw_goy_hud` renders GoyControl with `Ui::mobile` so `TouchControls::draw` skips duplicate boxy drawing.
-    pub goy_rendered_by_ui: bool,
     pub inventory_shift: bool,
     pub editor: Option<editor::Editor>,
     fingers: BTreeMap<u64, (Role, [f32; 2])>,
@@ -248,7 +246,6 @@ impl Default for TouchControls {
             inventory_shift: false,
             in_menu: false,
             in_inventory: false,
-            goy_rendered_by_ui: false,
             editor: None,
             fingers: BTreeMap::new(),
             passthrough_fingers: BTreeSet::new(),
@@ -448,9 +445,6 @@ impl TouchControls {
     /// (menus/overlays open, HUD hidden via F1, non-touch input mode, or all MCPE controls hidden),
     /// the virtual pointer automatically appears if its authoritative toggle is enabled.
     pub fn mcpe_controls_visible(&self, in_menu: bool, hide_gui: bool, touch_active: bool) -> bool {
-        if self.settings.control_style != ControlStyle::Mcpe {
-            return false;
-        }
         if self.editor.is_some() || hide_gui || !touch_active || in_menu {
             return false;
         }
@@ -468,10 +462,7 @@ impl TouchControls {
         }
         let p = self.placement(c);
         if in_menu {
-            if self.in_inventory
-                && self.settings.control_style == ControlStyle::Mcpe
-                && matches!(c, Control::Sneak | Control::Inventory)
-            {
+            if self.in_inventory && matches!(c, Control::Sneak | Control::Inventory) {
                 return true;
             }
             p.visible_in_menu
@@ -612,38 +603,6 @@ impl TouchControls {
                 ) {
                     continue;
                 }
-            }
-            if (self.settings.control_style == ControlStyle::GoyControl || p.use_goy_style)
-                && control != Control::Move
-            {
-                if self.goy_rendered_by_ui && self.editor.is_none() {
-                    continue;
-                }
-                let [nx, ny, nw, nh] = p.rect(self.aspect());
-                let rect = [nx * w, ny * h, nw * w, nh * h];
-                let held = Self::button(control).is_some_and(|bt| state.held(bt));
-                let toggled = (self.latched_controls & (1 << (control as u16))) != 0;
-                draw_goy_static_button(b, a, rect, &p, control.name(), held, toggled, opacity);
-                continue;
-            }
-            if control == Control::Move
-                && (self.settings.control_style == ControlStyle::GoyControl || p.use_goy_style)
-            {
-                if self.goy_rendered_by_ui && self.editor.is_none() {
-                    continue;
-                }
-                let size = p.size * h;
-                let center = if self.settings.mode != Mode::Dpad {
-                    self.move_anchor().unwrap_or(p.center)
-                } else {
-                    p.center
-                };
-                let (x, y) = (center[0] * w - size / 2.0, center[1] * h - size / 2.0);
-                let mut js = self.settings.joystick_style;
-                js.base_opacity *= self.hud_opacity_scale.clamp(0.0, 1.0);
-                js.stick_opacity *= self.hud_opacity_scale.clamp(0.0, 1.0);
-                draw_goy_joystick(b, a, [x, y, size, size], &js, state.left);
-                continue;
             }
             let p = self.placement(control);
             let size = p.size * h;
@@ -927,8 +886,7 @@ impl TouchControls {
                 .fingers
                 .values()
                 .any(|(r, _)| matches!(r, Role::Move(_)));
-            let joy_zone_supported = self.settings.control_style == ControlStyle::GoyControl
-                || self.settings.mode != Mode::Dpad;
+            let joy_zone_supported = self.settings.mode != Mode::Dpad;
             if control.is_none() && !has_move && joy_zone_supported && self.visible(Control::Move) {
                 let zone_x = if self.settings.left_handed {
                     1.0 - point[0]
@@ -943,10 +901,7 @@ impl TouchControls {
                         control = Some(Control::Move);
                     }
                     JoystickMoveArea::FollowFinger
-                        if (!self.dynamic_joystick()
-                            || self.settings.control_style == ControlStyle::GoyControl)
-                            && zone_x < 0.48
-                            && point[1] > 0.25 =>
+                        if !self.dynamic_joystick() && zone_x < 0.48 && point[1] > 0.25 =>
                     {
                         control = Some(Control::Move);
                     }
@@ -1702,117 +1657,6 @@ pub fn draw_single_mcpe_control(
     }
 }
 
-fn scale_alpha(c: u32, opacity: f32) -> u32 {
-    let a = ((c >> 24) as f32 * opacity.clamp(0.0, 1.0)).round() as u32;
-    (c & 0x00FF_FFFF) | (a << 24)
-}
-
-/// Renders a GoyControl Static Button in-game using HudBatch primitives.
-#[allow(clippy::too_many_arguments)]
-pub fn draw_goy_static_button(
-    b: &mut HudBatch,
-    a: &HudAtlas,
-    [x, y, w, h]: [f32; 4],
-    p: &Placement,
-    label: &str,
-    held: bool,
-    toggled: bool,
-    opacity: f32,
-) {
-    let fill_c = if held {
-        scale_alpha(p.on_click_color, opacity)
-    } else if toggled {
-        scale_alpha(p.on_toggle_color, opacity)
-    } else {
-        scale_alpha(p.button_color, opacity)
-    };
-    let stroke_c = if held {
-        scale_alpha(p.on_click_stroke_color, opacity)
-    } else if toggled {
-        scale_alpha(p.on_toggle_stroke_color, opacity)
-    } else {
-        scale_alpha(p.stroke_color, opacity)
-    };
-    // Flat 2D GoyControl button: no 3D drop shadow pass
-    b.fill(a, x, y, w, h, fill_c);
-    if p.stroke_size > 0.1 {
-        let sm = p.stroke_margin;
-        let sx = x - sm;
-        let sy = y - sm;
-        let sw = (w + sm * 2.0).max(2.0);
-        let sh = (h + sm * 2.0).max(2.0);
-        let t = (p.stroke_size * 0.75).clamp(1.0, 5.0);
-        b.fill(a, sx, sy, sw, t, stroke_c);
-        b.fill(a, sx, sy + sh - t, sw, t, stroke_c);
-        b.fill(a, sx, sy, t, sh, stroke_c);
-        b.fill(a, sx + sw - t, sy, t, sh, stroke_c);
-    }
-    if !label.is_empty() && a.sprites.contains_key("font/ascii") {
-        let width = HudBatch::text_width(a, label);
-        let start = b.vertices.len();
-        b.text(
-            a,
-            label,
-            x + (w - width) / 2.0,
-            y + (h - 8.0) / 2.0,
-            rgba(245, 243, 255, (opacity.clamp(0.2, 1.0) * 255.0) as u8),
-            true,
-        );
-        let scale = ((w - 6.0).max(1.0) / width.max(1.0)).min(((h - 6.0).max(1.0) / 8.0).min(1.0));
-        b.scale_since(start, x + w / 2.0, y + h / 2.0, scale, scale);
-    }
-}
-
-fn disc(b: &mut HudBatch, a: &HudAtlas, center: [f32; 2], radius: f32, color: u32) {
-    if radius <= 0.5 || (color >> 24) == 0 {
-        return;
-    }
-    let Some(white) = a.sprites.get("horizon/white") else {
-        return;
-    };
-    let uv = [[(white.u0 + white.u1) / 2.0, (white.v0 + white.v1) / 2.0]; 4];
-    for segment in circle_points().windows(2) {
-        let p0 = [
-            center[0] + segment[0][0] * radius,
-            center[1] + segment[0][1] * radius,
-        ];
-        let p1 = [
-            center[0] + segment[1][0] * radius,
-            center[1] + segment[1][1] * radius,
-        ];
-        b.quad([center, p0, p1, center], uv, color);
-    }
-}
-
-/// Renders the GoyControl customizable Joystick (Base analog area + Stick knob) using smooth circular geometry.
-pub fn draw_goy_joystick(
-    b: &mut HudBatch,
-    a: &HudAtlas,
-    [x, y, w, h]: [f32; 4],
-    js: &JoystickStyle,
-    stick_vec: [f32; 2],
-) {
-    let base_fill = scale_alpha(js.base_color, js.base_opacity);
-    let base_stroke = scale_alpha(js.base_stroke_color, js.base_opacity);
-    let center = [x + w * 0.5, y + h * 0.5];
-    let radius = w.min(h) * 0.5;
-    disc(b, a, center, radius, base_fill);
-    if js.base_stroke > 0.1 {
-        ring(b, a, center, radius, base_stroke);
-    }
-    let kr = (w.min(h) * js.stick_size.clamp(0.20, 0.85)) * 0.5;
-    let kcenter = [
-        center[0] + stick_vec[0] * (w * 0.25),
-        center[1] - stick_vec[1] * (h * 0.25),
-    ];
-    let stick_fill = scale_alpha(js.stick_color, js.stick_opacity);
-    let stick_stroke = scale_alpha(js.stick_stroke_color, js.stick_opacity);
-    disc(b, a, kcenter, kr, stick_fill);
-    if js.stick_stroke > 0.1 {
-        ring(b, a, kcenter, kr, stick_stroke);
-    }
-}
-
 fn fitted_sprite(b: &mut HudBatch, a: &HudAtlas, name: &str, [x, y, w, h]: [f32; 4], color: u32) {
     if let Some(rect) = a.sprites.get(&format!("gui/bedrock/{name}")).copied() {
         let scale = (w / rect.w as f32).min(h / rect.h as f32);
@@ -2017,7 +1861,6 @@ mod tests {
             for left_handed in [false, true] {
                 let mut touch = TouchControls::default();
                 touch.viewport(1920, 1080);
-                touch.settings.control_style = ControlStyle::GoyControl;
                 touch.settings.mode = Mode::Crosshair;
                 touch.settings.left_handed = left_handed;
                 touch.settings.joystick_style.move_area = area;

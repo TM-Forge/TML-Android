@@ -7602,10 +7602,12 @@ impl Renderer {
                 .buffer(&mut encoder, &self.outline, 0, bytemuck::cast_slice(&lines));
         }
         let entities = frame.entities;
-        // GameRenderer.useImprovedTransparency. A shader pack keeps its own
-        // path.
-        let hdr_lighting =
-            true && true && std::env::var_os("HORIZON_HDR_LIGHTING").is_none_or(|v| v != "0");
+        // GameRenderer.useImprovedTransparency. A shader pack keeps its own path, so HDR's
+        // lighting marks (the frame alpha that lifts light sources and bright scenery) stay
+        // off under a pack: its final program grades the frame itself, and our marks double-lit
+        // bright translucent things such as falling leaves.
+        let hdr_lighting = self.pack_post.is_none()
+            && std::env::var_os("HORIZON_HDR_LIGHTING").is_none_or(|v| v != "0");
         if let Some(hdr) = &mut self.hdr {
             hdr.lighting = hdr_lighting;
         }

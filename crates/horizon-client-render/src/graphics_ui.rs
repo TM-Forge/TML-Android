@@ -859,6 +859,7 @@ impl Item {
     pub fn switch(self, s: &Settings) -> Option<bool> {
         let g = &s.horizon;
         Some(match self {
+            Item::Horizon(H::BlueMapAutoDetect) => g.blue_map.auto_detect,
             Item::Horizon(H::CacheDecoratedPots) => g.cache_decorated_pots,
             Item::Horizon(H::CacheBells) => g.cache_bells,
             Item::Horizon(H::CacheChests) => g.cache_chests,

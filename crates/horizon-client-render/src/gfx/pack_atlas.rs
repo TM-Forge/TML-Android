@@ -820,10 +820,14 @@ impl PackAtlas {
                  if (hz_known_source && hz_source.x < uint(hz_tables[1])) hz_material = hz_tables[2u + uint(hz_tables[0]) + 2u * hz_source.x + ((hz_source.y >> 12u) & 1u)];\n",
             );
         }
+        body.push_str(&super::pack_dynamic_light::body());
         declarations.push_str(
             "vec2 hz_cell; vec2 hz_scale; vec2 hz_mid; float hz_uv_scale; vec4 hz_tangent;
 ",
         );
+        // TML Extras' dynamic lights: raise the lightmap's block light for the sources in reach
+        // (`pack_dynamic_light`), as the native terrain shader does.
+        declarations.push_str(&super::pack_dynamic_light::declarations());
         let mut after = String::new();
         let prepass_uv = super::pack_post::prepass_wanted();
         if prepass_uv {

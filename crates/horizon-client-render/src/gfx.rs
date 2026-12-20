@@ -204,6 +204,7 @@ mod oit_features;
 mod pack_atlas;
 mod pack_center_depth;
 pub mod pack_draw;
+mod pack_dynamic_light;
 mod pack_entities;
 mod pack_hand;
 mod pack_images;

@@ -149,6 +149,30 @@ impl Game<'_> {
             vanilla
         }
     }
+    /// How many times the view is magnified by a zoom, read from the field of
+    /// view actually rendered: the spyglass (`isScoping`'s tenth), the zoom
+    /// mod (`native_zoom`) and any mod narrowing it through `native_compute_fov`.
+    pub(super) fn zoom_magnification(&self, camera: [f64; 3]) -> f32 {
+        let now = self.fov_degrees(1.0, camera);
+        let base = self.settings.fov.clamp(1.0, 179.0);
+        if now.is_finite() && now > 0.5 {
+            (base / now).max(1.0)
+        } else {
+            1.0
+        }
+    }
+    /// What far terrain should plan for a zoomed view, or `None` when the
+    /// `lodZoomDetail` extra is off or nothing is zooming (`lod::ZoomAim`).
+    pub(super) fn lod_aim(&self, camera: [f64; 3]) -> Option<horizon_client::lod::ZoomAim> {
+        if !self.settings.extras.lod_zoom_detail {
+            return None;
+        }
+        horizon_client::lod::ZoomAim::new(
+            self.yaw,
+            self.fov_degrees(1.0, camera),
+            self.zoom_magnification(camera),
+        )
+    }
     /// `Camera.calculateHudFov`: the first-person hand's field of view.
     pub(super) fn hud_fov_degrees(&self, partial: f32, camera: [f64; 3]) -> f32 {
         self.view.calculate_hud_fov(

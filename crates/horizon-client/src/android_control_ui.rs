@@ -91,6 +91,8 @@ pub struct TouchUi {
     pub sell_pad_price: String,
     /// Mirror of `settings.extras.chat_hud_hidden` for the SMP hub's chat button label.
     pub chat_hidden: bool,
+    /// Mirror of `settings.horizon.lod_on()` for the LOD button and menu row.
+    pub lod_on: bool,
 }
 
 impl Default for TouchUi {
@@ -147,6 +149,7 @@ impl Default for TouchUi {
             sell_pad_ah: false,
             sell_pad_price: String::new(),
             chat_hidden: false,
+            lod_on: false,
         }
     }
 }
@@ -208,6 +211,8 @@ pub enum InGameMenuAction {
     EditPresetField(bool),
     /// Toggle in-game animations (animated textures, view bobbing, chunk fade, UI transitions).
     ToggleGameAnimations,
+    /// Toggle far terrain (LOD) on or off.
+    ToggleLod,
     /// Send a custom keyboard key, mouse button/scroll, or gameplay action token immediately.
     SendCustomInput(String),
 }
@@ -365,6 +370,7 @@ pub enum SellPadOp {
 }
 pub enum Action {
     LatchF3,
+    ToggleLod,
     Pick,
     DebugCombo(KeyCode),
     RunCommand(String),
@@ -913,6 +919,9 @@ impl TouchUi {
             if self.expanded && (183.0..222.0).contains(&p[0]) {
                 return Some(Action::Keyboard);
             }
+            if self.expanded && (225.0..258.0).contains(&p[0]) {
+                return Some(Action::ToggleLod);
+            }
         }
         let p = [p[0] - if self.hub_visible { 0. } else { 36. }, p[1]];
         if self.expanded && (3.0..203.0).contains(&p[0]) && (27.0..219.0).contains(&p[1]) {
@@ -1095,12 +1104,15 @@ impl TouchUi {
             ("F5", 111.0, 33.0),
             ("Chat", 147.0, 33.0),
             ("Keys", 183.0, 39.0),
+            ("LOD", 225.0, 33.0),
         ] {
             button(
                 b,
                 a,
                 if label == "F3" && self.key_held(KeyCode::F3) {
                     "F3*"
+                } else if label == "LOD" && self.lod_on {
+                    "LOD*"
                 } else {
                     label
                 },
@@ -2405,6 +2417,10 @@ impl TouchUi {
                 if inside([cx, anim_y, cw, 46.0]) {
                     return Some(InGameMenuAction::ToggleGameAnimations);
                 }
+                let lod_y = body_y + 448.0;
+                if inside([cx, lod_y, cw, 46.0]) {
+                    return Some(InGameMenuAction::ToggleLod);
+                }
             }
             1 => {
                 // Tab 1: Controls
@@ -2730,7 +2746,7 @@ impl TouchUi {
         // Scrollable Right Content Panel with scissor clip and tab transition slide
         let tab_slide = (1.0 - tab_ease) * 14.0;
         let content_height = match self.hub_tab {
-            0 => 448.0,
+            0 => 502.0,
             1 => 444.0,
             2 => 420.0,
             3 => 350.0,
@@ -3009,6 +3025,14 @@ impl TouchUi {
                     "In-Game Animations",
                     "Animated block textures, view bobbing, FOV transitions & menu motion",
                     Some(!settings.disable_game_animations),
+                    None,
+                );
+                draw_toggle_row(
+                    &mut ui,
+                    body_y + 448.0,
+                    "Far Terrain (LOD)",
+                    "Coarse distant terrain past the render distance; off saves GPU and memory",
+                    Some(self.lod_on),
                     None,
                 );
             }
@@ -7899,6 +7923,11 @@ mod tests {
         assert!(matches!(
             ui.action(400.0, 240.0, [160.0, 30.0], false),
             Some(Action::Key(KeyCode::F4))
+        ));
+        ui.expanded = true;
+        assert!(matches!(
+            ui.action(400.0, 240.0, [240.0, 10.0], false),
+            Some(Action::ToggleLod)
         ));
         ui.expanded = false;
     }

@@ -693,7 +693,7 @@ mod tests {
         );
         assert_eq!(r.remaining(), 0);
         let mut w = Writer::new();
-        packet.write(&mut w);
+        UpdateRecipes::write(&packet, &mut w);
         assert_eq!(w.data, bytes);
     }
 

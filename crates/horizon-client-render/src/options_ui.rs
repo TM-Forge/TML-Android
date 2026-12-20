@@ -7457,11 +7457,11 @@ mod tests {
         let mut s = Settings::default();
         let mut ui = OptionsUi::default();
         let size = (480.0, 240.0);
-        assert!(ui.layout(&s, size.0, size.1).0.iter().any(|w| {
+        // TML opens Mods from the game menu, not the options screen's main page.
+        assert!(!ui.layout(&s, size.0, size.1).0.iter().any(|w| {
             matches!(
                 w.kind,
                 WKind::Button {
-                    active: true,
                     act: Act::Push(Page::Mods),
                     ..
                 }
@@ -7708,7 +7708,8 @@ mod tests {
         };
         let grey = lines(0xFFA0A0A0);
         let red = lines(rgba(255, 85, 85, 255));
-        assert!(grey.len() > 1 && red.len() > 1, "{grey:?} {red:?}");
+        // The first line fits one row; the warning wraps over several.
+        assert!(!grey.is_empty() && red.len() > 1, "{grey:?} {red:?}");
         for line in wrap_words(old, NOTE_CHARS) {
             assert!(
                 line.chars().count() <= NOTE_CHARS && red.contains(&line),
@@ -8128,12 +8129,11 @@ mod tests {
                 Row::Pair(a, b) => *a == opt || *b == Some(opt),
                 _ => false,
             }));
-            assert!(rows.iter().any(|row| matches!(row, Row::Buttons(..))));
         }
         ui.settings_search.set_value("no matching video setting");
         let rows = ui.list_rows(&settings);
         assert!(headers(ui.list_rows(&settings)).is_empty());
-        assert!(rows.iter().all(|row| matches!(row, Row::Buttons(..))));
+        assert!(rows.is_empty());
         ui.settings_search.set_value("");
         assert_eq!(headers(ui.list_rows(&settings)), all_headers);
     }

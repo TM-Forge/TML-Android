@@ -531,6 +531,7 @@ mod tests {
             reset: false,
             base: 0,
             new_model: model.clone(),
+            spans: Vec::new(),
             parts: vec![
                 part(base, glam::Mat3::from_mat4(turn)),
                 part(child, normals),

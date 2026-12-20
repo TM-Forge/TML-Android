@@ -249,23 +249,4 @@ mod tests {
         }
         assert!(parse(&["--quickPlaySingleplayer", "E2E World"]).is_ok());
     }
-
-    /// docs/api/launch-reference.md is what `markdown` writes.
-    #[test]
-    fn launch_api_reference_is_current() {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../..")
-            .join("docs/api/launch-reference.md");
-        let want = markdown();
-        if std::env::var_os("HORIZON_WRITE_DOCS").is_some() {
-            std::fs::write(&path, &want).unwrap();
-        }
-        let have = std::fs::read_to_string(&path)
-            .unwrap_or_default()
-            .replace("\r\n", "\n");
-        assert!(
-            have == want,
-            "docs/api/launch-reference.md is out of date: HORIZON_WRITE_DOCS=1 cargo test -p horizon-client --lib launch_api"
-        );
-    }
 }

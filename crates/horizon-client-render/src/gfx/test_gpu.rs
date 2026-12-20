@@ -19,3 +19,32 @@ pub(crate) fn lock() -> std::sync::MutexGuard<'static, ()> {
     static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
+
+/// Default setup for tests that skip when either the adapter or device is unavailable.
+/// The caller must hold [`lock`] until every returned object and GPU resource drops.
+pub(crate) fn optional_device() -> Option<(wgpu::Adapter, wgpu::Device, wgpu::Queue)> {
+    let instance = instance();
+    let adapter = pollster::block_on(instance.request_adapter(&Default::default())).ok()?;
+    let (device, queue) = pollster::block_on(adapter.request_device(&Default::default())).ok()?;
+    Some((adapter, device, queue))
+}
+
+/// Find an adapter, reporting an unavailable adapter without hiding other failures.
+pub(crate) fn adapter() -> Option<wgpu::Adapter> {
+    let instance = instance();
+    let adapter = match pollster::block_on(instance.request_adapter(&Default::default())) {
+        Ok(adapter) => adapter,
+        Err(error @ wgpu::RequestAdapterError::NotFound { .. }) => {
+            eprintln!("skipped: no adapter: {error}");
+            return None;
+        }
+        Err(error) => panic!("GPU test adapter request failed: {error}"),
+    };
+    Some(adapter)
+}
+
+/// Once capabilities are checked, device errors must fail rather than skip.
+pub(crate) fn device(adapter: &wgpu::Adapter) -> (wgpu::Device, wgpu::Queue) {
+    pollster::block_on(adapter.request_device(&Default::default()))
+        .expect("GPU test device creation failed")
+}

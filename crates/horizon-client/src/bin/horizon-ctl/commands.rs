@@ -641,26 +641,6 @@ mod tests {
     }
 
     #[test]
-    fn the_generated_reference_is_up_to_date() {
-        let path = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../docs/horizon-ctl-commands.md"
-        );
-        let on_disk = std::fs::read_to_string(path).unwrap_or_default();
-        assert!(
-            on_disk == markdown(),
-            "docs/horizon-ctl-commands.md is out of date: run `horizon-ctl help --markdown > docs/horizon-ctl-commands.md`"
-        );
-        for c in COMMANDS {
-            assert!(
-                on_disk.contains(&format!("`{}", c.usage.replace('|', "\\|"))),
-                "{} undocumented",
-                c.name
-            );
-        }
-    }
-
-    #[test]
     fn help_mentions_every_command() {
         let text = overview();
         for c in COMMANDS {

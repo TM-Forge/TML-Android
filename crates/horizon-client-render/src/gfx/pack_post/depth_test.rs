@@ -411,7 +411,7 @@ fn check(sampler: &str, stage: Stage, scene: Scene, expected: [u8; 4]) {
             glint_uv: [0.; 2],
         }
     });
-    let hud = HudBatch::scratch(SIZE);
+    let hud = HudBatch::new(SIZE);
     let mut frame = fixture_frame(&hud);
     if hand {
         frame.hand = &quad;
@@ -616,7 +616,6 @@ pub(super) fn fixture_frame(hud: &HudBatch) -> Frame<'_> {
         outline: Vec::new(),
         outline_after_terrain: false,
         outline_high_contrast: false,
-        pvp: Default::default(),
         debug_lines: &[],
         debug_lines_on_top: &[],
         debug_crosshair: &[],
@@ -629,7 +628,6 @@ pub(super) fn fixture_frame(hud: &HudBatch) -> Frame<'_> {
         visible_static_block_entity_sections: &[],
         static_block_entity_stats: crate::block_entity_render::StaticCacheFrameStats::default(),
         entity_motion: &[],
-        entity_motion_posed: &[],
         colored_lights: &[],
         emissive_layers: &[],
         shadow_only: &[],
@@ -641,7 +639,6 @@ pub(super) fn fixture_frame(hud: &HudBatch) -> Frame<'_> {
         lightning: Default::default(),
         additive: &[],
         see_through: &[],
-        world_primitives: Default::default(),
         celestial: &[],
         stars: None,
         hand: &[],
@@ -792,7 +789,7 @@ fn shadow_depth_map_reads(
             contents: bytemuck::cast_slice(&positions),
             usage: wgpu::BufferUsages::VERTEX,
         });
-    let hud = HudBatch::scratch(SIZE);
+    let hud = HudBatch::new(SIZE);
     let frame = fixture_frame(&hud);
     Some(
         gpu.render(&mut post, &color, &depth, &frame, &mut |rp, list, _, _| {
@@ -918,7 +915,7 @@ fn sky_covers_the_horizon_without_writing_depth_or_overpainting_terrain() {
             ..Default::default()
         },
     );
-    let hud = HudBatch::scratch(SIZE);
+    let hud = HudBatch::new(SIZE);
     let mut frame = fixture_frame(&hud);
     frame.title = false;
     frame.skybox = true;

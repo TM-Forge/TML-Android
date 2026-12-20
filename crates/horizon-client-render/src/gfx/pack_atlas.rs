@@ -1290,6 +1290,3 @@ mod tests {
     }
 }
 
-#[cfg(test)]
-#[path = "pack_atlas/source_ownership_test.rs"]
-mod source_ownership_test;

@@ -514,6 +514,14 @@ impl Screen {
 }
 
 #[cfg(test)]
+impl Screen {
+    /// The Ely.by sign-in page, which the add-profile buttons no longer open.
+    pub(crate) fn ely_for_test() -> Self {
+        Self { page: Page::Ely, ..Self::default() }
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     #[test]

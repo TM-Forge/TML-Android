@@ -54,6 +54,9 @@ pub fn inputs() -> horizon_shaders::GbuffersInputs {
              return (view * vec4(hz_v_pos, 1.0)).xyz - (previous_view * vec4(then, 1.0)).xyz;\n\
          }}\n"
     ));
+    // TML Extras' dynamic lights raise the vertex's lightmap block light for packs too
+    // (`pack_dynamic_light`), as the native entity shader does.
+    declarations.push_str(&super::pack_dynamic_light::declarations());
     let corner = |k: usize, field: &str| {
         let at = |o: usize| format!("hz_entity_vertices[hz_q + {}u]", k * words + o);
         match field {
@@ -61,7 +64,7 @@ pub fn inputs() -> horizon_shaders::GbuffersInputs {
             _ => format!("uintBitsToFloat(uvec2({}, {}))", at(3), at(4)),
         }
     };
-    let body = format!(
+    let mut body = format!(
         "    hz_vi = uint(gl_VertexIndex);\n    \
          uint hz_q = (uint(gl_VertexIndex) & ~3u) * {words}u;\n    \
          vec3 hz_e1 = {p1} - {p0};\n    \
@@ -94,6 +97,7 @@ pub fn inputs() -> horizon_shaders::GbuffersInputs {
         t1 = corner(1, "uv"),
         t2 = corner(2, "uv"),
     );
+    body.push_str(&super::pack_dynamic_light::body());
     let attributes = [
         ("at_tangent", "hz_tangent"),
         ("mc_midTexCoord", "vec4(hz_mid, 0.0, 1.0)"),

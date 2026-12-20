@@ -390,6 +390,9 @@
 | — | `99dc201` | naga: port quad swap builtins, member access lowering and 2-D subgroup validation from starling |
 | — | `7f538ff` | theme: raise dark danger contrast to WCAG AA and refresh generated tokens |
 | — | `92977e5` | tests: adapt stale snapshot tests to current TML APIs |
+| — | `afa417c` | docs(plan): record green workspace tests, new fixes and remaining device blockers |
+| — | `d139f3e` | graphics: add an in-game LOD switch and draw the saved distance |
+| — | `8dd0030` | android: 1.0.162 (177) |
 
 ### 9.2 งาน 1 — Dynamic light เปิดเป็นค่าเริ่มต้น
 
@@ -422,7 +425,7 @@
   - แก้บั๊ก production จริงที่เทสต์จับได้ (`e109dbf`): bulk `summarize` ต้องเรียก `light_open_water(kinds)` เหมือน `Column::from_chunk`; `SkinFrame::truncate` ต้องทิ้ง span เกิน vertex ที่ตัด; `H::BlueMapAutoDetect` ต้องมี arm ใน `Item::switch`; `Bundled` serve `ms_my`; ป้าย `en_us`/`de_de`; `starling_releases` เลือก ABI แม่นยำ
   - พอร์ตเฉพาะ fix จาก starling naga (`99dc201`) โดยคงแพตช์เฉพาะของ TML ไว้: quad swap builtins (`subgroupQuadSwapHorizontal/Vertical/Diagonal`), `Select` member lowering ผ่าน `AccessBase` (fix `.length()` ของ runtime array ใน named block), และถอดการตรวจ subgroup built-in ใน workgroup 2 มิติ
   - `horizon-theme` (`7f538ff`): `DARK.danger` จาก `0xf07a68` → `0xf68876` ให้ contrast บน `plate` (`#38383a`) ผ่าน 4.5:1 (4.28 → 4.85) และ regenerate `tokens.css` (radius เป็น 0 ตามของเดิม)
-- **ผลเทสต์ทั้ง workspace (20 ธ.ค. 2026):** `cargo test --offline --workspace -j1 --no-fail-fast` ผ่านทุก target — **5005 passed, 0 failed, 86 ignored** (91 test-result blocks ok; log `/tmp/opencode/workspace-tests4.log`); `cargo test --offline -p horizon-client-render --lib -j1` ได้ 1373 passed, 0 failed, 46 ignored
+- **ผลเทสต์ทั้ง workspace (20 ธ.ค. 2026):** `cargo test --offline --workspace -j1 --no-fail-fast` ผ่านทุก target — **5007 passed, 0 failed, 86 ignored** (91 test-result blocks ok; log `/tmp/opencode/workspace-tests5.log`); `cargo test --offline -p horizon-client-render --lib -j1` ได้ 1375 passed, 0 failed, 46 ignored
 
 **ยังไม่ได้วัด (ต้องมีเครื่องจริง):**
 
@@ -445,7 +448,7 @@
 - extra `lodZoomDetail`: field/default/parse/serialize เป็น key-only (ไม่อยู่ใน `Extras::rows()` เหมือน starling; หน้า TML Extras ถูกถอดไปก่อนแล้ว)
 - thread sizing: `sampling_threads` (>=8: `(cores*2/3).min(8)`, <8: `(cores/4).clamp(1,3)`) และ `meshing_threads` (`cores - (sampling+1)` clamp 1..16) พร้อมคอมเมนต์ตารางวัดจริง 12 thread ของ starling และเทสต์ invariant
 - ค่าคงที่ที่คงไว้ตามของ TML พร้อมเหตุผลในคอมเมนต์: `SAMPLE_JOBS = 16`, `QUEUED_PER_SAMPLER = 64`, `HELD_SAMPLE_STEP = 250ms` — ของ starling (4/32/500ms) ไม่มีผลวัดบนอุปกรณ์ TML จึงไม่ก๊อปตาม
-- ค่าเริ่มต้น/UI: `apply_mobile_defaults` ตั้ง `lod_distance = 128` (เดิม 0 = ปิด) และ `far_detail = Mobile` ทุก tier; `graphics_ui::rows()` แสดงแถว LOD Distance และ Far Detail พร้อมคำอธิบาย (รวมเพดาน 128 chunks บน integrated GPU และข้อความ suggested Reduced ตาม `reduced_far_detail_suggested`) — commit `7a94aa5`
+- ค่าเริ่มต้น/UI: `apply_mobile_defaults` ตั้ง `lod_distance = 128` (เดิม 0 = ปิด) และ `far_detail = Mobile` ทุก tier; `graphics_ui::rows()` แสดงแถว LOD Distance และ Far Detail พร้อมคำอธิบาย (รวมเพดาน 128 chunks บน integrated GPU และข้อความ suggested Reduced ตาม `reduced_far_detail_suggested`) — commit `7a94aa5` (หมายเหตุ: ก่อน §9.7 ค่านี้ยังไม่มีผลจริงเพราะ `far_terrain_choice()` คืน 0)
 - ยังไม่พอร์ต (ต่างจาก starling โดยเจตนา): โมดูล `bake`, `detail`, `packed`, `samples` (`mesh_samples`/`sync_sample`), `step_behind`/`far_terrain_current`/`far_terrain_behind` (TML ใช้ `behind_server()`), `detail_widths`, `near_loading` atomic, และ `self.mesh_samples.retain(...)` ใน `replan`; เทสต์ starling 6 ตัวที่ต้องใช้ของเหล่านี้ไม่ได้พอร์ต
 - เทสต์: เพิ่มเทสต์ starling 7 ตัว (zoomed view, slight zoom, cone turn, plan ahead, split tile, summary budget, return coarse-first) — `lod::tests` 46 passed / 4 ignored / 0 failed; `lod::kept::tests` 4 passed
 
@@ -465,11 +468,28 @@
 - `cargo check --offline -p horizon-client-render -p horizon-client` ผ่าน และ `cargo test --offline --workspace -j1 --no-fail-fast` ผ่านทั้ง workspace แล้ว (ดู §9.4)
 - ยังไม่ได้ทำ/วัด: checklist บนเครื่องจริง (จอย/D-pad/แตะ, ปุ่ม custom, เมนูลอย, virtual mouse) — ไม่มีอุปกรณ์ในสภาพแวดล้อมนี้
 
-### 9.7 checklist §7 สรุป
+### 9.7 งานเสริม — ปุ่มเปิด/ปิด LOD และเวอร์ชัน 1.0.162 (177)
 
-- [x] commit แยกเป็นจุด ๆ (8 commits ในตาราง §9.1)
+- **แก้ช่องว่างที่ทำให้ LOD ไม่ทำงาน:** `Game::far_terrain_choice()` เดิมคืน `(0, coarseness)` ตายตัว ทำให้ `lod_distance = 128` ใน §9.5 ไม่มีผลจริง เปลี่ยนเป็นใช้ `g.lod_distance` ตามที่ผู้เล่นเลือก โดยจำกัดไม่เกินข้อเสนอของเซิร์ฟเวอร์ (`g.lod_distance.min(offer.distance)`) ตาม starling และคืน 0 เมื่อสวิตช์ปิด
+- **สวิตช์ LOD:** เพิ่ม `Graphics::lod` (ค่าเริ่มต้น `true`) และ `Graphics::lod_on()` = `lod && lod_distance > 0`; เขียน/อ่านคีย์ `lodEnabled` ใน `horizon-graphics.txt` (ไฟล์เก่าที่ไม่มีคีย์ได้ `lod: true`); การปิดไม่ลบ `lod_distance` เพื่อเปิดกลับที่ระยะเดิมได้
+- **ปุ่มในเกม 2 ทาง ใช้ `Game::toggle_lod()` เดียวกัน:**
+  - ปุ่ม `LOD` ต่อจาก `Keys` ในแถวเครื่องมือบนซ้าย (แสดง `LOD*` เมื่อเปิด)
+  - แถวสวิตช์ "Far Terrain (LOD)" ใน TML Control Hub แท็บ General ใต้ In-Game Animations
+  - toggle บันทึก `options.txt` + `horizon-graphics.txt` ผ่าน `Settings::save` และเรียก `apply_settings()`; มีผลทันทีเพราะ LOD อ่าน `far_terrain_choice()` ทุกเฟรม (`prepare_lod` ล้างไทล์เมื่อระยะเป็น 0)
+- **ความสอดคล้องของค่า:** เปิดกลับเมื่อระยะเป็น 0 จะตั้ง 128 chunks; สไลเดอร์ LOD Distance ที่ 0 ปิดสวิตช์; คำสั่ง `lod-distance` ตั้ง `lod = n > 0`; graphics preset ไม่แตะสวิตช์/ระยะ
+- **Video Settings:** เพิ่มแถว `LOD: On/Off` ในหน้า General เหนือ LOD Distance; ป้าย en_us/de_de ครบ (เทสต์ตารางภาษาผ่าน)
+- **เวอร์ชัน:** `packaging/android/build_apk.py` → `VERSION_NAME = "1.0.162"`, `VERSION_CODE = 177` (จาก 1.0.161 / 176)
+- **เทสต์ใหม่:** `lod_switch_is_persisted_and_keeps_its_distance`, `lod_toggle_switches_far_terrain_without_losing_its_distance`, ปุ่ม `LOD` ใน `mcpe_extra_keys_leave_a_separate_slot_for_the_control_hub`, และ mobile default ต้องเป็น `lod_on()`
+- **ผลเทสต์:** `cargo test --offline --workspace -j1 --no-fail-fast` → **5007 passed, 0 failed, 86 ignored** (log `/tmp/opencode/workspace-tests5.log`); `horizon-client-render --lib` → 1375 passed, 0 failed, 46 ignored; `android_control_ui` 21 passed; `lod` 74 passed / 4 ignored (render) และ 12 passed / 4 ignored (client)
+- **ยังไม่ได้ทำ/วัด:** แตะปุ่ม LOD บนอุปกรณ์จริง, FPS/RAM เมื่อเปิด-ปิด LOD, และการวางปุ่มบนจอแคบกว่า 400 หน่วย logical (ทดสอบพิกัดที่ 400×240 แล้ว)
+
+### 9.8 checklist §7 สรุป
+
+- [x] commit แยกเป็นจุด ๆ (ดูตาราง §9.1)
 - [x] ไม่มีไฟล์ใน `work/Mod` ถูกแตะ
 - [x] ไม่มีการ deploy/jar อะไรเอง
-- [x] `cargo build` / `cargo test` ผ่านทั้ง workspace — `cargo test --offline --workspace -j1 --no-fail-fast`: 5005 passed, 0 failed, 86 ignored; commit ล่าสุด `92977e5` (ยังไม่ push)
+- [x] ปุ่มเปิด/ปิด LOD (แถวเครื่องมือ + Control Hub + Video Settings) และเวอร์ชัน `1.0.162 (177)` — commit `d139f3e`, `8dd0030`; ผลเทสต์ดู §9.7
+- [x] `cargo build` / `cargo test` ผ่านทั้ง workspace — `cargo test --offline --workspace -j1 --no-fail-fast`: 5007 passed, 0 failed, 86 ignored (log `/tmp/opencode/workspace-tests5.log`); commit งาน LOD `d139f3e` และเวอร์ชัน `8dd0030`
+- [x] push ขึ้น `origin/main` ตามคำสั่งผู้ใช้ (token ของบัญชี `TimeAndTimeStudio`; `.ghtok` เดิมหมดอายุ 401)
 - [ ] ตาราง ms/เฟรมต่อพาส + 1% low ก่อน/หลัง และภาพยืนยันหน้าตาไม่เปลี่ยน (งาน 2, 3, 4) — ต้องวัดบนเครื่องจริง ยังไม่มีในสภาพแวดล้อมนี้ (headless ไม่มี GPU/Android device; `lod_grid_bench` ต้องมี resource/worldgen directory ที่ไม่มีบน host; `tools/pr_ready.py` ไม่มีใน checkout)
 - [ ] ทดสอบพฤติกรรม MCPE บนเครื่องจริง (งาน 5) — ต้องมีอุปกรณ์จริง

@@ -385,6 +385,11 @@
 | 4 | `3f6665c` | extras: add lodZoomDetail key and wire zoom aim into the far plan |
 | 4 | `7a94aa5` | graphics: enable far terrain and entity culling on mobile defaults and expose LOD rows |
 | 3 | `433a5e9` | flatten: skip re-uploading unchanged section origins and ranges |
+| — | `72a1a53` | docs(plan): record completed work, tests and evidence gaps for all five items |
+| — | `e109dbf` | fix: restore production behavior found by the workspace tests |
+| — | `99dc201` | naga: port quad swap builtins, member access lowering and 2-D subgroup validation from starling |
+| — | `7f538ff` | theme: raise dark danger contrast to WCAG AA and refresh generated tokens |
+| — | `92977e5` | tests: adapt stale snapshot tests to current TML APIs |
 
 ### 9.2 งาน 1 — Dynamic light เปิดเป็นค่าเริ่มต้น
 
@@ -412,7 +417,12 @@
   - ระบบ shader pack ถูกถอด/inert → งาน shader variant/คอมไพล์ทีละโปรแกรมของ starling ไม่เข้าเงื่อนไข
   - `terrain.wgsl`: `discard` ของ cutout เกิดก่อน `solid_finish` (แสง emission/fog); `dynamic_block_light` วนตาม `globals.time.z` (0 เมื่อ dynamic light ปิด) สูงสุด 16 แหล่งต่อ vertex — **ไม่ได้แก้ shader เพิ่ม** เพราะไม่มีผลวัดรองรับ
 - ทดสอบ: `graphics::tests` 13 passed; `extras::tests` 7 passed; `lod::tests` 46 passed / 4 ignored
-- ปัญหาเดิมของ snapshot ที่ยังค้าง (ไม่ใช่จากงานนี้): `cargo test` ทั้ง crate คอมไพล์ไม่ผ่านเพราะขาด `gfx/pack_material_tests.rs` / `gfx/pack_paged_maps_tests.rs` (อ้างใน `gfx/pack_post.rs`) และเทสต์เก่าหลายตัวเรียก API เก่า (`section_visibility`, `GuiScale`, `mesher::packed`, `TerrainSource`, `test_gpu`, `Light::from_slice`, `Chunk::from_sections`); `graphics_ui::tests` ล้ม 4 ตัวจากของเดิม (BlueMap ถูกลบ, ป้าย Leaf Culling เปลี่ยนชื่อ, ตารางภาษา de_de ขาดข้อความเดิม) — ตรวจ lod/graphics/extras โดยปิดโมดูลเทสต์ที่พังชั่วคราวแล้ว revert กลับหมด (working tree สะอาด)
+- ปัญหาเดิมของ snapshot ได้รับการจัดการแล้ว (commit `e109dbf`, `99dc201`, `7f538ff`, `92977e5`):
+  - แทนที่การปิดโมดูลเทสต์ชั่วคราวด้วยการแก้เทสต์เก่าให้ตรง API ปัจจุบัน และลบเทสต์ที่อ้างฟีเจอร์ที่ TML ถอดออกจริง (compact mesher, TerrainSource, terrain-model overlays, OptiFine/CIT, BlueMap UI, `docs/horizon-ctl-commands.md`, native-hooks catalog/fragments)
+  - แก้บั๊ก production จริงที่เทสต์จับได้ (`e109dbf`): bulk `summarize` ต้องเรียก `light_open_water(kinds)` เหมือน `Column::from_chunk`; `SkinFrame::truncate` ต้องทิ้ง span เกิน vertex ที่ตัด; `H::BlueMapAutoDetect` ต้องมี arm ใน `Item::switch`; `Bundled` serve `ms_my`; ป้าย `en_us`/`de_de`; `starling_releases` เลือก ABI แม่นยำ
+  - พอร์ตเฉพาะ fix จาก starling naga (`99dc201`) โดยคงแพตช์เฉพาะของ TML ไว้: quad swap builtins (`subgroupQuadSwapHorizontal/Vertical/Diagonal`), `Select` member lowering ผ่าน `AccessBase` (fix `.length()` ของ runtime array ใน named block), และถอดการตรวจ subgroup built-in ใน workgroup 2 มิติ
+  - `horizon-theme` (`7f538ff`): `DARK.danger` จาก `0xf07a68` → `0xf68876` ให้ contrast บน `plate` (`#38383a`) ผ่าน 4.5:1 (4.28 → 4.85) และ regenerate `tokens.css` (radius เป็น 0 ตามของเดิม)
+- **ผลเทสต์ทั้ง workspace (20 ธ.ค. 2026):** `cargo test --offline --workspace -j1 --no-fail-fast` ผ่านทุก target — **5005 passed, 0 failed, 86 ignored** (91 test-result blocks ok; log `/tmp/opencode/workspace-tests4.log`); `cargo test --offline -p horizon-client-render --lib -j1` ได้ 1373 passed, 0 failed, 46 ignored
 
 **ยังไม่ได้วัด (ต้องมีเครื่องจริง):**
 
@@ -452,14 +462,14 @@
 - `grep -ri "goy" crates/` → 0
 - `ControlStyle` เหลือ variant เดียว `Mcpe`; `Settings` มี custom `Deserialize` แปลงสไตล์ใดก็ตามเป็น `Mcpe`; `Settings::legacy_style_notice` ถูกตั้งเมื่อ JSON เดิมมี `control_style` ไม่ใช่ `"mcpe"` (ไม่สนตัวพิมพ์) แล้วแสดง toast ครั้งเดียวใน `mobile_init` ("Controls updated" / "The old joystick control style was removed. Your layout now uses MCPE.") ล้างธงและบันทึก
 - เก็บ `android_control_theme.rs` (ใช้ร่วม), คง token `mouse.virtual.toggle` และพฤติกรรมเป็น `in_game_mouse`; คงปุ่ม custom, เมนูลอย, virtual mouse และ layout editor ของ MCPE
-- `cargo check --offline -p horizon-client-render -p horizon-client` ผ่าน
-- ยังไม่ได้ทำ/วัด: checklist บนเครื่องจริง (จอย/D-pad/แตะ, ปุ่ม custom, เมนูลอย, virtual mouse); `cargo test` ทั้ง workspace ติดปัญหาเดิมใน §9.4
+- `cargo check --offline -p horizon-client-render -p horizon-client` ผ่าน และ `cargo test --offline --workspace -j1 --no-fail-fast` ผ่านทั้ง workspace แล้ว (ดู §9.4)
+- ยังไม่ได้ทำ/วัด: checklist บนเครื่องจริง (จอย/D-pad/แตะ, ปุ่ม custom, เมนูลอย, virtual mouse) — ไม่มีอุปกรณ์ในสภาพแวดล้อมนี้
 
 ### 9.7 checklist §7 สรุป
 
 - [x] commit แยกเป็นจุด ๆ (8 commits ในตาราง §9.1)
 - [x] ไม่มีไฟล์ใน `work/Mod` ถูกแตะ
 - [x] ไม่มีการ deploy/jar อะไรเอง
-- [ ] `cargo build` / `cargo test` ผ่านทั้ง workspace — `cargo check` ผ่านทั้งสอง crate; `cargo test` ติดเทสต์ที่พังอยู่ก่อนแล้ว (ดู §9.4)
-- [ ] ตาราง ms/เฟรมต่อพาส + 1% low ก่อน/หลัง และภาพยืนยันหน้าตาไม่เปลี่ยน (งาน 2, 3, 4) — ต้องวัดบนเครื่องจริง ยังไม่มีในสภาพแวดล้อมนี้
-- [ ] ทดสอบพฤติกรรม MCPE บนเครื่องจริง (งาน 5)
+- [x] `cargo build` / `cargo test` ผ่านทั้ง workspace — `cargo test --offline --workspace -j1 --no-fail-fast`: 5005 passed, 0 failed, 86 ignored; commit ล่าสุด `92977e5` (ยังไม่ push)
+- [ ] ตาราง ms/เฟรมต่อพาส + 1% low ก่อน/หลัง และภาพยืนยันหน้าตาไม่เปลี่ยน (งาน 2, 3, 4) — ต้องวัดบนเครื่องจริง ยังไม่มีในสภาพแวดล้อมนี้ (headless ไม่มี GPU/Android device; `lod_grid_bench` ต้องมี resource/worldgen directory ที่ไม่มีบน host; `tools/pr_ready.py` ไม่มีใน checkout)
+- [ ] ทดสอบพฤติกรรม MCPE บนเครื่องจริง (งาน 5) — ต้องมีอุปกรณ์จริง

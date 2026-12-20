@@ -2311,14 +2311,19 @@ mod tests {
     fn editor_add_row_creates_a_button_without_closing_the_editor() {
         let mut touch = TouchControls::default();
         touch.viewport(1920, 1080);
+        let before = touch.settings.custom_buttons.len();
         touch.open_editor();
         assert!(!touch.edit_touch(1, [0.15, 0.165], true, true));
         assert!(!touch.edit_touch(2, [0.5, 0.875], true, true));
         assert!(touch.editor.is_some());
-        assert_eq!(touch.settings.custom_buttons.len(), 1);
-        assert_eq!(touch.settings.custom_buttons[0].key, "key.keyboard.unknown");
+        // The factory layout carries the built-in Zoom button, so the row adds one.
+        assert_eq!(touch.settings.custom_buttons.len(), before + 1);
+        assert_eq!(
+            touch.settings.custom_buttons[before].key,
+            "key.keyboard.unknown"
+        );
         touch.cancel_editor();
-        assert!(touch.settings.custom_buttons.is_empty());
+        assert_eq!(touch.settings.custom_buttons.len(), before);
     }
 
     #[test]

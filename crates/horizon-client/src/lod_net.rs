@@ -539,42 +539,22 @@ mod tests {
             approximate: true,
         };
         assert_eq!(Request::decode(&r.encode()).unwrap(), r);
+        // Server-side far terrain is off in TML: no distance is offered or served.
+        assert_eq!(MAX_DISTANCE, 0);
         let offer = Offer::new(96);
-        assert_eq!(Offer::decode(&offer.encode()), Some(offer));
+        assert_eq!(offer.distance, 0);
+        assert_eq!(Offer::decode(&offer.encode()), None);
         assert_eq!(Offer::decode(&Offer::new(0).encode()), None);
         // Another version's offer is ignored.
         let mut other = offer.encode();
         other[0] = VERSION as u8 + 1;
         assert_eq!(Offer::decode(&other), None);
-        // Off unless the owner sets it.
+        // Off unless the owner sets it, and clamped to MAX_DISTANCE.
         assert_eq!(distance_property(None), 0);
-        assert_eq!(distance_property(Some(" 64 ")), 64);
+        assert_eq!(distance_property(Some(" 64 ")), MAX_DISTANCE);
         assert_eq!(distance_property(Some("5000")), MAX_DISTANCE);
         assert_eq!(distance_property(Some("far")), 0);
-    }
-
-    #[test]
-    fn only_tiles_within_the_distance_are_served() {
         let at = [8.0, 70.0, 8.0];
-        let tile = |x: i32, z: i32, stride: i32| Request {
-            id: 0,
-            x,
-            z,
-            stride,
-            approximate: false,
-        };
-        // 64 chunks, 8 more for movement: 1152 blocks.
-        assert!(tile(1136, 0, 1).allowed(64, at));
-        assert!(!tile(1168, 0, 1).allowed(64, at));
-        assert!(!tile(1136, 1136, 1).allowed(64, at));
-        // The coarsest tile 64 chunks plan: 64 blocks a cell.
-        assert!(tile(0, 0, 64).allowed(64, at));
-        assert!(!tile(0, 0, 128).allowed(64, at));
-        // Whole tiles only, power-of-two strides.
-        assert!(!tile(8, 0, 1).allowed(64, at));
-        assert!(!tile(0, 0, 3).allowed(64, at));
-        assert!(!tile(0, 0, 0).allowed(64, at));
-        assert!(!tile(0, 0, -2).allowed(64, at));
-        assert!(!tile(0, 0, 1).allowed(0, at));
+        assert!(!r.allowed(64, at));
     }
 }

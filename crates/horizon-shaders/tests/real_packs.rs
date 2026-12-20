@@ -190,6 +190,10 @@ fn real_packs_read() {
                         .into(),
                     index: "uint(@)".into(),
                 }),
+                terrain_one_pass: None,
+                terrain_parts: None,
+                entity_geometry: None,
+                lines: None,
             };
             let mut macros = macros.clone();
             if std::env::var_os("SUBGROUPS").is_some() {

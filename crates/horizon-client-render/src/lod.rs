@@ -6038,6 +6038,17 @@ mod tests {
         }
     }
 
+    fn chunk_from_sections(
+        x: i32,
+        z: i32,
+        layout: crate::chunk::ColumnLayout,
+        sections: &mut Vec<crate::chunk::Section>,
+    ) -> Chunk {
+        let mut chunk = Chunk::with_layout(x, z, layout);
+        chunk.sections = sections.drain(..).map(Arc::new).collect();
+        chunk
+    }
+
     #[test]
     fn summarize_matches_column_from_chunk_across_chunk_shapes() {
         use crate::chunk::{BIOME_STRATEGY, ColumnLayout, Light, Section, block_strategy};
@@ -6064,14 +6075,14 @@ mod tests {
         let sky_light = |block: u8, salt: usize| {
             let arr: [u8; 4096] =
                 std::array::from_fn(|i| ((((i * 7 + salt) & 15) as u8) << 4) | (block & 15));
-            let light = Light::from_slice(&arr);
+            let light = Light::packed(Box::new(arr));
             assert!(matches!(light, Light::Sky(..)));
             light
         };
         let block_light = |sky: u8, salt: usize| {
             let arr: [u8; 4096] =
                 std::array::from_fn(|i| ((sky & 15) << 4) | (((i * 11 + salt) & 15) as u8));
-            let light = Light::from_slice(&arr);
+            let light = Light::packed(Box::new(arr));
             assert!(matches!(light, Light::Block(..)));
             light
         };
@@ -6079,7 +6090,7 @@ mod tests {
             let arr: [u8; 4096] = std::array::from_fn(|i| {
                 ((((i * 5 + salt) & 15) as u8) << 4) | (((i * 13 + (i >> 4) + salt) & 15) as u8)
             });
-            let light = Light::from_slice(&arr);
+            let light = Light::packed(Box::new(arr));
             assert!(matches!(light, Light::Full(_)));
             light
         };
@@ -6278,7 +6289,7 @@ mod tests {
             light: Light::Uniform(0x00),
         });
 
-        let chunk = Chunk::from_sections(0, 0, layout, &mut sections);
+        let chunk = chunk_from_sections(0, 0, layout, &mut sections);
         assert_summarize_matches_reference(&chunk, &kinds, "all fast paths and boundaries");
 
         // 3. Fluid-only chunk (water + lava stacked, no solid below) with different kinds tables.
@@ -6312,7 +6323,7 @@ mod tests {
                 light: Light::Uniform(0xF5),
             },
         ];
-        let fluid_chunk = Chunk::from_sections(0, 0, fluid_layout, &mut fluid_sections);
+        let fluid_chunk = chunk_from_sections(0, 0, fluid_layout, &mut fluid_sections);
         assert_summarize_matches_reference(&fluid_chunk, &kinds, "fluid-only standard kinds");
 
         // Weird kinds: state 0 is KEPT, no water_source (lava has emission), AIR at index 3.
@@ -6348,7 +6359,7 @@ mod tests {
             biomes: PalettedContainer::new(BIOME_STRATEGY, 17),
             light: Light::Uniform(0xF5),
         }];
-        let single_chunk = Chunk::from_sections(0, 0, single_layout, &mut single_sections);
+        let single_chunk = chunk_from_sections(0, 0, single_layout, &mut single_sections);
         assert_summarize_matches_reference(&single_chunk, &kinds, "single section -2032/16");
 
         let tall_layout = ColumnLayout::new(-128, 448).unwrap();
@@ -6455,17 +6466,17 @@ mod tests {
                             let blk = (next() & 15) as u8;
                             let arr: [u8; 4096] =
                                 std::array::from_fn(|_| (((next() & 15) as u8) << 4) | blk);
-                            Light::from_slice(&arr)
+                            Light::packed(Box::new(arr))
                         }
                         2 => {
                             let sky = ((next() & 15) as u8) << 4;
                             let arr: [u8; 4096] =
                                 std::array::from_fn(|_| sky | ((next() & 15) as u8));
-                            Light::from_slice(&arr)
+                            Light::packed(Box::new(arr))
                         }
                         _ => {
                             let arr: [u8; 4096] = std::array::from_fn(|_| (next() & 0xFF) as u8);
-                            Light::from_slice(&arr)
+                            Light::packed(Box::new(arr))
                         }
                     };
                     sections.push(Section {
@@ -6474,7 +6485,7 @@ mod tests {
                         light,
                     });
                 }
-                let chunk = Chunk::from_sections(0, 0, layout, &mut sections);
+                let chunk = chunk_from_sections(0, 0, layout, &mut sections);
                 assert_summarize_matches_reference(
                     &chunk,
                     kinds,

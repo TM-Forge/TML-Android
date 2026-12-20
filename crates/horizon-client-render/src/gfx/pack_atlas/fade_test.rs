@@ -1,6 +1,13 @@
 //! Original pack-to-pixel controls of terrain's visibility input, with no external fixture.
 use super::PackAtlas;
-use crate::gfx::{section_instance, section_visibility};
+use crate::gfx::{chunk_visibility, section_instance};
+
+fn section_visibility(uploaded: Option<&Instant>, fade_ms: u64, now: Instant) -> f32 {
+    uploaded.map_or(1.0, |&t| {
+        let elapsed = now.saturating_duration_since(t).as_millis() as u64;
+        chunk_visibility(elapsed, fade_ms)
+    })
+}
 use crate::mesher::TerrainVertex;
 use std::{
     path::PathBuf,

@@ -1398,7 +1398,7 @@ mod tests {
             let (client, _server) = horizon_protocol::connection::Pipe::pair();
             let (_reader, writer) = Connection::local(client).split();
             let writer = Arc::new(Mutex::new(Some(writer)));
-            let (_send, events) = channel();
+            let (_send, events) = crate::net_ingress::channel(crate::net_ingress::BUDGET, |_| 0);
             let (release, stalled) = channel();
             let (finished, completed) = channel();
             let thread = std::thread::spawn(move || {

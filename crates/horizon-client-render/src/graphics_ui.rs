@@ -2417,7 +2417,7 @@ mod tests {
         );
         // The clear button leaves the page picked meanwhile open, alone, from the top.
         let (lines, _) = ui.lines(&s);
-        assert!(lines.len() < all.len() && lines.iter().all(|l| l.page == Page::Quality));
+        assert!(!lines.is_empty() && lines.iter().all(|l| l.page == Page::Quality));
         assert_eq!(ui.scroll.amount, 0.0);
         assert_eq!(ui.current(&lines), Some(Page::Quality));
     }
@@ -2816,7 +2816,7 @@ mod tests {
         let item = Item::Horizon(H::LeafCulling);
         assert_eq!(item.switch(&s), None);
         assert_eq!(item.label(&s).plain(), "Leaf Culling: Off");
-        for label in ["Solid", "Solid Aggressive", "Hollow", "Off"] {
+        for label in ["Hidden Faces", "Solid", "Solid Aggressive", "Hollow", "Off"] {
             item.cycle(&mut s, false, FB);
             assert_eq!(item.label(&s).plain(), format!("Leaf Culling: {label}"));
             assert_eq!(

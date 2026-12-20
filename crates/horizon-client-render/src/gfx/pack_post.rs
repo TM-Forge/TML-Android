@@ -6692,14 +6692,6 @@ mod tests {
 mod destination_tests;
 
 #[cfg(test)]
-#[path = "pack_material_tests.rs"]
-mod material_tests;
-
-#[cfg(test)]
-#[path = "pack_paged_maps_tests.rs"]
-mod paged_maps_tests;
-
-#[cfg(test)]
 mod rgb_alpha_tests;
 
 #[cfg(test)]

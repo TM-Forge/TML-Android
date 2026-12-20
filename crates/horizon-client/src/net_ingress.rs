@@ -244,14 +244,26 @@ mod tests {
 
     #[test]
     fn the_budget_counts_bytes_not_items() {
-        // 16 bytes of budget: one 12-byte value fits, a second one does not.
+        // 16 bytes of budget: one 12-byte value fits, so a second waits for a turn.
         let (tx, rx) = channel(16, |v: &Vec<u8>| v.len());
         tx.send(vec![0u8; 12]).unwrap();
-        let refused = tx.send(vec![0u8; 12]).unwrap_err();
-        assert_eq!(refused.reason, Refusal::Pressure);
-        assert_eq!(refused.value.len(), 12);
-        rx.take_turn();
-        tx.send(vec![0u8; 12]).unwrap();
+        let (done, sent) = std::sync::mpsc::channel();
+        let producer = std::thread::spawn(move || {
+            tx.send(vec![0u8; 12]).unwrap();
+            done.send(()).unwrap();
+        });
+        assert!(sent.recv_timeout(std::time::Duration::from_millis(50)).is_err());
+        let first = rx.take_turn();
+        assert_eq!(first.len(), 1);
+        sent.recv_timeout(std::time::Duration::from_secs(5))
+            .expect("the waiting value goes through once the queue drains");
+        producer.join().unwrap();
+        assert_eq!(rx.take_turn().len(), 1);
+        assert_eq!(tx_queued(&rx), 0);
+    }
+
+    fn tx_queued<T>(rx: &Consumer<T>) -> usize {
+        rx.queue.0.lock().unwrap().bytes
     }
 
     #[test]
@@ -281,11 +293,20 @@ mod tests {
 
     #[test]
     fn a_stated_cost_is_what_the_budget_measures() {
-        // The default charge is 1, so `send` would fit; the stated cost does not.
+        // The default charge is 1, so it would fit if the stated 10 did not count.
         let (tx, rx) = channel(10, |_: &u32| 1);
         tx.send_cost(7, 10).unwrap();
-        let refused = tx.send(8).unwrap_err();
-        assert_eq!(refused.reason, Refusal::Pressure);
+        assert_eq!(tx.queued_bytes(), 10);
+        let (done, sent) = std::sync::mpsc::channel();
+        let producer = std::thread::spawn(move || {
+            tx.send(8).unwrap();
+            done.send(()).unwrap();
+        });
+        assert!(sent.recv_timeout(std::time::Duration::from_millis(50)).is_err());
         assert_eq!(rx.take_turn(), vec![7]);
+        sent.recv_timeout(std::time::Duration::from_secs(5))
+            .expect("the waiting value goes through once the queue drains");
+        producer.join().unwrap();
+        assert_eq!(rx.take_turn(), vec![8]);
     }
 }

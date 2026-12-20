@@ -1103,8 +1103,15 @@ pub fn apply_mobile_defaults(tier: crate::system_stats::Tier, s: &mut crate::set
     // A phone's GPU is held back by geometry: Mobile far detail and Hidden leaf culling.
     g.far_detail = FarDetail::Mobile;
     g.leaf_culling = LeafCullingMode::Hidden;
-    // Mobile devices keep distant terrain LOD disabled (0 chunks)
-    g.lod_distance = 0;
+    // Entities behind opaque terrain are the next-largest pile of geometry a phone draws
+    // (FPS_PLAN.md's P2.7). Asynchronous: the cull is one frame behind, so it never stalls
+    // the frame waiting for the occlusion readback.
+    g.entity_culling = EntityCullingMode::Asynchronous;
+    // Far terrain on, at a distance a phone can afford before its chunk disc
+    // arrives: `lod_capped` trims this further on integrated GPUs, and Mobile
+    // far detail already draws a fraction of Full's cells. Off (0) showed a
+    // hard edge past the render distance; 128 chunks is 2,048 blocks.
+    g.lod_distance = 128;
     // TML default: Ultra quality with 6 chunks render and simulation distance.
     apply_preset(Preset::Ultra, s);
     s.render_distance = 6;
@@ -1148,12 +1155,21 @@ mod tests {
         );
         // Leaf faces no one sees left out, crowns as they were.
         assert_eq!(high.horizon.leaf_culling, LeafCullingMode::Hidden);
-        assert_eq!(high.horizon.lod_distance, 0);
-        assert_eq!(low.horizon.lod_distance, 0);
+        // Entities behind opaque terrain skipped, one frame behind (no stall).
+        assert_eq!(
+            (low.horizon.entity_culling, high.horizon.entity_culling),
+            (
+                EntityCullingMode::Asynchronous,
+                EntityCullingMode::Asynchronous
+            )
+        );
+        // Far terrain on for every tier rather than a hard edge at the render distance.
+        assert_eq!(high.horizon.lod_distance, 128);
+        assert_eq!(low.horizon.lod_distance, 128);
         // What the options screens read back.
         let file = high.to_file();
         let back = crate::settings::Settings::from_file(file);
-        assert_eq!(back.render_distance, 10);
+        assert_eq!(back.render_distance, 6);
         assert!(back.auto_jump);
     }
 
@@ -1176,6 +1192,7 @@ mod tests {
     fn round_trips() {
         let g = Graphics {
             preset: Preset::Balanced,
+            shaders_enabled: true,
             lod_distance: 256,
             far_detail: FarDetail::Reduced,
             blue_map: crate::bluemap::Settings {

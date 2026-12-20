@@ -6726,3 +6726,6 @@ mod colortex_mip_blend_tests;
 
 #[cfg(test)]
 mod material_route_tests;
+
+#[cfg(test)]
+mod bundled_pack_tests;

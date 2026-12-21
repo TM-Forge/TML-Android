@@ -1015,15 +1015,23 @@ mod tests {
     fn shapes_follow_the_dimension_type_codec() {
         assert_eq!(ColumnLayout::new(-64, 384), Ok(ColumnLayout::VANILLA));
         assert_eq!(ColumnLayout::default(), ColumnLayout::VANILLA);
-        // To The Max's Overworld: the highest top vanilla allows.
+        // To The Max's Overworld: the highest top vanilla allows, and therefore
+        // the tallest column TML accepts too (min_y -64 + height 2096, top Y 2031).
         let tall = ColumnLayout::new(-64, 2096).unwrap();
-        assert_eq!((tall.sections(), tall.max_y()), (131, 2032));
+        assert_eq!(
+            (tall.sections(), tall.min_y(), tall.max_y()),
+            (131, -64, 2032)
+        );
         assert!(ColumnLayout::new(-2032, 4064).is_ok());
-        // TML's own ceiling is taller than vanilla's: `twg` ships
-        // `min_y = -64, height = 2112` so the summit heightmap reaches 2048.
-        let twg = ColumnLayout::new(-64, 2112).unwrap();
-        assert_eq!((twg.sections(), twg.min_y(), twg.max_y()), (132, -64, 2048));
-        for (min_y, height) in [(-2048, 64), (-60, 384), (0, 250), (0, 0), (-64, 4000)] {
+        for (min_y, height) in [
+            (-2048, 64),
+            (-60, 384),
+            (0, 250),
+            (0, 0),
+            (-64, 4000),
+            // One section past the encodable ceiling for min_y = -64.
+            (-64, 2112),
+        ] {
             assert!(
                 ColumnLayout::new(min_y, height).is_err(),
                 "{min_y} {height}"

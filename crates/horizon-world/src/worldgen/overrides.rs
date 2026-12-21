@@ -449,18 +449,27 @@ mod tests {
             o.set(DIMENSION_TYPES, "minecraft:overworld", bad.into());
             assert_eq!(o.level_height("minecraft:overworld"), None, "{bad}");
         }
-        // A `twg` world is taller than vanilla allows and must be accepted.
+        // A column taller than vanilla can carry is refused, not silently
+        // downgraded: 2112 blocks would need section 131, past the last section a
+        // chunk can name with min_y = -64.
         o.set(
             DIMENSION_TYPES,
             "minecraft:overworld",
             r#"{"min_y":-64,"height":2112,"logical_height":2112,"has_skylight":true}"#.into(),
         );
+        assert_eq!(o.level_height("minecraft:overworld"), None);
+        // The tallest shape the formats carry loads exactly as authored.
+        o.set(
+            DIMENSION_TYPES,
+            "minecraft:overworld",
+            r#"{"min_y":-64,"height":2096,"logical_height":2096,"has_skylight":true}"#.into(),
+        );
         assert_eq!(
             o.level_height("minecraft:overworld"),
             Some(LevelHeight {
                 min_y: -64,
-                height: 2112,
-                logical_height: 2112,
+                height: 2096,
+                logical_height: 2096,
                 has_skylight: true,
             })
         );

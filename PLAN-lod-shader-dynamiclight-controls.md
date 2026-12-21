@@ -498,6 +498,24 @@
 - **commit:** `44b6a14`, `73dea59`, `67cf28e`, `9bd4485`, `0a6be95`, `e942692`, `7b74eab`
 - **ยังไม่ได้ทำ/วัด:** ภาพยืนยันเมฆ/ใบไม้บนอุปกรณ์จริง, FPS และค่าใช้จ่ายของ dynamic light ใต้แพ็ก, การยืนยันสัญญาณ openworld กับเซิร์ฟเวอร์จริง (ยังไม่มี brand packet ที่ชัดเจน) — host นี้ headless ไม่มี GPU/อุปกรณ์ Android
 
+### 9.10 Play Protect เตือนหลังอัปเดต — APK ทุกตัว debuggable — เวอร์ชัน 1.0.163 (178)
+
+**อาการ:** ผู้ใช้ติดตั้ง rุ่นใหม่แล้ว Play Protect ขึ้นเตือน ทั้งที่รุ่นก่อนหน้าไม่เตือน
+
+**การตรวจ:** แกะ `AndroidManifest.xml` (binary AXML) ของ APK ที่ปล่อยจริง 5 รุ่น (`v1.0.130-142`, `v1.0.151-172`, `v1.0.152-175`, `v1.0.161-205`, `v1.0.162-207`) พบ `android:debuggable="true"` ในทุกไฟล์; `1.0.161` กับ `1.0.162` ต่างกันแค่ `versionCode`/`versionName`; ลายเซ็นเหมือนกันทุกตัว (cert SHA-256 `61781b8c…e3ae42da`, Sig v2 `0x7109871a` + v3 `0xf05368c0`, alias `tml-release`) → **ไม่ใช่ปัญหาการเซ็นชื่อ** แต่เป็น manifest ที่ debuggable
+
+**สาเหตุ:** `packaging/android/build_apk.py` ใส่ `--debug-mode` ให้ `aapt2 link` ทุกครั้งที่ env `HORIZON_ANDROID_KEYSTORE` ว่าง และ CI (`.github/workflows/android.yml`) ไม่ได้ตั้ง env นี้ ใช้ `packaging/android/release.keystore` แทน → release ทุกตัวที่ปล่อยออกไป debuggable
+
+**วิธีแก้:**
+- ลบ `--debug-mode` ออกถาวร ไม่ผูกกับ keystore อีก (APK ที่สคริปต์นี้สร้างทุกตัวติดตั้งโดยผู้เล่น จึงห้าม debuggable)
+- เพิ่ม `release_keystore()` คืน `(keystore, alias)` โดยนับ repo `release.keystore` (alias `tml-release`) เป็น release key, คืน `(None, None)` เมื่อไม่มีทั้ง env และ repo keystore; ใช้ทั้งใน `sign()` และที่ complaint เดิมของ `--debug-mode`
+- เอกสารหัวไฟล์: ลำดับการเซ็น = `HORIZON_ANDROID_KEYSTORE` → `release.keystore` → debug key ใน `target/android`
+- ตรวจแล้วว่าไม่มีโค้ดพึ่ง debuggable (`StarlingActivity.java:901` เป็นเพียงคอมเมนต์; `releaseBuild()` คืน `true` ตรง ๆ)
+
+**ผลเทสต์:** `cargo test --offline --workspace -j1 --no-fail-fast` → 5013 passed, 0 failed (exit 0; log `/tmp/opencode/workspace-tests-163.log`); `python3 -m py_compile packaging/android/build_apk.py` ผ่าน
+
+**ผลที่ต้องยืนยัน:** manifest ของ APK ที่ CI ปล่อยเป็น `v1.0.163-*` ต้องไม่มี attribute `debuggable`; ยังไม่ได้ยืนยันว่า Play Protect เลิกเตือนบนเครื่องจริง (host headless ไม่มีอุปกรณ์) — ต้องให้ผู้ใช้ติดตั้งรุ่นใหม่แล้วสังเกต
+
 ### 9.8 checklist §7 สรุป
 
 - [x] commit แยกเป็นจุด ๆ (ดูตาราง §9.1)

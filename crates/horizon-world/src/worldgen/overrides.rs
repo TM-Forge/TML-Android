@@ -97,7 +97,7 @@ impl LevelHeight {
     }
     /// A dimension type's JSON, if its codec accepts the range: multiples
     /// of 16, at least 16 high, within `DimensionType.MIN_Y` (-2032) and
-    /// `MAX_Y` (2031), and a logical height within the height.
+    /// `MAX_LEVEL_TOP`, and a logical height within the height.
     pub fn of_json(v: &Value) -> Option<Self> {
         let int = |k: &str| i32::try_from(v[k].as_i64()?).ok();
         let (min_y, height) = (int("min_y")?, int("height")?);
@@ -106,7 +106,7 @@ impl LevelHeight {
             && height % 16 == 0
             && height >= 16
             && min_y >= -2032
-            && min_y + height <= 2032
+            && min_y + height <= horizon_core::position::MAX_LEVEL_TOP
             && (0..=height).contains(&logical_height);
         valid.then_some(Self {
             min_y,
@@ -442,13 +442,28 @@ mod tests {
         // Ranges the codec refuses.
         for bad in [
             r#"{"min_y":-60,"height":384}"#,
-            r#"{"min_y":-64,"height":2112}"#,
             r#"{"min_y":0,"height":0}"#,
             r#"{"min_y":0,"height":256,"logical_height":300}"#,
+            r#"{"min_y":-64,"height":4000}"#,
         ] {
             o.set(DIMENSION_TYPES, "minecraft:overworld", bad.into());
             assert_eq!(o.level_height("minecraft:overworld"), None, "{bad}");
         }
+        // A `twg` world is taller than vanilla allows and must be accepted.
+        o.set(
+            DIMENSION_TYPES,
+            "minecraft:overworld",
+            r#"{"min_y":-64,"height":2112,"logical_height":2112,"has_skylight":true}"#.into(),
+        );
+        assert_eq!(
+            o.level_height("minecraft:overworld"),
+            Some(LevelHeight {
+                min_y: -64,
+                height: 2112,
+                logical_height: 2112,
+                has_skylight: true,
+            })
+        );
     }
 
     #[test]

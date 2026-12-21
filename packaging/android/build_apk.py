@@ -17,8 +17,9 @@ horizon-prepare makes from the player's own copy are made on the phone, or copie
 Needs the Android SDK (ANDROID_HOME, else the default folder) with the build-tools, platform and
 NDK pinned below, the aarch64-linux-android Rust target, cargo-ndk and a JDK (javac, keytool,
 apksigner), of the pinned Java major (currently 25). Original exporters are compiled
-on the host against checksum-pinned jars, which are never packaged. Without
-HORIZON_ANDROID_KEYSTORE it signs with a debug key kept in target/android.
+on the host against checksum-pinned jars, which are never packaged. It signs with
+HORIZON_ANDROID_KEYSTORE, else the repo's release.keystore, else a debug key kept in
+target/android; the APK is never debuggable (Play Protect flags that).
 """
 
 import argparse
@@ -42,8 +43,8 @@ LABEL = "TML"
 # CI builds, signed with that repository's test key: the release key stays out of it.
 DEV_SUFFIX = ".dev"
 VARIANTS = {"dev": (DEV_SUFFIX, " Dev"), "preview": (".preview", " Preview")}
-VERSION_NAME = "1.0.162"
-VERSION_CODE = 177
+VERSION_NAME = "1.0.163"
+VERSION_CODE = 178
 MIN_SDK = 26  # AAudio (cpal)
 TARGET_SDK = 35
 PLATFORM = 36
@@ -242,8 +243,9 @@ def link_resources(aapt2, android_jar, out, assets, variant, abi=ABI):
     compiled.mkdir()
     run(aapt2, "compile", "--dir", res, "-o", compiled)
     (out / "generated").mkdir(exist_ok=True)
-    # Debuggable (adb's run-as reaches the app's own files) except when signed for a release.
-    debug = [] if os.environ.get("HORIZON_ANDROID_KEYSTORE") else ["--debug-mode"]
+    # Never `--debug-mode`: a debuggable manifest is what Play Protect flags on this game, and
+    # every APK this script makes is either released (repo `release.keystore`) or installed by a
+    # player, so none of them may be debuggable.
     run(
         aapt2, "link", "-o", out / "base.apk",
         "--manifest", out / "AndroidManifest.xml",
@@ -251,7 +253,6 @@ def link_resources(aapt2, android_jar, out, assets, variant, abi=ABI):
         "-I", android_jar,
         "--min-sdk-version", MIN_SDK, "--target-sdk-version", TARGET_SDK,
         "--version-code", VERSION_CODE, "--version-name", VERSION_NAME,
-        *debug,
         "-A", assets,
         *sorted(compiled.glob("*.flat")),
     )
@@ -267,29 +268,37 @@ def add_code(base, libraries, dex, unsigned, abi=ABI):
             apk.write(path, f"lib/{abi}/{name}", compress_type=zipfile.ZIP_DEFLATED)
 
 
-def sign(build_tools, aligned, apk, out):
+def release_keystore():
+    """The signing key and alias a build uses, or `None` for a throwaway debug one.
+
+    The repo's `release.keystore` is what CI signs the released APKs with, so it must count as
+    a release key: it did not, and every APK from the build script went out debuggable (`manifest`
+    `--debug-mode`), which Play Protect flags on a game that loads native mods."""
     keystore = os.environ.get("HORIZON_ANDROID_KEYSTORE")
-    alias = os.environ.get("HORIZON_ANDROID_KEY_ALIAS")
+    if keystore:
+        return keystore, os.environ.get("HORIZON_ANDROID_KEY_ALIAS") or "horizon-debug"
+    repo_keystore = HERE / "release.keystore"
+    if repo_keystore.exists():
+        return str(repo_keystore), os.environ.get("HORIZON_ANDROID_KEY_ALIAS") or "tml-release"
+    return None, None
+
+
+def sign(build_tools, aligned, apk, out):
+    keystore, alias = release_keystore()
     env = dict(os.environ)
-    if not keystore:
-        repo_keystore = HERE / "release.keystore"
-        if repo_keystore.exists():
-            keystore = str(repo_keystore)
-            alias = alias or "tml-release"
-            env["HORIZON_ANDROID_STORE_PASSWORD"] = env.get("HORIZON_ANDROID_STORE_PASSWORD", "tmlclient")
-            env["HORIZON_ANDROID_KEY_PASSWORD"] = env.get("HORIZON_ANDROID_KEY_PASSWORD", "tmlclient")
-        else:
-            keystore = str(out / "debug.keystore")
-            alias = alias or "horizon-debug"
-            env["HORIZON_ANDROID_STORE_PASSWORD"] = env["HORIZON_ANDROID_KEY_PASSWORD"] = "android"
-            if not Path(keystore).exists():
-                run(
-                    "keytool", "-genkeypair", "-keystore", keystore, "-storepass", "android",
-                    "-keypass", "android", "-alias", alias, "-keyalg", "RSA", "-keysize", "2048",
-                    "-validity", "10000", "-dname", "CN=TML debug",
-                )
+    if keystore:
+        env.setdefault("HORIZON_ANDROID_STORE_PASSWORD", "tmlclient")
+        env.setdefault("HORIZON_ANDROID_KEY_PASSWORD", "tmlclient")
     else:
+        keystore = str(out / "debug.keystore")
         alias = alias or "horizon-debug"
+        env["HORIZON_ANDROID_STORE_PASSWORD"] = env["HORIZON_ANDROID_KEY_PASSWORD"] = "android"
+        if not Path(keystore).exists():
+            run(
+                "keytool", "-genkeypair", "-keystore", keystore, "-storepass", "android",
+                "-keypass", "android", "-alias", alias, "-keyalg", "RSA", "-keysize", "2048",
+                "-validity", "10000", "-dname", "CN=TML debug",
+            )
     apksigner = tool(build_tools, "apksigner")
     run(
         apksigner, "sign", "--ks", keystore, "--ks-key-alias", alias,

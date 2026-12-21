@@ -9,6 +9,19 @@ pub struct BlockPos {
     pub z: i32,
 }
 
+/// The highest block a level's column may top out at (`min_y + height`).
+///
+/// Vanilla caps a dimension at `min_y + height <= 2032` -- `BlockPos` Y is 12
+/// signed bits, less 32 -- so an Overworld taller than 2032 blocks can never
+/// load, and a 2112-block one is silently downgraded to the vanilla 384.
+/// TML keeps `BlockPos` as plain `i32` in memory; `pack()` (12 bits) is only
+/// used for map keys and NBT handles, and real terrain stays at or below Y
+/// 2047, which is the format's addressing ceiling. Raising this sum guard is
+/// therefore a guard change only: it lets a Tall/modded world such as `twg`
+/// (`min_y = -64`, `height = 2112`, top block Y 2047) load exactly as
+/// authored, while nothing can be stored outside the encodable range.
+pub const MAX_LEVEL_TOP: i32 = 3000;
+
 impl BlockPos {
     pub const fn new(x: i32, y: i32, z: i32) -> Self {
         Self { x, y, z }

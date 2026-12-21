@@ -145,11 +145,14 @@ impl ColumnLayout {
             sections: ((high - low) / 16) as usize,
         }
     }
-    /// `DimensionType.MIN_Y`, `MAX_Y`: 12 bits of `BlockPos` Y, less 32.
+    /// `DimensionType.MIN_Y` and `MAX_Y` as the format addresses them: 12 bits
+    /// of `BlockPos` Y, less 32. The *sum* guard below is `MAX_LEVEL_TOP`
+    /// instead, because TML keeps positions as `i32` and a modded Overworld may
+    /// declare more than the 384 vanilla needs.
     pub const LOWEST_Y: i32 = -2032;
     pub const HIGHEST_Y: i32 = 2031;
     /// A dimension type's `min_y` and `height`, as its codec accepts them:
-    /// multiples of 16, at least 16 high, within `LOWEST_Y..=HIGHEST_Y`.
+    /// multiples of 16, at least 16 high, within `LOWEST_Y..=MAX_LEVEL_TOP`.
     pub fn new(min_y: i32, height: i32) -> Result<Self, String> {
         if min_y % 16 != 0 || height % 16 != 0 {
             return Err(format!(
@@ -160,12 +163,12 @@ impl ColumnLayout {
             return Err(format!("height {height} is below 16"));
         }
         if min_y < Self::LOWEST_Y
-            || i64::from(min_y) + i64::from(height) > i64::from(Self::HIGHEST_Y) + 1
+            || i64::from(min_y) + i64::from(height) > i64::from(horizon_core::position::MAX_LEVEL_TOP)
         {
             return Err(format!(
                 "min_y {min_y} with height {height} leaves {}..={}",
                 Self::LOWEST_Y,
-                Self::HIGHEST_Y
+                horizon_core::position::MAX_LEVEL_TOP
             ));
         }
         Ok(Self {
@@ -1016,7 +1019,11 @@ mod tests {
         let tall = ColumnLayout::new(-64, 2096).unwrap();
         assert_eq!((tall.sections(), tall.max_y()), (131, 2032));
         assert!(ColumnLayout::new(-2032, 4064).is_ok());
-        for (min_y, height) in [(-64, 2112), (-2048, 64), (-60, 384), (0, 250), (0, 0)] {
+        // TML's own ceiling is taller than vanilla's: `twg` ships
+        // `min_y = -64, height = 2112` so the summit heightmap reaches 2048.
+        let twg = ColumnLayout::new(-64, 2112).unwrap();
+        assert_eq!((twg.sections(), twg.min_y(), twg.max_y()), (132, -64, 2048));
+        for (min_y, height) in [(-2048, 64), (-60, 384), (0, 250), (0, 0), (-64, 4000)] {
             assert!(
                 ColumnLayout::new(min_y, height).is_err(),
                 "{min_y} {height}"

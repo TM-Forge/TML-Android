@@ -113,7 +113,7 @@ impl Heightmap {
             || !(16..=4064).contains(&height)
             || min_y % 16 != 0
             || height % 16 != 0
-            || min_y + height > 2032
+            || min_y + height > horizon_core::position::MAX_LEVEL_TOP
         {
             return Err(HeightmapError::InvalidBounds);
         }

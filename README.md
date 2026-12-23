@@ -1,11 +1,4 @@
 <p align="center">
-  <img src="https://img.shields.io/badge/Minecraft-Java%2026.3-5D9C3F" alt="Minecraft Java 26.3">
-  <img src="https://img.shields.io/badge/Rust-stable-B7410E?logo=rust&logoColor=white" alt="Rust">
-  <a href="https://github.com/TimeAndTimeStudio/TML-Android"><img src="https://img.shields.io/badge/platform-Android-2A2470" alt="Android"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-3B2F7E" alt="GPL-3.0 license"></a>
-</p>
-
-<p align="center">
   <a href="#ดาวน์โหลด"><b>ดาวน์โหลด</b></a> ·
   <a href="#tml-คืออะไร"><b>TML คืออะไร</b></a> ·
   <a href="#ประสิทธิภาพ"><b>ประสิทธิภาพ</b></a> ·

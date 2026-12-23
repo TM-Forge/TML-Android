@@ -1113,7 +1113,7 @@ pub fn apply_mobile_defaults(tier: crate::system_stats::Tier, s: &mut crate::set
     g.far_detail = FarDetail::Mobile;
     g.leaf_culling = LeafCullingMode::Hidden;
     // Entities behind opaque terrain are the next-largest pile of geometry a phone draws
-    // (FPS_PLAN.md's P2.7). Asynchronous: the cull is one frame behind, so it never stalls
+    // (per-device quality plan P2.7). Asynchronous: the cull is one frame behind, so it never stalls
     // the frame waiting for the occlusion readback.
     g.entity_culling = EntityCullingMode::Asynchronous;
     // Far terrain on, at a distance a phone can afford before its chunk disc

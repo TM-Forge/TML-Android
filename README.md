@@ -85,10 +85,16 @@ python packaging/android/build_apk.py            # APK อยู่ที่ tar
 
 ## สัญญาอนุญาต
 
-[GNU General Public License v3.0](LICENSE) สำหรับงานของ fork นี้ โค้ดต้นฉบับจาก TML/Horizon ยังคงอยู่ภายใต้ [MIT License](LICENSE-MIT) และสงวนลิขสิทธิ์ของ Ludovic Marie และผู้ร่วมพัฒนา Horizon ไลบรารีต่าง ๆ ใช้สัญญาอนุญาตของตัวเอง Minecraft เป็นเครื่องหมายการค้าของ Mojang Synergies AB โค้ดและแอสเซ็ตของ Minecraft เป็นของ Mojang และ Microsoft และอยู่ภายใต้ [Minecraft EULA](https://www.minecraft.net/en-us/eula) ไฟล์ที่เตรียมไว้จะอยู่ในอุปกรณ์ของคุณเท่านั้นและไม่ถูกเผยแพร่
+repo นี้และแอป TML Android แจกจ่ายภายใต้ [GNU General Public License v3.0](LICENSE) ทั้งหมดเท่าที่กฎหมายอนุญาต: โค้ดที่ fork นี้เพิ่มหรือแก้ใหม่เป็น GPL-3.0 และลิขสิทธิ์เป็นของ TimeAndTimeStudio
+
+โค้ดเดิมจาก TML/Horizon ยังคงอยู่ภายใต้ [MIT License](LICENSE-MIT) และต้องคงประกาศลิขสิทธิ์ของ Ludovic Marie และผู้ร่วมพัฒนา Horizon ไว้ตามเงื่อนไข MIT (ดูรายละเอียดใน [Third-party notices](THIRD_PARTY_NOTICES.md)) ไลบรารีใน `third_party/` ใช้สัญญาอนุญาตของตัวเอง
+
+Minecraft เป็นเครื่องหมายการค้าของ Mojang Synergies AB โค้ดและแอสเซ็ตของ Minecraft เป็นของ Mojang และ Microsoft และอยู่ภายใต้ [Minecraft EULA](https://www.minecraft.net/en-us/eula) ไฟล์ที่เตรียมไว้จะอยู่ในอุปกรณ์ของคุณเท่านั้นและไม่ถูกเผยแพร่
 
 เครดิตและสัญญาอนุญาตของบุคคลที่สาม: [Third-party notices](THIRD_PARTY_NOTICES.md)
 
-## เครดิต
+## ผู้ร่วมพัฒนา
 
-สายการพอร์ต Android: TML โดย [JuanLuci](https://github.com/JuanLuci) และ Horizon Android โดย [Vasysik](https://github.com/Vasysik) TML สร้างโดย [Ludovic Marie](https://lu4ovic.com) ([@ludovic111](https://github.com/ludovic111)) TML ยังคงพัฒนาต่อในฐานะโปรเจกต์ของตัวเอง
+ผู้ร่วมพัฒนาของ repo นี้: **TimeAndTimeStudio**
+
+ต้นฉบับของโค้ดมาจาก TML โดย [JuanLuci](https://github.com/JuanLuci), Horizon Android โดย [Vasysik](https://github.com/Vasysik) และ TML โดย [Ludovic Marie](https://lu4ovic.com) ([@ludovic111](https://github.com/ludovic111)); ประกาศลิขสิทธิ์ของต้นฉบับอยู่ใน `LICENSE-MIT` และ `THIRD_PARTY_NOTICES.md`

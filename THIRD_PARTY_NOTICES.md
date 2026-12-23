@@ -226,7 +226,7 @@ The GLES-only terrain texture selection, RGSS unrolling, varying packing,
 emissive lookup and entity overlay lowering, and HDR texture selection are
 adapted from [Vasysik/horizon-android at fa548eb7abe91c194d3780e4580b9746323cd606](https://github.com/Vasysik/horizon-android/tree/fa548eb7abe91c194d3780e4580b9746323cd606/crates/horizon-client-render/src/gfx).
 The source is MIT, copyright (c) 2026 Ludovic Marie and the Horizon contributors;
-the repository LICENSE retains its license text.
+the MIT license text is in LICENSE-MIT.
 
 The explicit panorama cube vertex buffer and preservation of GUI sprites while
 fitting a small atlas are adapted from the same revision's `gfx/panorama.rs`,
@@ -242,7 +242,7 @@ shader parser/validator stack depth bounded. Vulkan terrain WGSL remains unchang
 The diagnostic session/export, Android exit history, native tombstone summary and
 performance recording code is adapted from [Vasysik/horizon-android at
 fa548eb7abe91c194d3780e4580b9746323cd606](https://github.com/Vasysik/horizon-android/tree/fa548eb7abe91c194d3780e4580b9746323cd606/crates/horizon-client/src/android),
-under the MIT license (the same [LICENSE](LICENSE) as this repository).
+under the MIT license (the same MIT license as this repository, see [LICENSE-MIT](LICENSE-MIT)).
 Copyright (c) 2026 Ludovic Marie and the Horizon contributors.
 The port uses TML's existing logger, crash hook and GPU timers and exposes
 reports through the game's Diagnostics settings and an Android launcher shortcut,
@@ -252,7 +252,7 @@ with a renderer-independent recovery window for interrupted startup.
 
 What only Adreno on Android's Vulkan takes here is adapted from
 [Vasysik/horizon-android at fa548eb7abe91c194d3780e4580b9746323cd606](https://github.com/Vasysik/horizon-android/tree/fa548eb7abe91c194d3780e4580b9746323cd606/crates/horizon-client-render/src),
-under the MIT license (the same [LICENSE](LICENSE) as this repository).
+under the MIT license (the same MIT license as this repository, see [LICENSE-MIT](LICENSE-MIT)).
 Copyright (c) 2026 Ludovic Marie and the Horizon contributors. That covers `gfx/adreno.rs`, the sky
 after solid terrain (`gfx/late_sky.rs` and the far-plane vertex entries in `terrain.wgsl`,
 `entity.wgsl` and `gfx/stars.wgsl`; its commit 60211b4e8a), flat draws from 512 sections
@@ -272,7 +272,7 @@ The game folder's place in Android's Files app (`packaging/android/java/io/githu
 and `GameFolder.java`) is adapted from the documents provider in [Vasysik/horizon-android at
 fa548eb7abe91c194d3780e4580b9746323cd606](https://github.com/Vasysik/horizon-android/tree/fa548eb7abe91c194d3780e4580b9746323cd606/packaging/android/java/dev/horizon/android)
 and its `crates/horizon-client/src/android/document_store.rs`, under the MIT license (the same
-[LICENSE](LICENSE) as this repository). Copyright (c) 2026 Ludovic Marie and the Horizon contributors.
+[LICENSE-MIT](LICENSE-MIT) as this repository). Copyright (c) 2026 Ludovic Marie and the Horizon contributors.
 The port is plain Java over TML's one game folder, in place of the fork's Rust store of
 profiles and fixed folders that its launcher screens share.
 
@@ -281,7 +281,7 @@ profiles and fixed folders that its launcher screens share.
 The Android control engine, MCPE/GoyControl layouts and presets, visual editor,
 control hub, virtual pointer and auxiliary keyboard are adapted from
 [Vasysik/horizon-android at fa548eb7abe91c194d3780e4580b9746323cd606](https://github.com/Vasysik/horizon-android/tree/fa548eb7abe91c194d3780e4580b9746323cd606),
-MIT, copyright (c) 2026 Ludovic Marie and the Horizon contributors (see [LICENSE](LICENSE)).
+MIT, copyright (c) 2026 Ludovic Marie and the Horizon contributors (see [LICENSE-MIT](LICENSE-MIT)).
 Source: `crates/horizon-client-render/src/touch.rs`, `touch/{layout,editor,custom}.rs`,
 `crates/horizon-client/src/{touch_ui,ui_theme,osk,ui_text}.rs`, and Android input
 integration in `game/android_input.rs`, `game/pad.rs` and `game.rs`. The
@@ -295,10 +295,10 @@ retained. No Minecraft textures or prepared resources are included by this port.
 
 ## Horizon Android account profiles and Ely.by
 
-Provider-aware profile selection and Ely.by authentication, refresh, 2FA and session routing are adapted from [Vasysik/horizon-android at fa548eb7abe91c194d3780e4580b9746323cd606](https://github.com/Vasysik/horizon-android/tree/fa548eb7abe91c194d3780e4580b9746323cd606), specifically `launcher/src/account.rs`, `launcher/src/account/ely.rs`, `crates/horizon-client/src/android/login.rs` (behavior reference) and `crates/horizon-client-render/src/auth.rs`. MIT, copyright (c) 2026 Ludovic Marie and the Horizon contributors; the repository LICENSE retains the license text. The integration preserves TML's Microsoft public client and sealed secret store, adds provider-separated keys and offline profile metadata, and uses TML's existing title widgets rather than the Android launcher's panel.
+Provider-aware profile selection and Ely.by authentication, refresh, 2FA and session routing are adapted from [Vasysik/horizon-android at fa548eb7abe91c194d3780e4580b9746323cd606](https://github.com/Vasysik/horizon-android/tree/fa548eb7abe91c194d3780e4580b9746323cd606), specifically `launcher/src/account.rs`, `launcher/src/account/ely.rs`, `crates/horizon-client/src/android/login.rs` (behavior reference) and `crates/horizon-client-render/src/auth.rs`. MIT, copyright (c) 2026 Ludovic Marie and the Horizon contributors; the MIT license text is in LICENSE-MIT. The integration preserves TML's Microsoft public client and sealed secret store, adds provider-separated keys and offline profile metadata, and uses TML's existing title widgets rather than the Android launcher's panel.
 ## Horizon Android wardrobe
 
-Per-account skin selection and the Microsoft profile skin upload are adapted from [Vasysik/horizon-android at fa548eb7abe91c194d3780e4580b9746323cd606](https://github.com/Vasysik/horizon-android/tree/fa548eb7abe91c194d3780e4580b9746323cd606), specifically `launcher/src/skins.rs`, `launcher/src/skins/library.rs`, `launcher/src/skins/cloud.rs` and `crates/horizon-client/src/android/wardrobe.rs` (behavior reference). MIT, copyright (c) 2026 Ludovic Marie and the Horizon contributors; the repository LICENSE retains the license text. TML keeps its `skins/` folder and Skin Customization page in place of the wardrobe's image store and launcher panel, keys each choice by the profile, uploads through its own sealed session, and sends Ely.by accounts to ely.by as Horizon Android does.
+Per-account skin selection and the Microsoft profile skin upload are adapted from [Vasysik/horizon-android at fa548eb7abe91c194d3780e4580b9746323cd606](https://github.com/Vasysik/horizon-android/tree/fa548eb7abe91c194d3780e4580b9746323cd606), specifically `launcher/src/skins.rs`, `launcher/src/skins/library.rs`, `launcher/src/skins/cloud.rs` and `crates/horizon-client/src/android/wardrobe.rs` (behavior reference). MIT, copyright (c) 2026 Ludovic Marie and the Horizon contributors; the MIT license text is in LICENSE-MIT. TML keeps its `skins/` folder and Skin Customization page in place of the wardrobe's image store and launcher panel, keys each choice by the profile, uploads through its own sealed session, and sends Ely.by accounts to ely.by as Horizon Android does.
 
 The mobile attack gauge side and offhand spacing in `crates/horizon-client-render/src/hud_layout.rs` are adapted from the same Horizon Android commit fa548eb7abe91c194d3780e4580b9746323cd606 under MIT.
 

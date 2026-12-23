@@ -302,9 +302,9 @@ Per-account skin selection and the Microsoft profile skin upload are adapted fro
 
 The mobile attack gauge side and offhand spacing in `crates/horizon-client-render/src/hud_layout.rs` are adapted from the same Horizon Android commit fa548eb7abe91c194d3780e4580b9746323cd606 under MIT.
 
-## TML Visuals Lite
+## TML Bliss Light
 
-`packaging/shaderpacks/tml-visuals-lite` is derived from TML Visuals, the shader pack of
-[TML](https://github.com/starling-client/starling), MIT, copyright (c) 2026 Ludovic Marie and
-the Horizon contributors. It is renamed for TML and kept under the MIT license (see
-`packaging/shaderpacks/tml-visuals-lite/LICENSE`).
+The bundled shader pack `crates/horizon-client-render/assets/TML-Bliss-Light.zip` is derived
+from TML Visuals, the shader pack of [TML](https://github.com/starling-client/starling), MIT,
+copyright (c) 2026 Ludovic Marie and the Horizon contributors. It is renamed for TML and kept
+under the MIT license.

@@ -1,132 +1,94 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Minecraft-Java%2026.3-5D9C3F" alt="Minecraft Java 26.3">
   <img src="https://img.shields.io/badge/Rust-stable-B7410E?logo=rust&logoColor=white" alt="Rust">
-  <a href="https://github.com/ludovic111/horizon"><img src="https://img.shields.io/badge/fork%20of-TML-F0795A" alt="Fork of TML"></a>
-  <img src="https://img.shields.io/badge/platform-Android-2A2470" alt="Android">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-3B2F7E" alt="MIT license"></a>
+  <a href="https://github.com/TimeAndTimeStudio/TML-Android"><img src="https://img.shields.io/badge/platform-Android-2A2470" alt="Android"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-3B2F7E" alt="GPL-3.0 license"></a>
 </p>
 
 <p align="center">
-  <a href="#download"><b>Download</b></a> ·
-  <a href="#what-tml-is"><b>What TML is</b></a> ·
-  <a href="#performance"><b>Performance</b></a> ·
-  <a href="#files-and-storage"><b>Files</b></a> ·
-  <a href="#build-from-source"><b>Build from source</b></a>
+  <a href="#ดาวน์โหลด"><b>ดาวน์โหลด</b></a> ·
+  <a href="#tml-คืออะไร"><b>TML คืออะไร</b></a> ·
+  <a href="#ประสิทธิภาพ"><b>ประสิทธิภาพ</b></a> ·
+  <a href="#สร้างจากซอร์ส"><b>สร้างจากซอร์ส</b></a>
 </p>
 
 # TML Android
 
-**TML is a lightweight, smoothness-first port of Minecraft: Java Edition 26.3 to Android.** It is a
-fork of the TML rewrite of the Java game (via TML / Horizon Android): it reads the same
-worlds, follows the same rules and generates the same terrain as Java Edition, and runs natively —
-no Java virtual machine, no OpenGL translation — so it starts fast and stays smooth on a phone.
+**TML คือพอร์ตของ Minecraft: Java Edition 26.3 บน Android ที่เน้นความเบาและความลื่น** TML อ่านโลกแบบเดียวกับ Java Edition ใช้กฎเดียวกัน สร้างภูมิประเทศแบบเดียวกัน และรันบน Android โดยตรง — ไม่มี Java virtual machine และไม่มีการแปล OpenGL — จึงเปิดเกมได้เร็วและลื่นบนมือถือ
 
-> Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft. TML
-> contains no Minecraft code, assets or data: you need your own legally obtained copy of Minecraft:
-> Java Edition 26.3.
+> ไม่ใช่ผลิตภัณฑ์ทางการของ Minecraft และไม่มีความเกี่ยวข้องหรือได้รับการรับรองจาก Mojang หรือ Microsoft TML ไม่มีโค้ด แอสเซ็ต หรือข้อมูลของ Minecraft อยู่ในตัว คุณต้องมีสำเนา Minecraft: Java Edition 26.3 ที่ได้มาอย่างถูกต้องด้วยตัวเอง
 
-## Download
+## ดาวน์โหลด
 
-Grab the newest `tml-<version>-arm64-v8a.apk` from the
-[releases page](https://github.com/TimeAndTimeStudio/TML-Android/releases) and open it on the phone
-(Android asks you to allow installing apps from your browser or file manager).
+ดาวน์โหลด `tml-<version>-arm64-v8a.apk` ตัวล่าสุดจาก
+[หน้า releases](https://github.com/TimeAndTimeStudio/TML-Android/releases) แล้วเปิดบนมือถือ
+(Android จะถามว่าอนุญาตให้ติดตั้งแอปจากเบราว์เซอร์หรือตัวจัดการไฟล์หรือไม่)
 
-**You need** Android 8 or newer, a compatible graphics driver, and about 2 GB free. Sign in with a
-Microsoft account that owns Minecraft: Java Edition, or play offline (most servers need the
-sign-in). No computer: on the first start TML downloads the game's files from Mojang's servers and
-prepares them on the phone, once, with full per-step progress.
+**สิ่งที่ต้องมี** Android 8 ขึ้นไป ไดรเวอร์กราฟิกที่รองรับ และพื้นที่ว่างประมาณ 2 GB เข้าสู่ระบบด้วยบัญชี Microsoft ที่เป็นเจ้าของ Minecraft: Java Edition หรือเล่นแบบออฟไลน์ (เซิร์ฟเวอร์ส่วนใหญ่ต้องเข้าสู่ระบบ) ไม่ต้องใช้คอมพิวเตอร์: ครั้งแรกที่เปิด TML จะดาวน์โหลดไฟล์เกมจากเซิร์ฟเวอร์ของ Mojang และเตรียมไฟล์บนมือถือให้เองครั้งเดียว พร้อมแสดงความคืบหน้าในทุกขั้นตอน
 
-## What TML is
+## TML คืออะไร
 
-- **The game:** singleplayer with vanilla's world generation, mobs, villagers, raids, redstone,
-  every command, the HUD and the recipe book, on saves in vanilla's format. Worlds from 1.8 to 26.2
-  are upgraded as vanilla does. Multiplayer, LAN and servers work as upstream does.
-- **Setting up on the phone:** the game's files are downloaded and prepared on the phone by a Java
-  runtime fetched just for that and removed after. Preparation reports every step with file counts;
-  there is no "import game files" button and no all-files-access permission — the game's files live
-  in the app's own storage.
-- **Touch controls:** a movable, resizable, fadeable layout; a stick, a D-pad or Bedrock-style tap
-  to interact; gyroscope aiming off by default; haptics on block breaks.
-- **Resource packs:** resource packs and server resource packs load; a server's pack **asks first**
-  (vanilla's prompt stays the default — nothing is accepted automatically).
-- **Bundled TML UI pack:** a new install gets TML UI once; remove it and it stays removed.
-- **Your files:** worlds, resource packs and options live in a `TML` folder on the phone's storage,
-  openable by any file manager. The big game files (`resources/`, `minecraft/`) stay in app storage
-  and are never copied to shared storage.
-- **Diagnostics:** FPS, memory and temperature overlay, crash reports and an exportable diagnostic
-  ZIP under **Options → Diagnostics**.
+- **ตัวเกม:** โหมดผู้เล่นคนเดียวที่มีการสร้างโลกแบบวานิลลา ม็อบ ชาวบ้าน การบุกหมู่บ้าน เรดสโตน ทุกคำสั่ง HUD และสมุดสูตรอาหาร ใช้เซฟในรูปแบบของวานิลลา โลกเวอร์ชัน 1.8 ถึง 26.2 จะถูกอัปเกรดแบบเดียวกับวานิลลา มัลติเพลเยอร์ LAN และเซิร์ฟเวอร์ทำงานเหมือนต้นฉบับ
+- **ตั้งค่าบนมือถือ:** ไฟล์เกมจะถูกดาวน์โหลดและเตรียมบนมือถือด้วย Java runtime ที่ดึงมาเฉพาะงานนี้และลบออกเมื่อเสร็จ ขั้นตอนการเตรียมจะรายงานทุกขั้นตอนพร้อมจำนวนไฟล์ ไม่มีปุ่ม "import game files" และไม่ขอสิทธิ์เข้าถึงไฟล์ทั้งหมด — ไฟล์เกมอยู่ในพื้นที่เก็บข้อมูลส่วนตัวของแอป
+- **ปุ่มควบคุมบนจอสัมผัส:** ปรับย้าย ปรับขนาด และปรับความโปร่งใสได้ มีทั้งจอยสติ๊ก D-pad หรือแตะแบบ Bedrock เพื่อโต้ตอบ ใช้ไจโรสโคม์เล็งเป็นค่าเริ่มต้นปิด และมีการสั่นเมื่อขุดบล็อก
+- **Resource pack:** resource pack และ resource pack ของเซิร์ฟเวอร์โหลดได้ resource pack ของเซิร์ฟเวอร์จะ**ถามก่อน** (ค่าประกอบของวานิลลายังเป็นค่าเริ่มต้น — ไม่มีการยอมรับอัตโนมัติ)
+- **TML UI pack ที่มาพร้อมแอป:** การติดตั้งใหม่จะได้ TML UI หนึ่งครั้ง ถ้าลบออกแล้วจะไม่กลับมาอีก
+- **ไฟล์ของคุณ:** โลก resource pack และการตั้งค่าอยู่ในโฟลเดอร์ `TML` บนพื้นที่เก็บข้อมูลของมือถือ เปิดดูได้จากตัวจัดการไฟล์ใดก็ได้ ไฟล์เกมขนาดใหญ่ (`resources/`, `minecraft/`) อยู่ในพื้นที่เก็บข้อมูลของแอปและไม่ถูกคัดลอกไปยังพื้นที่ร่วม
+- **การวินิจฉัย:** แสดง FPS หน่วยความจำ และอุณหภูมิแบบซ้อนทับ มีรายงานแครช และมี ZIP บันทึกข้อมูลวินิจฉัยให้ส่งออกได้ที่ **Options → Diagnostics**
 
-## No shader packs
+## ไม่มี shader pack
 
-TML ships **without a shader pack system** — no Iris/OptiFine `shaders/` packs, no bundled shader
-pack, no shader options screens. The game draws with its own pipeline only, which is what makes it
-smooth on mid-range Mali and Adreno phones: fewer passes, no per-pack translation, no pack-specific
-crashes or driver stalls. Shaders are simply Off, always.
+TML **ไม่มีระบบ shader pack** — ไม่มี Iris/OptiFine `shaders/` pack ไม่มี shader pack ที่มาพร้อมแอป และไม่มีหน้าตั้งค่า shader เกมวาดด้วยไปป์ไลน์ของตัวเองเท่านั้น ซึ่งทำให้ลื่นบนมือถือ Mali และ Adreno ระดับกลาง: ผ่านการวาดน้อยลง ไม่มีการแปล pack ทีละตัว และไม่มีแครชหรือการหน่วงของไดรเวอร์เฉพาะ pack shader ปิดอยู่เสมอ
 
-What TML keeps from the rendering work: GPU occlusion culling of terrain sections (with an
-in-shader depth test on Android), indirect-draw selection measured per device, reusable HUD
-buffers, skip-empty OIT feature passes, and a one-byte ambient-occlusion table in the mesher.
+สิ่งที่ TML เก็บมาจากงานด้านการเรนเดอร์: GPU occlusion culling ของส่วนภูมิประเทศ (พร้อม depth test ใน shader บน Android), การเลือก indirect draw ที่วัดผลแยกตามอุปกรณ์, บัฟเฟอร์ HUD ที่ใช้ซ้ำได้, การข้าม pass OIT ที่ว่างเปล่า และตาราง ambient occlusion ขนาดหนึ่งไบต์ใน mesher
 
-**Resolution Scale** (render scale) is adjustable in **Video Settings → Quality**, like every other
-quality knob — nothing lowers the picture for you automatically.
+**Resolution Scale** (render scale) ปรับได้ที่ **Video Settings → Quality** เหมือนค่าคุณภาพอื่น ๆ — ไม่มีการลดคุณภาพภาพให้อัตโนมัติ
 
-## Performance
+## ประสิทธิภาพ
 
-TML's whole reason to exist is frame time. The levers it ships with:
+เหตุผลหลักที่มี TML คือเวลาต่อเฟรม สิ่งที่ TML มีให้:
 
-| Lever | Where |
+| ฟีเจอร์ | ที่ตั้งค่า |
 | --- | --- |
-| Occlusion culling of hidden terrain sections | on by default (`HORIZON_GPU_CULL=0` to disable) |
-| Indirect multi-draws only where measured faster | auto-trialled per device, kept or dropped |
-| HUD vertex/patch/blend buffers reused across frames | always |
-| OIT feature pass skipped when a frame has nothing in it | always |
-| One-byte AO state table in the mesher | always |
-| Per-device defaults chosen on first start | Video Settings |
+| Occlusion culling ของส่วนภูมิประเทศที่ถูกบัง | เปิดเป็นค่าเริ่มต้น (`HORIZON_GPU_CULL=0` เพื่อปิด) |
+| Indirect multi-draw เฉพาะที่วัดแล้วเร็วขึ้น | ทดสอบอัตโนมัติตามอุปกรณ์ เก็บหรือทิ้ง |
+| บัฟเฟอร์ HUD vertex/patch/blend ใช้ซ้ำข้ามเฟรม | เปิดเสมอ |
+| ข้าม pass OIT เมื่อเฟรมไม่มีอะไรต้องวาด | เปิดเสมอ |
+| ตาราง AO ขนาดหนึ่งไบต์ใน mesher | เปิดเสมอ |
+| ค่าเริ่มต้นตามอุปกรณ์ เลือกตอนเปิดครั้งแรก | Video Settings |
 
-An `HORIZON_*` environment variable in `TML/horizon-args.txt` overrides any of the above for
-testing.
+ตัวแปรสภาพแวดล้อม `HORIZON_*` ใน `TML/horizon-args.txt` ใช้แทนค่าข้างต้นได้ทุกตัวเพื่อการทดสอบ
 
-## Build from source
+## ที่มาของโปรเจกต์
 
-Requirements: Rust (stable, with the `aarch64-linux-android` target), the Android SDK
-(build-tools 35.0.0, platform 36, NDK r28c), a JDK and Python 3.10 or newer.
+TML Android นี้ fork มาจาก [ludovic111/horizon](https://github.com/ludovic111/horizon) (TML) ซึ่งพัฒนาต่อจาก Horizon Android ของ [Vasysik](https://github.com/Vasysik/horizon-android) และ TML ต้นฉบับของ [JuanLuci](https://github.com/JuanLuci) โดย [Ludovic Marie](https://lu4ovic.com) ([@ludovic111](https://github.com/ludovic111)) เป็นผู้สร้าง TML
+
+## สร้างจากซอร์ส
+
+ต้องมี: Rust (stable พร้อม target `aarch64-linux-android`), Android SDK (build-tools 35.0.0, platform 36, NDK r28c), JDK และ Python 3.10 ขึ้นไป
 
 ```sh
 git clone https://github.com/TimeAndTimeStudio/TML-Android.git
 cd TML-Android
-python packaging/android/build_apk.py            # the APK lands in target/android/
+python packaging/android/build_apk.py            # APK อยู่ที่ target/android/
 ```
 
-The build compiles the exporters with the host JDK and packages their checked bundle; it uses
-`HORIZON_MINECRAFT_DIR` as a read-only source when set, else downloads checksum-pinned inputs into
-an ignored build cache. Minecraft jars, libraries and assets are **never** packaged in the APK — on
-the phone, the game fetches them from Mojang and prepares them there.
+การบิลด์คอมไพล์ exporter ด้วย JDK ของเครื่องและแพ็กเกจที่ตรวจสอบแล้ว ใช้ `HORIZON_MINECRAFT_DIR` เป็นแหล่งอ่านอย่างเดียวเมื่อตั้งค่าไว้ ถ้าไม่ตั้งจะดาวน์โหลดข้อมูลที่ล็อก checksum ไว้ไปยังแคชบิลด์ที่ git ไม่ติดตาม Minecraft jar, ไลบรารี และแอสเซ็ต **ไม่เคย** ถูกแพ็กเกจใน APK — บนมือถือ เกมจะดึงจาก Mojang และเตรียมเองที่นั่น
 
-Every push also builds an APK in GitHub Actions (`android.yml`), and successful runs on `main` are
-published as releases.
+ทุกครั้งที่ push จะมีการบิลด์ APK ใน GitHub Actions (`android.yml`) และ runs ที่สำเร็จบน `main` จะถูกเผยแพร่เป็น release
 
-## Repository layout
+## โครงสร้างโปรเจกต์
 
-- `crates/` — the workspace: `horizon-client` (gameplay), `horizon-client-render` (rendering, HUD,
-  screens), `horizon-world` (world data, worldgen), `horizon-protocol`, `horizon-prepare` (the
-  on-phone preparation pipeline), and the rest.
-- `packaging/android/` — `build_apk.py`, signing and release assets.
-- `docs/` — architecture, controls, diagnostics and the port ledger.
-- `SYNC.md` — the log of what has been ported from upstream TML.
+- `crates/` — workspace: `horizon-client` (เกมเพลย์), `horizon-client-render` (การเรนเดอร์, HUD, หน้าจอ), `horizon-world` (ข้อมูลโลก, worldgen), `horizon-protocol`, `horizon-prepare` (ขั้นตอนการเตรียมบนมือถือ) และอื่น ๆ
+- `packaging/android/` — `build_apk.py`, การลงนาม และไฟล์สำหรับ release
+- `third_party/` — ไลบรารีของบุคคลที่สามที่เก็บไว้ในโปรเจกต์
 
-## Licence
+## สัญญาอนุญาต
 
-[MIT](LICENSE), for the project's original work only, as TML's. Dependencies keep their own
-licences. Minecraft is a trademark of Mojang Synergies AB; Minecraft code and assets belong to
-Mojang and Microsoft and are covered by the
-[Minecraft EULA](https://www.minecraft.net/en-us/eula). Prepared resources stay on your devices and
-are never published.
+[GNU General Public License v3.0](LICENSE) สำหรับงานของ fork นี้ โค้ดต้นฉบับจาก TML/Horizon ยังคงอยู่ภายใต้ [MIT License](LICENSE-MIT) และสงวนลิขสิทธิ์ของ Ludovic Marie และผู้ร่วมพัฒนา Horizon ไลบรารีต่าง ๆ ใช้สัญญาอนุญาตของตัวเอง Minecraft เป็นเครื่องหมายการค้าของ Mojang Synergies AB โค้ดและแอสเซ็ตของ Minecraft เป็นของ Mojang และ Microsoft และอยู่ภายใต้ [Minecraft EULA](https://www.minecraft.net/en-us/eula) ไฟล์ที่เตรียมไว้จะอยู่ในอุปกรณ์ของคุณเท่านั้นและไม่ถูกเผยแพร่
 
-Third-party credits and licenses: [Third-party notices](THIRD_PARTY_NOTICES.md).
+เครดิตและสัญญาอนุญาตของบุคคลที่สาม: [Third-party notices](THIRD_PARTY_NOTICES.md)
 
-## Credits
+## เครดิต
 
-The Android port lineage: TML by [JuanLuci](https://github.com/JuanLuci) and Horizon Android
-by [Vasysik](https://github.com/Vasysik). TML made by
-[Ludovic Marie](https://lu4ovic.com) ([@ludovic111](https://github.com/ludovic111)). TML continues
-that work as its own project.
+สายการพอร์ต Android: TML โดย [JuanLuci](https://github.com/JuanLuci) และ Horizon Android โดย [Vasysik](https://github.com/Vasysik) TML สร้างโดย [Ludovic Marie](https://lu4ovic.com) ([@ludovic111](https://github.com/ludovic111)) TML ยังคงพัฒนาต่อในฐานะโปรเจกต์ของตัวเอง

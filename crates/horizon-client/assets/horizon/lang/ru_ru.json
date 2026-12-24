@@ -226,8 +226,6 @@
   "No settings match.": "Нет подходящих настроек.",
   "starling.credits.founders": "TML, ранее Horizon Android, от JuanLuci и Vasysik",
   "starling.credits.horizon": "На основе Horizon от Ludovic Marie и участников Horizon, лицензия MIT",
-  "starling.native_builds.arm64_only": "Сервис сборки нативных модов пока поддерживает только ARM64. Архитектура этого приложения не может использовать его сборки.",
-  "starling.native_builds.wrong_architecture": "Эта нативная сборка предназначена для другой архитектуры.",
   "starling.controls.analog": "Движение на 360°",
   "starling.controls.analog_hint": "Выключено: направления движения как в Java.",
   "starling.controls.interact_look": "Обзор при взаимодействии",
@@ -334,7 +332,6 @@
   "starling.mods.native.minutes_ago": "%s мин назад",
   "horizon.mods.not_built_tip": "Установлен, но не встроен в эту игру: соберите игру с ним в лаунчере (Настройки > Нативные моды) и играйте в экземпляр с этой сборкой.",
   "starling.mods.native.restart": "Перезапустить",
-  "starling.mods.native.build_server": "Сервер сборки...",
   "starling.mods.native.out_of_date": "Сборка с %s сделана для прошлой установки TML и больше не загружается. Соберите заново.",
   "starling.mods.native.not_built_tip": "Установлен, но ещё не в игре: «Собрать» соберёт игру с ним на сервере сборки TML."
 }

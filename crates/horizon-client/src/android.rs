@@ -27,10 +27,7 @@ pub fn set_shared_folder(folder: PathBuf) {
 }
 
 /// NativeActivity's entry point (the manifest's `android.app.func_name`, through the cdylib's
-/// `starling_on_create`): the game of this library, or of the build with native mods
-/// StarlingActivity loaded in its place (`STARLING_GAME_LIBRARY`, NativeMods.java). The activity
-/// loaded that build first, for its Java native methods; dlopen finds it loaded, so the activity
-/// and the game share one library.
+/// `starling_on_create`): the game of this library.
 ///
 /// # Safety
 ///
@@ -48,33 +45,8 @@ pub unsafe fn on_create(
             saved_size: usize,
         );
     }
-    type OnCreate = unsafe extern "C" fn(*mut std::ffi::c_void, *mut std::ffi::c_void, usize);
-    let own: OnCreate = ANativeActivity_onCreate;
-    if let Some(path) = std::env::var_os("STARLING_GAME_LIBRARY") {
-        use std::os::unix::ffi::OsStrExt;
-        let path = std::ffi::CString::new(path.as_bytes()).unwrap_or_default();
-        // SAFETY: NUL-terminated names; RTLD_NOW (2). The symbol is android-activity's entry
-        // point in a build of this same source, so it has the signature declared above.
-        let entry = unsafe {
-            let build = dlopen(path.as_ptr(), 2);
-            if build.is_null() {
-                std::ptr::null_mut()
-            } else {
-                dlsym(build, c"ANativeActivity_onCreate".as_ptr())
-            }
-        };
-        if !entry.is_null() && entry != own as *mut std::ffi::c_void {
-            // SAFETY: see above.
-            let entry = unsafe { std::mem::transmute::<*mut std::ffi::c_void, OnCreate>(entry) };
-            return unsafe { entry(activity, saved, saved_size) };
-        }
-        logcat(
-            log::Level::Error,
-            "the build with native mods has no entry point: playing the APK's own game",
-        );
-    }
     // SAFETY: NativeActivity's own arguments, passed on.
-    unsafe { own(activity, saved, saved_size) }
+    unsafe { ANativeActivity_onCreate(activity, saved, saved_size) }
 }
 
 /// Run `f` with the activity, on the calling thread (attached to the VM for the call). None
@@ -301,21 +273,6 @@ pub fn first_frame_shown() {
     with_activity(|env, activity| {
         env.call_method(activity, "firstFrame", "()V", &[])
             .map(drop)
-    });
-}
-
-/// The dialog that chooses another build server for native mods, with its warning; it writes the
-/// choice itself (StarlingActivity.askBuildServer).
-pub fn ask_build_server(current: &str) {
-    with_activity(|env, activity| {
-        let current = env.new_string(current)?;
-        env.call_method(
-            activity,
-            "askBuildServer",
-            "(Ljava/lang/String;)V",
-            &[jni::objects::JValue::Object(&current)],
-        )
-        .map(drop)
     });
 }
 

@@ -62,8 +62,6 @@ pub enum NativeGameAct {
     Restart,
     /// The next start runs the APK's own game.
     PlayWithout,
-    /// Another build server.
-    BuildServer,
 }
 
 /// One installed mod as the Mods page shows it.

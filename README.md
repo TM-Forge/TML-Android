@@ -14,7 +14,7 @@
 ## ดาวน์โหลด
 
 ดาวน์โหลด `tml-<version>-arm64-v8a.apk` ตัวล่าสุดจาก
-[หน้า releases](https://github.com/TimeAndTimeStudio/TML-Android/releases) แล้วเปิดบนมือถือ
+[หน้า releases](https://github.com/TM-Forge/TML-Android/releases) แล้วเปิดบนมือถือ
 (Android จะถามว่าอนุญาตให้ติดตั้งแอปจากเบราว์เซอร์หรือตัวจัดการไฟล์หรือไม่)
 
 **สิ่งที่ต้องมี** Android 8 ขึ้นไป ไดรเวอร์กราฟิกที่รองรับ และพื้นที่ว่างประมาณ 2 GB เข้าสู่ระบบด้วยบัญชี Microsoft ที่เป็นเจ้าของ Minecraft: Java Edition หรือเล่นแบบออฟไลน์ (เซิร์ฟเวอร์ส่วนใหญ่ต้องเข้าสู่ระบบ) ไม่ต้องใช้คอมพิวเตอร์: ครั้งแรกที่เปิด TML จะดาวน์โหลดไฟล์เกมจากเซิร์ฟเวอร์ของ Mojang และเตรียมไฟล์บนมือถือให้เองครั้งเดียว พร้อมแสดงความคืบหน้าในทุกขั้นตอน
@@ -63,7 +63,7 @@ TML Android นี้ fork มาจาก [ludovic111/horizon](https://github.c
 ต้องมี: Rust (stable พร้อม target `aarch64-linux-android`), Android SDK (build-tools 35.0.0, platform 36, NDK r28c), JDK และ Python 3.10 ขึ้นไป
 
 ```sh
-git clone https://github.com/TimeAndTimeStudio/TML-Android.git
+git clone https://github.com/TM-Forge/TML-Android.git
 cd TML-Android
 python packaging/android/build_apk.py            # APK อยู่ที่ target/android/
 ```

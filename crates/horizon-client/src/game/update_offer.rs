@@ -1,5 +1,5 @@
 //! Android: the prompt, over the title screen, when GitHub has a newer TML Client release than this
-//! one (the repository in starling_releases::REPOSITORIES, TimeAndTimeStudio/TML-Android). Update
+//! one (the repository in starling_releases::REPOSITORIES, TM-Forge/TML-Android). Update
 //! downloads its APK and hands it to Android's installer, which asks the player (and, the first
 //! time, to allow installing from TML Client) and offers to open the game again once it is in;
 //! Tomorrow asks again in a day; No, at the next start. Only a release asks: a test build is signed

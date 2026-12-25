@@ -19,9 +19,6 @@ pub(super) const CONTROL_HELP: &[&str] = &[
     "graphics-set KEY VALUE         set a TML graphics setting (resolutionScale 25..200, presentMode, workers...), apply and save it",
 ];
 
-#[cfg(target_os = "android")]
-fn catalog_shelf(_shelf: horizon_client::options_ui::CatalogShelf) {}
-
 impl Game<'_> {
     /// One of the game's folders (packs, shader packs, mods) in the file manager. On a phone the
     /// Files app shows it through TML's own provider, wherever the game keeps it. A folder it
@@ -191,7 +188,6 @@ impl Game<'_> {
         ui.profile_name = horizon_client::accounts::player_name();
         ui.profile_key = horizon_client::accounts::player_key();
         ui.skin_cloud = horizon_client::accounts::skin_cloud();
-        ui.offer_catalog();
         ui.open_at(!from_title && self.title.is_none(), page);
         ui.minecart_improvements = minecart_improvements;
         let root = self.options.resources.clone();
@@ -449,10 +445,6 @@ impl Game<'_> {
                     self.reload_packs();
                 }
                 Event::OpenPackFolder => self.open_game_folder(&super::packs::packs_dir()),
-                #[cfg(target_os = "android")]
-                Event::OpenCatalog(_) => {},
-                #[cfg(not(target_os = "android"))]
-                Event::OpenCatalog(_) => {}
                 Event::DataPacks(ids) => {
                     let resources = self.vanilla_root();
                     if let Some(title) = &mut self.title {

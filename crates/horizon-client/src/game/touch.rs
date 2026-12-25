@@ -690,10 +690,7 @@ impl Game<'_> {
         self.last_input = Instant::now();
         // The offer of the TML folder, over the title, takes the touches while it shows.
         #[cfg(target_os = "android")]
-        if self.files_offer_touch(t)
-            || self.update_offer_touch(t)
-            || self.catalog_touch(t)
-        {
+        if self.files_offer_touch(t) || self.update_offer_touch(t) {
             return true;
         }
         let p = [t.location.x as f32, t.location.y as f32];
@@ -814,12 +811,6 @@ impl Game<'_> {
         true
     }
 
-    /// The catalog is only on Android (`mod_catalog`): elsewhere Back has none to close.
-    #[cfg(not(target_os = "android"))]
-    fn catalog_back(&mut self) -> bool {
-        false
-    }
-
     /// Android's back key: Escape (pause, close a screen), or Done in the layout editor.
     pub(super) fn touch_back_key(&mut self, event: &KeyEvent) -> bool {
         #[cfg(target_os = "android")]
@@ -830,9 +821,7 @@ impl Game<'_> {
             return false;
         }
         if event.state == ElementState::Pressed && !event.repeat {
-            if self.catalog_back() {
-                // The catalog closes, and the page it was opened from stays.
-            } else if self.touch.editor.take().is_some() {
+            if self.touch.editor.take().is_some() {
                 self.save_touch_layout();
             } else {
                 let _ = self.touch_key_tap(KeyCode::Escape);
@@ -933,10 +922,7 @@ impl Game<'_> {
             // Chat comes up with the keyboard down — a tap on its line raises it
             // (`keyboard_after_tap`) instead of every chat opening covering the screen.
             // The other screens made for typing open it with them.
-            self.touch.wanted = matches!(
-                context,
-                Some("sign" | "book" | "command" | "mod" | "catalog")
-            );
+            self.touch.wanted = matches!(context, Some("sign" | "book" | "command" | "mod"));
             // The finger that opened it lifts on the new screen: that is not a tap beside its field.
             if self.touch.wanted {
                 self.touch.tap_from = None;
@@ -1064,10 +1050,6 @@ impl Game<'_> {
     }
 
     pub(super) fn text_context(&mut self) -> Option<&'static str> {
-        #[cfg(target_os = "android")]
-        if self.catalog_typing() {
-            return Some("catalog");
-        }
         // A server's dialog takes the input over whatever is under it (`text_field_focused`).
         if self.dialog_open() {
             return self.dialog_typing().then_some("dialog");

@@ -203,8 +203,6 @@ mod mob_sounds;
 #[cfg(target_os = "android")]
 mod mobile_controls;
 mod mod_api_host;
-#[cfg(target_os = "android")]
-mod mod_catalog;
 mod mount_menu;
 mod mounts;
 mod moving_pistons;
@@ -2889,8 +2887,6 @@ struct Game<'a> {
     files_offer: files_offer::FilesOffer,
     #[cfg(target_os = "android")]
     update_offer: update_offer::UpdateOffer,
-    #[cfg(target_os = "android")]
-    catalog: mod_catalog::Catalog,
     /// Bedrock Inventory with the pointer on its inventory window: the item tab the other window
     /// shows (the creative screen's selected tab is then the Survival Inventory, so every click
     /// works as it does there).
@@ -8168,7 +8164,6 @@ impl Game<'_> {
     fn draw_phone_offers(&mut self, batch: &mut HudBatch) {
         self.draw_files_offer(batch);
         self.draw_update_offer(batch);
-        self.draw_catalog(batch);
     }
     #[cfg(not(target_os = "android"))]
     fn draw_phone_offers(&mut self, _batch: &mut HudBatch) {}
@@ -18751,7 +18746,6 @@ impl Game<'_> {
         {
             self.poll_files_offer();
             self.poll_update_offer();
-            self.poll_catalog();
         }
         horizon_client::spans::time("pads", || self.poll_pads(event_loop));
         self.pause_if_inactive();
@@ -19245,8 +19239,6 @@ impl<'a> Game<'a> {
             files_offer: Default::default(),
             #[cfg(target_os = "android")]
             update_offer: Default::default(),
-            #[cfg(target_os = "android")]
-            catalog: Default::default(),
             bedrock_items: None,
             bedrock_held: false,
             creative_hovered: None,

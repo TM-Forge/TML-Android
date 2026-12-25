@@ -1413,12 +1413,6 @@ fn set_filtering(s: &mut Settings, anisotropy_bit: i32, filtering: i32) {
 /// a function it hooks.
 const ON_A_PHONE: bool = cfg!(target_os = "android");
 
-/// The catalog's shelf for a page with a footer that has a Catalog button. The Resource Packs page
-/// draws its own (`pack_screen`).
-fn catalog_shelf(_page: Page) -> Option<CatalogShelf> {
-    None
-}
-
 fn graphics_api_tooltip(s: &Settings) -> Text {
     let line = |key: &str| lang::get_or(key, key);
     let mut lines = Vec::new();
@@ -1730,7 +1724,6 @@ enum Act {
     CanvasClear,
     CanvasPlate,
     CanvasImport(u32),
-    OpenCatalog(CatalogShelf),
     /// The creative screen with the inventory beside it, or as the game draws it.
     BedrockInventory,
     /// The touch layout editor (phones).
@@ -1833,14 +1826,6 @@ fn matches_focus(id: &FocusId, i: usize, wd: &Widget) -> bool {
         _ => false,
     }
 }
-/// The catalog's shelf a page's Catalog button opens. This crate has no catalog
-/// dependency, so the game maps it to the catalog's own (game/options.rs).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CatalogShelf {
-    Mods,
-    ResourcePacks,
-}
-
 /// What the game must do after an interaction.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Event {
@@ -1864,8 +1849,6 @@ pub enum Event {
     OpenPackFolder,
     /// Data Packs' Open Pack Folder: create the folder if needed and open it.
     OpenDataPackFolder(std::path::PathBuf),
-    /// Android: a page's Catalog button (game/mod_catalog.rs).
-    OpenCatalog(CatalogShelf),
     /// Close the options and edit the touch controls' layout over the world.
     TouchLayout,
     /// The Custom Buttons page opened: `Settings::custom_buttons` takes what the layout has.
@@ -2191,9 +2174,6 @@ pub struct OptionsUi {
     pub profile_key: Option<String>,
     /// Where that profile's skin can go besides this game, set by the game every frame.
     pub skin_cloud: crate::own_skin::Cloud,
-    /// Whether the Mods, Resource Packs and Shader Packs pages have their Catalog button: the
-    /// game's options on a phone (`offer_catalog`). The menus before the game can't show it.
-    catalog_buttons: bool,
     pub shaders_enabled: bool,
     pub turn_off_heavy_packs: bool,
     pub realtime_shadows: bool,
@@ -2297,7 +2277,6 @@ impl Default for OptionsUi {
             profile_name: None,
             profile_key: None,
             skin_cloud: Default::default(),
-            catalog_buttons: false,
             shaders_enabled: true,
             turn_off_heavy_packs: true,
             realtime_shadows: crate::logging::realtime_shadows(),
@@ -2804,10 +2783,6 @@ impl OptionsUi {
     /// page).
     pub fn resource_packs_open(&self) -> bool {
         self.page() == Page::Packs && self.data_pack_dir.is_none()
-    }
-    /// The game is up, so on a phone the pages can open its catalog.
-    pub fn offer_catalog(&mut self) {
-        self.catalog_buttons = false;
     }
     /// The packs in `resourcepacks/` changed while the pack screen is open
     /// (`PackSelectionScreen`'s directory watcher): the screen is made again over
@@ -4682,25 +4657,7 @@ impl OptionsUi {
                     _ => None,
                 };
                 if let Some((label, act)) = folder {
-                    // Android's way to find mods and resource packs.
-                    let shelf = catalog_shelf(page).filter(|_| self.catalog_buttons);
-                    let (open_w, catalog) =
-                        crate::pack_screen::open_folder_slot(cx - 154.0, shelf.is_some());
-                    if let (Some(shelf), Some((x, width))) = (shelf, catalog) {
-                        out.push(button(
-                            x,
-                            h - 27.0,
-                            width,
-                            tr("Catalog"),
-                            Act::OpenCatalog(shelf),
-                        ));
-                    }
-                    let label = if catalog.is_some() {
-                        crate::pack_screen::SHORT_OPEN_FOLDER
-                    } else {
-                        label
-                    };
-                    out.push(button(cx - 154.0, h - 27.0, open_w, tr(label), act));
+                    out.push(button(cx - 154.0, h - 27.0, 150.0, tr(label), act));
                     out.push(button(cx + 4.0, h - 27.0, 150.0, tr("gui.done"), Act::Done));
                 } else {
                     out.push(done(h - 27.0));
@@ -5332,9 +5289,6 @@ impl OptionsUi {
                     None => Event::OpenPackFolder,
                 }),
                 crate::pack_screen::Action::Done => events.extend(self.back(s)),
-                crate::pack_screen::Action::Catalog => {
-                    events.push(Event::OpenCatalog(CatalogShelf::ResourcePacks));
-                }
                 crate::pack_screen::Action::None => {}
             }
             return events;
@@ -5544,7 +5498,6 @@ impl OptionsUi {
                             s.controller.reset_bindings();
                             events.push(Event::Changed);
                         }
-                        Act::OpenCatalog(shelf) => events.push(Event::OpenCatalog(shelf)),
                         Act::CustomButtons => {
                             self.push(Page::CustomButtons);
                             events.push(Event::OpenCustomButtons);
@@ -6032,10 +5985,7 @@ impl OptionsUi {
                 self.pack_screen = Some(screen);
             }
         }
-        // Catalog button is permanently disabled
-        let screen = self.pack_screen.as_mut().expect("made above");
-        screen.catalog = false;
-        screen
+        self.pack_screen.as_mut().expect("made above")
     }
     /// Escape or Done: leave the current page, applying page results.
     /// After an input on HDR calibration: Save keeps what it landed on, Cancel what was
@@ -6707,7 +6657,6 @@ impl OptionsUi {
                             s.controller.reset_bindings();
                             events.push(Event::Changed);
                         }
-                        Act::OpenCatalog(shelf) => events.push(Event::OpenCatalog(shelf)),
                         Act::Credits => events.push(Event::Credits),
                         Act::CopyAgentDetails => events.push(Event::CopyAgentDetails),
                         Act::ToggleShaders => {
@@ -9220,74 +9169,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn the_resource_packs_page_opens_the_catalog_on_its_shelf() {
-        let _atlas = atlas();
-        let s = Settings::default();
-        let size = (800.0, 360.0);
-        let mut ui = OptionsUi {
-            catalog_buttons: true,
-            ..OptionsUi::default()
-        };
-        ui.show(Page::Packs);
-        let (widgets, ..) = ui.layout(&s, size.0, size.1);
-        assert!(!widgets.iter().any(|w| matches!(&w.kind, WKind::Button { act: Act::OpenCatalog(_), .. })));
-        assert_eq!(ui.page(), Page::Packs);
-    }
-
-    #[test]
-    fn without_the_offer_no_page_has_a_catalog_button() {
-        let atlas = atlas();
-        let mut s = Settings::default();
-        let size = (800.0, 360.0);
-        let mut ui = OptionsUi::default();
-        for page in [Page::Packs] {
-            ui.show(page);
-            let (widgets, ..) = ui.layout(&s, size.0, size.1);
-            assert!(!widgets.iter().any(|w| matches!(
-                w.kind,
-                WKind::Button {
-                    act: Act::OpenCatalog(_),
-                    ..
-                }
-            )));
-        }
-        ui.show(Page::Packs);
-        // Left of the footer, where the button used to be.
-        let events = ui.click(&mut s, &atlas, 200.0, 344.0, size, [854, 480], false, false);
-        assert_eq!(events, Vec::new());
-    }
-
-    #[test]
-    fn only_a_phone_takes_the_offer_of_the_catalog() {
-        let mut ui = OptionsUi::default();
-        ui.offer_catalog();
-        assert!(!ui.catalog_buttons);
-    }
-
-    #[test]
-    fn create_worlds_data_packs_have_no_catalog_button() {
-        let atlas = atlas();
-        let mut s = Settings::default();
-        let dir = std::env::temp_dir().join(format!("horizon-catalog-{}", std::process::id()));
-        let mut ui = OptionsUi {
-            catalog_buttons: true,
-            ..OptionsUi::default()
-        };
-        ui.open_data_packs(dir.clone(), Vec::new(), dir);
-        let events = ui.click(
-            &mut s,
-            &atlas,
-            192.0,
-            344.0,
-            (800.0, 360.0),
-            [854, 480],
-            false,
-            false,
-        );
-        assert_eq!(events, Vec::new());
-    }
-
     /// A pack installed with Options open: while another page is up there was no reading the
     /// folder again, as `pack_infos` is read when Options opens and the watcher runs on the
     /// resource packs page only.
@@ -9360,7 +9241,7 @@ mod tests {
 
     #[test]
     fn a_resource_pack_installed_leaves_create_worlds_data_packs_alone() {
-        let dir = std::env::temp_dir().join(format!("horizon-catalog-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("horizon-data-packs-{}", std::process::id()));
         let mut ui = OptionsUi::default();
         ui.open_data_packs(dir.clone(), Vec::new(), dir);
         let listed = ui.pack_infos.len();

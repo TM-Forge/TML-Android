@@ -128,7 +128,6 @@ impl StartupMenu {
             game.ui.options = std::mem::take(&mut self.options);
             game.ui.options.resource_error =
                 game.ui.options.resource_error.take().or(resource_error);
-            game.ui.options.offer_catalog();
             game.screen = Screen::Options;
             game.options_from_title = true;
             game.dragging = self.dragging;
@@ -774,7 +773,6 @@ impl Loading {
                         self.menu.win = Some((screen, Instant::now()));
                     }
                 }
-                Event::OpenCatalog(_) => {}
                 // Options.createSoundSliderOptionInstance: the preview plays without a level,
                 // once the menu's sound output is up.
                 Event::Volume(source, volume) => {

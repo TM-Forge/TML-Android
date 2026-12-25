@@ -244,8 +244,6 @@ pub struct Settings {
     pub controller: crate::gamepad::PadSettings,
     /// TML's optional extras (`horizon-extras.txt`), all off by default.
     pub extras: crate::extras::Extras,
-    /// The TML mods turned on (`horizon-mods.txt`), all off by default.
-    pub mods: crate::mod_list::ModList,
     /// The touch layout's own buttons while the Custom Buttons page shows them.
     pub custom_buttons: Vec<CustomButton>,
 }
@@ -331,7 +329,6 @@ impl Default for Settings {
             video_modes: Vec::new(),
             controller: Default::default(),
             extras: Default::default(),
-            mods: Default::default(),
             custom_buttons: Vec::new(),
         }
     }
@@ -386,11 +383,6 @@ impl Settings {
             .parent()
             .map(crate::extras::Extras::load)
             .unwrap_or_default();
-        // The enabled mods are the game folder's, shared by its players (`--player-dir`).
-        let mods = path
-            .parent()
-            .map(|dir| crate::mod_list::ModList::load(&crate::logging::shared_dir(dir)))
-            .unwrap_or_default();
         let keypad = crate::keypad::Settings::load(&path.with_file_name("horizon-keypad.json"));
         let settings = match fs::read(path) {
             Ok(bytes) => Self {
@@ -398,7 +390,6 @@ impl Settings {
                 controller,
                 keypad,
                 extras,
-                mods,
                 ..Self::parse(&String::from_utf8_lossy(&bytes))
             },
             Err(_) => Self {
@@ -406,7 +397,6 @@ impl Settings {
                 controller,
                 keypad,
                 extras,
-                mods,
                 ..Self::default()
             },
         };
@@ -521,7 +511,6 @@ impl Settings {
             video_modes: Vec::new(),
             controller: Default::default(),
             extras: Default::default(),
-            mods: Default::default(),
             custom_buttons: Vec::new(),
             auto_jump: f.bool("autoJump"),
             language: f.string("lang"),
@@ -677,7 +666,7 @@ impl Settings {
     }
     /// These settings with one `options.txt` value changed (`horizon-ctl
     /// options-set`, as `OptionsFile::set_text` reads it). TML's own
-    /// files (graphics, controller, extras, the mod list) aren't in
+    /// files (graphics, controller, extras) aren't in
     /// `options.txt`, so they stay as they are, as do the monitor's video modes.
     pub fn with_option(&self, key: &str, value: &str) -> Result<Self, String> {
         let mut file = self.to_file();
@@ -687,7 +676,6 @@ impl Settings {
             controller: self.controller.clone(),
             keypad: self.keypad.clone(),
             extras: self.extras.clone(),
-            mods: self.mods.clone(),
             video_modes: self.video_modes.clone(),
             ..Self::from_file(file)
         })
@@ -915,13 +903,11 @@ mod tests {
     #[test]
     fn an_option_set_keeps_horizon_files() {
         let mut s = Settings::parse("fov:70\n");
-        s.mods.enabled.insert("zoom".into());
         s.extras.minimap = true;
         s.horizon.fog = !s.horizon.fog;
         s.controller.vibration = !s.controller.vibration;
         let set = s.with_option("fov", "90").unwrap();
         assert_eq!(set.fov, 90.0);
-        assert_eq!(set.mods, s.mods);
         assert_eq!(set.extras, s.extras);
         assert_eq!(set.horizon, s.horizon);
         assert_eq!(set.controller, s.controller);

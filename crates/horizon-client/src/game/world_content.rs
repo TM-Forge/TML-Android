@@ -1,9 +1,6 @@
-//! Content mods tied to the world: blocks and items a mod adds join the game's registries once a
-//! start, before the resources load (`mods::content_root`), so a world plays with the set it was
-//! made with. Each world keeps its set in `horizon-content.json`; opening a world whose set is not
-//! the one running starts the game again with that set (`next-start.json` in the private home)
-//! and enters the world, instead of opening it without its blocks (which a save would turn into
-//! air). A start the player did not ask for that way runs the mods turned on in Options > Mods.
+//! The content set a world was made with, kept in `horizon-content.json` so a world opens with
+//! the set it was made with. TML runs no mods, so the set is always the empty one: a world's
+//! record matches what is running and nothing restarts for it.
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock, PoisonError};
@@ -90,7 +87,7 @@ fn ids(value: &serde_json::Value) -> BTreeSet<String> {
         .collect()
 }
 
-/// The mods adding blocks or items this process loaded (`mods::content_root` keeps it).
+/// The blocks or items this process loaded (always none: TML runs no mods).
 fn running_cell() -> &'static Mutex<BTreeSet<String>> {
     static RUNNING: OnceLock<Mutex<BTreeSet<String>>> = OnceLock::new();
     RUNNING.get_or_init(Default::default)
@@ -101,8 +98,8 @@ pub(super) fn set_running(ids: BTreeSet<String>) {
         .unwrap_or_else(PoisonError::into_inner) = ids;
 }
 
-/// The mods adding blocks or items that Options > Mods turns on (`mods::content_root` keeps it):
-/// the set every world played with before worlds kept their own.
+/// The blocks or items every world played with before worlds kept their own (always none: TML
+/// runs no mods).
 fn enabled_cell() -> &'static Mutex<BTreeSet<String>> {
     static ENABLED: OnceLock<Mutex<BTreeSet<String>>> = OnceLock::new();
     ENABLED.get_or_init(Default::default)

@@ -139,7 +139,6 @@ const PAGES: Ty = Ty::Enum(&[
     "language",
     "font",
     "packs",
-    "mods",
     "shader-packs",
     "graphics",
     "graphics-advanced",

@@ -449,8 +449,6 @@ impl Game<'_> {
                     self.reload_packs();
                 }
                 Event::OpenPackFolder => self.open_game_folder(&super::packs::packs_dir()),
-                // TML has no mod folder: the Mods page no longer opens one.
-                Event::OpenModFolder => {}
                 #[cfg(target_os = "android")]
                 Event::OpenCatalog(_) => {},
                 #[cfg(not(target_os = "android"))]
@@ -470,9 +468,6 @@ impl Game<'_> {
                     self.dragging = false;
                     self.open_touch_editor();
                 }
-                Event::ListMods => self.list_copied_native_mods(),
-                Event::ModToggled(i) => self.mod_toggled(i),
-                Event::NativeGame(act) => self.native_game_button(act),
                 Event::OpenCustomButtons => self.open_custom_buttons(),
                 Event::CustomButtons => self.save_custom_buttons(),
                 Event::CustomImage(id, pixels) => {
@@ -482,8 +477,6 @@ impl Game<'_> {
                     self.save_custom_buttons();
                 }
                 Event::ImportButtonImage(id) => self.pick_button_image(id),
-                Event::NativeButton(i, b) => self.native_settings_event(i, b),
-                Event::NativeSettings(i) => self.native_settings_refresh(i),
                 Event::Credits => self.open_win_screen(false, super::win::Finish::Options),
                 Event::SetShaderPack(pack) => {
                     self.settings.horizon.shaders_enabled = pack.is_some();

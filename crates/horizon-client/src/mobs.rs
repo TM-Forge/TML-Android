@@ -2866,15 +2866,6 @@ impl Mob {
         if self.species() == Species::Armadillo {
             amount = armadillo::reduce_damage(self, amount);
         }
-        // LivingEntity.hurtServer, past its guards: a native mod's hook.
-        if crate::health::hurt_server_canceled(
-            crate::health::Hurting::Mob(self, &source),
-            &mut amount,
-        ) {
-            // Ghast.hurtServer: true for a reflected fireball whatever
-            // super.hurtServer did.
-            return reflected;
-        }
         if amount < 0.0 {
             amount = 0.0;
         }
@@ -3179,27 +3170,12 @@ impl Mob {
         if creaking::is_creaking(self) && !creaking::can_move(self) {
             return;
         }
-        // The native hook runs first, on the raw strength (NeoForge's `LivingKnockBackEvent` fires
-        // at the start of `LivingEntity.knockback`), then the resistance scales what it left.
-        let mut knock = crate::health::Knock {
-            strength: power,
-            x: xd,
-            z: zd,
-        };
-        if crate::health::knockback_canceled(crate::health::Hurting::Mob(self, source), &mut knock)
-        {
-            return;
-        }
-        let crate::health::Knock {
-            strength: power,
-            x: mut xd,
-            z: mut zd,
-        } = knock;
         let power = power * (1.0 - self.attrs.knockback_resistance);
         if power <= 0.0 {
             return;
         }
         self.needs_sync = true;
+        let (mut xd, mut zd) = (xd, zd);
         while xd * xd + zd * zd < f64::from(1.0e-5_f32) {
             xd = (self.random.next_double() - self.random.next_double()) * 0.01;
             zd = (self.random.next_double() - self.random.next_double()) * 0.01;
@@ -3376,11 +3352,9 @@ impl Mob {
         });
         true
     }
-    /// `LivingEntity.heal`, with the native heal hook.
-    pub fn heal(&mut self, mut amount: f32) {
-        let mut cancel = false;
-        crate::hunger::native_living_heal(self.id, &mut amount, &mut cancel);
-        if !cancel && self.health > 0.0 {
+    /// `LivingEntity.heal`.
+    pub fn heal(&mut self, amount: f32) {
+        if self.health > 0.0 {
             self.health = (self.health + amount).clamp(0.0, self.attrs.max_health);
         }
     }

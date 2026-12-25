@@ -18,46 +18,6 @@ use std::{
     sync::Arc,
 };
 
-/// A recipe ingredient of a mod's own kind: the entry named a type in a
-/// namespace outside `minecraft:`, and the loader kept it for this call.
-/// The kind and the JSON the file wrote are here; fill `items` with the
-/// item ids the ingredient matches (item ids only: components are not
-/// checked here; a match-time hook follows separately). Duplicates are
-/// removed keeping first-seen order. The hook may be called more than
-/// once per recipe; the answer must be the same. An unclaimed kind
-/// leaves the list empty and the recipe fails, as an unknown kind does.
-/// API 166.
-#[inline(never)]
-pub fn native_ingredient(
-    kind: &str,
-    data: &serde_json::Map<String, Value>,
-    items: &mut Vec<String>,
-) {
-    crate::native_client_hooks::ingredient(kind, data, items);
-}
-
-/// A mod's own ingredient kind, matching a concrete stack at craft time:
-/// the ingredient's `test` calls here with the kind, its JSON and the
-/// stack being matched, `accept` already true (the load-time list named
-/// the item). Set `accept` to false to refuse the stack — its components
-/// are the usual reason. The hook may be called many times a craft; the
-/// answer must be the same for the same stack. API @API:ingredient_test@.
-#[inline(never)]
-pub fn native_ingredient_test(
-    kind: &str,
-    data: &serde_json::Map<String, Value>,
-    stack: &ItemStack,
-    accept: &mut bool,
-) {
-    crate::native_client_hooks::ingredient_test(kind, data, stack, accept);
-}
-
-/// Keep first-seen order, drop the rest.
-fn dedup_keep_order(items: &mut Vec<String>) {
-    let mut seen = std::collections::HashSet::new();
-    items.retain(|i| seen.insert(i.clone()));
-}
-
 /// A set of accepted items (expanded from an item, list or tag), and the
 /// items in its `HolderSet` order (`Ingredient.display`'s `TagSlotDisplay`).
 #[derive(Clone, Debug)]
@@ -66,9 +26,6 @@ pub struct Ingredient {
     pub items: HashSet<String>,
     /// The same items in `HolderSet` order (`display`).
     pub order: Vec<String>,
-    /// A mod's own kind, for matching at craft time: the kind and its
-    /// JSON, as the load-time hook saw them (`native_ingredient_test`).
-    pub custom: Option<(String, serde_json::Map<String, Value>)>,
     /// NeoForge's shapes, with their children parsed: matching a concrete
     /// stack asks each child its own `test` (a mod's kind among them),
     /// as on NeoForge — the flat list above only names items.
@@ -91,7 +48,6 @@ impl Ingredient {
         Self {
             items: items.iter().cloned().collect(),
             order: items,
-            custom: None,
             children: None,
         }
     }
@@ -117,9 +73,8 @@ impl Ingredient {
         (!list.is_empty()).then(|| Self::of(list))
     }
     /// NeoForge's ingredient types (`NeoForgeRegistries.Keys.INGREDIENT_TYPES`),
-    /// the standard shapes mods' recipes carry, each resolved to the flat item
-    /// list it matches. A kind outside these still fails the file: a mod's
-    /// own ingredient types come with their own hook, not the loader.
+    /// the standard shapes a recipe carries, each resolved to the flat item
+    /// list it matches. A kind outside these still fails the file.
     fn parse_object(o: &serde_json::Map<String, Value>, items: &Items) -> Option<Self> {
         // Current NeoForge marks a custom ingredient with
         // `neoforge:ingredient_type`; `type` is the older packs' key.
@@ -180,54 +135,26 @@ impl Ingredient {
                     .cloned()
                     .collect()
             }
-            // A mod's own kind: the hook answers with the item list it
-            // matches; a bare type name is minecraft's own, not a mod's.
-            k if k.contains(':') && !k.starts_with("minecraft:") => {
-                let mut list = Vec::new();
-                native_ingredient(k, o, &mut list);
-                dedup_keep_order(&mut list);
-                // The kind and its JSON stay with the ingredient: the
-                // load-time list only names items, and matching a concrete
-                // stack (its components) is the match-time hook's.
-                return (!list.is_empty()).then(|| Self {
-                    order: list.clone(),
-                    items: list.iter().cloned().collect(),
-                    custom: Some((k.to_owned(), o.clone())),
-                    children: None,
-                });
-            }
+            // A kind outside the loader's own: no one claims it.
             _ => return None,
         };
         (!kept.is_empty()).then(|| Self {
             items: kept.iter().cloned().collect(),
             order: kept,
-            custom: None,
             children: nested,
         })
     }
-    /// `Ingredient.test`: a stack the list names — and for a mod's own
-    /// kind, one the match-time hook accepts (`ICustomIngredient.test`).
+    /// `Ingredient.test`: a stack the list names.
     pub fn test(&self, stack: &ItemStack) -> bool {
         match &self.children {
-            // Each child its own `test`, as on NeoForge — a mod's kind
-            // among them answers through its hook.
+            // Each child its own `test`, as on NeoForge.
             Some((Shape::Compound, kids)) => kids.iter().any(|k| k.test(stack)),
             Some((Shape::Intersection, kids)) => kids.iter().all(|k| k.test(stack)),
             Some((Shape::Difference, kids)) => {
                 kids.first().is_some_and(|k| k.test(stack))
                     && kids.get(1).is_none_or(|k| !k.test(stack))
             }
-            None => {
-                if !self.items.contains(&*stack.item) {
-                    return false;
-                }
-                if let Some((kind, data)) = &self.custom {
-                    let mut accept = true;
-                    native_ingredient_test(kind, data, stack, &mut accept);
-                    return accept;
-                }
-                true
-            }
+            None => self.items.contains(&*stack.item),
         }
     }
 }
@@ -1915,8 +1842,8 @@ impl Recipes {
             .map_or(0.0, |c| c.experience)
     }
     pub fn cook(&self, kind: &str, input: &ItemStack) -> Option<&Cooking> {
-        // Every recipe an item names, not just the first: a mod's match-time
-        // hook may refuse the one the first recipe would take (`Ingredient::test`).
+        // Every recipe an item names, not just the first, as `Ingredient::test`
+        // decides each one.
         let index = self.cook_index.get_or_init(|| {
             let mut index = CookIndex::new();
             for (i, c) in self.cooking.iter().enumerate() {
@@ -2005,6 +1932,12 @@ mod tests {
 
     /// NeoForge's standard ingredient shapes resolve to their flat item
     /// lists; a kind the loader doesn't know still fails the file.
+    /// Keep first-seen order, drop the rest.
+    fn dedup_keep_order(items: &mut Vec<String>) {
+        let mut seen = std::collections::HashSet::new();
+        items.retain(|i| seen.insert(i.clone()));
+    }
+
     #[test]
     fn an_unclaimed_ingredient_kind_fails_and_dedup_keeps_order() {
         let items = Items::for_tests(HashMap::new());
@@ -2024,9 +1957,7 @@ mod tests {
 
     /// NeoForge's shapes keep their children, and matching a concrete
     /// stack asks each child its own way — any for compound, all for
-    /// intersection, base-but-not-subtracted for difference. A mod's own
-    /// kind among the children answers through its hook the same way
-    /// (proven on a staged build).
+    /// intersection, base-but-not-subtracted for difference.
     #[test]
     fn nested_shapes_test_each_child_their_own_way() {
         let items = Items::for_tests(HashMap::new());

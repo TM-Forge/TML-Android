@@ -1395,7 +1395,7 @@ pub fn main(app: AndroidApp) {
         log::warn!("Could not initialize diagnostics: {error}");
     }
     crate::diagnostics::collect_exits(&private);
-    crate::entry::start(Default::default(), || {
+    crate::entry::start(|| {
         log::info!(
             "TML: Android, game folder {}, private files {}, arguments {args:?}, environment {env:?}",
             home.display(),

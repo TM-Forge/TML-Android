@@ -42,10 +42,6 @@ pub enum Event {
     Status(String),
     /// The server's `minecraft:brand` custom payload.
     Brand(String),
-    /// The server runs mods' quiet commands (`horizon_protocol::quiet`).
-    QuietCommands,
-    /// The server carries mod messages (`horizon_protocol::mod_net`).
-    ModNet,
     /// The server samples far terrain for this client (`lod_net`).
     FarTerrain(crate::lod_net::Offer),
     /// ClientConfigurationPacketListenerImpl.handleEnabledFeatures.
@@ -125,9 +121,7 @@ fn event_charge(event: &Event) -> usize {
         Event::Disconnected { reason, key, .. } => {
             reason.capacity() + key.as_ref().map_or(0, |k| k.capacity())
         }
-        Event::QuietCommands
-        | Event::ModNet
-        | Event::FarTerrain(_)
+        Event::FarTerrain(_)
         | Event::Reconfiguring
         | Event::PackPop(_)
         | Event::ClearDialog => 0,
@@ -892,17 +886,6 @@ fn configure(
                     data: hash.to_vec(),
                 }))?;
             }
-            // The server names its mods; the answer is ours, and the server judges.
-            cfg::Clientbound::CustomPayload(p)
-                if p.channel == horizon_protocol::mod_list::CHANNEL =>
-            {
-                reply(cfg::Serverbound::CustomPayload(cfg::CustomPayload {
-                    channel: horizon_protocol::mod_list::CHANNEL.into(),
-                    data: horizon_protocol::mod_list::encode(&horizon_protocol::mod_list::shared(
-                        &horizon_protocol::mod_list::local(),
-                    )),
-                }))?;
-            }
             cfg::Clientbound::CustomPayload(p) => receive_brand(&p, send),
             cfg::Clientbound::Ping(p) => reply(cfg::Serverbound::Pong(p))?,
             // Know no packs: the server then sends every registry entry in full.
@@ -975,10 +958,6 @@ fn receive_brand(payload: &cfg::CustomPayload, send: &crate::net_ingress::Publis
         && let Ok(brand) = horizon_protocol::buf::Reader::new(&payload.data).string(32767)
     {
         let _ = send.send(Event::Brand(brand));
-    } else if payload.channel == horizon_protocol::quiet::CHANNEL {
-        let _ = send.send(Event::QuietCommands);
-    } else if payload.channel == horizon_protocol::mod_net::CHANNEL {
-        let _ = send.send(Event::ModNet);
     } else if crate::lod_net::is_lod_channel(&payload.channel)
         && let Some(offer) = crate::lod_net::Offer::decode(&payload.data)
     {

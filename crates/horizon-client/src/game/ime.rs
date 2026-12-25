@@ -35,9 +35,7 @@ impl Game<'_> {
             Screen::WorldOptions => self.world_options_typing(),
             Screen::Creative => self.creative_screen.tab().search,
             Screen::BlockEditor => self.block_editor.as_ref().is_some_and(|s| s.text_focused()),
-            Screen::Inventory => {
-                self.mod_browser_typing() || self.recipe_search_focused() || self.station_typing()
-            }
+            Screen::Inventory => self.recipe_search_focused() || self.station_typing(),
             _ => false,
         };
         focused || cfg!(target_os = "android") && self.widget_text_focused()
@@ -137,9 +135,6 @@ impl Game<'_> {
                 Screen::WorldOptions => self.world_options_text(Some(&text)),
                 Screen::Creative => self.creative_search_edit(Some(&text)),
                 Screen::BlockEditor => self.block_editor_type(&text),
-                Screen::Inventory if self.mod_browser_typing() => {
-                    self.mod_browser_text(Some(&text), false)
-                }
                 Screen::Inventory if self.recipe_search_focused() => {
                     self.recipe_text(Some(&text), false)
                 }

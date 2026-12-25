@@ -252,13 +252,10 @@ impl Game<'_> {
             (lit, burning, smelted, smelting)
         };
         if let Some(item) = smelting {
-            self.native_furnace_start_smelt([pos.0, pos.1, pos.2], &item);
         }
         if let Some(fuel) = burning {
-            self.native_furnace_burn([pos.0, pos.1, pos.2], &fuel);
         }
         if let Some((Some(item), result)) = smelted {
-            self.native_furnace_smelt([pos.0, pos.1, pos.2], &item, &result);
         }
         for stack in drops {
             self.campfire_drop(pos, stack);

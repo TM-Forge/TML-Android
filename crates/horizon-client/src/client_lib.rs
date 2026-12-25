@@ -100,8 +100,6 @@ pub mod mobs;
 pub mod motion;
 pub mod multiplayer;
 pub mod music;
-pub mod native_client_hooks;
-pub mod native_data;
 pub mod net;
 pub mod net_ingress;
 pub mod nether_portal;

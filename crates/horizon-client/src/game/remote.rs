@@ -455,10 +455,6 @@ pub(super) struct Remote {
     pub brand: String,
     /// This connection's configured feature flags, carried through reconfiguration.
     pub(super) features: Vec<String>,
-    /// The server announced it runs mods' quiet commands.
-    pub quiet_commands: bool,
-    /// The server announced it carries mod messages.
-    pub mod_net: bool,
     /// The synced attachments the server sent, by holder.
     pub attachments: HashMap<Holder, Attachments>,
     /// The server samples far terrain for us, this far at most (`lod_net`).
@@ -1096,7 +1092,6 @@ impl Game<'_> {
         self.container = None;
         self.carried = None;
         self.using = None;
-        self.end_mod_use();
         self.clicks.miss_time = 0;
         // A new LocalPlayer has no effects: the server sends what it has
         // (ClientboundUpdateMobEffectPacket on placement).
@@ -1150,8 +1145,6 @@ impl Game<'_> {
             session,
             brand: "unknown".into(),
             features: vec!["minecraft:vanilla".into()],
-            quiet_commands: false,
-            mod_net: false,
             attachments: HashMap::new(),
             far_terrain: None,
             builtin,
@@ -1309,13 +1302,10 @@ impl Game<'_> {
         self.titles.overlay_time = 0;
         // GameRenderer.resetData and narrator.clear (Minecraft.disconnect).
         self.item_activation.reset();
-        // Kept mod block entity geometry belongs to the world leaving.
-        self.kept_block_entities.get_mut().clear();
         // A world is leaving either way: its icon attempt goes with it.
         self.world_icon = None;
         // Minecraft.disconnect: the client level goes.
         if let Some(old) = self.remote.as_mut().and_then(|r| r.heard_level.take()) {
-            self.native_client_level_unload(&old);
         }
         if let Some(mut r) = self.remote.take() {
             r.session.disconnect();
@@ -2319,16 +2309,6 @@ impl Game<'_> {
                         remote.brand = brand;
                     }
                 }
-                Event::QuietCommands => {
-                    if let Some(remote) = &mut self.remote {
-                        remote.quiet_commands = true;
-                    }
-                }
-                Event::ModNet => {
-                    if let Some(remote) = &mut self.remote {
-                        remote.mod_net = true;
-                    }
-                }
                 Event::FarTerrain(offer) => {
                     if let Some(remote) = &mut self.remote {
                         remote.far_terrain = Some(offer);
@@ -2358,7 +2338,6 @@ impl Game<'_> {
                     // unload comes before the configuration screen, not
                     // after the next login's load.
                     if let Some(old) = self.remote.as_mut().and_then(|r| r.heard_level.take()) {
-                        self.native_client_level_unload(&old);
                     }
                     let ticks = self.ticks;
                     if let Some(r) = self.remote.as_mut() {
@@ -2689,9 +2668,7 @@ impl Game<'_> {
                 .remote
                 .as_mut()
                 .and_then(|r| r.heard_level.replace(spawn.dimension.clone()));
-            self.native_client_level_load(&spawn.dimension);
             if let Some(old) = old {
-                self.native_client_level_unload(&old);
             }
         }
         let has_sky = self
@@ -3573,18 +3550,6 @@ impl Game<'_> {
             // ClientCommonPacketListenerImpl.handlePing runs on the game
             // thread, after all preceding packets (especially teleports).
             C::Ping(p) => self.send(S::Pong(p)),
-            // A native mod's server half to its client half.
-            C::CustomPayload(p) if p.channel == horizon_protocol::mod_net::CHANNEL => {
-                self.remote_native_net(&p.data);
-            }
-            // The synced attachments of a holder the server shows the window.
-            C::CustomPayload(p) if p.channel == horizon_protocol::attachment_sync::CHANNEL => {
-                self.remote_attachment_sync(&p.data);
-            }
-            // The server's recipes its native mods asked to send.
-            C::CustomPayload(p) if p.channel == horizon_client::lan::recipes::CONTENT_CHANNEL => {
-                self.remote_recipe_content(&p.data);
-            }
             // PingDebugMonitor.onPongReceived.
             C::PongResponse(p) => {
                 let delay = self.debug_millis() - p.time;
@@ -3592,7 +3557,6 @@ impl Game<'_> {
             }
             C::Login(p) => {
                 self.test_highlights.clear();
-                self.forget_synced_recipes();
                 self.level.hardcore = p.hardcore;
                 log::info!(
                     "TML: joined as entity {}, game mode {}",
@@ -3652,7 +3616,6 @@ impl Game<'_> {
                         .retain(|holder, _| matches!(holder, Holder::Player(_)));
                 }
                 self.using = None;
-                self.end_mod_use();
                 // After a death (no KEEP_ENTITY_DATA) the new LocalPlayer
                 // rides nothing: the server pairs a vehicle again with its
                 // passengers. A dimension change keeps the vehicle it travels in.
@@ -6359,9 +6322,6 @@ impl Game<'_> {
         // The rockets boosting this player tick after it, also while it waits
         // for chunks.
         self.tick_own_rockets();
-        // Client mods tick on any server, single player's own included.
-        self.native_net.to_server = 0;
-        self.native_tick();
         // Far tiles the samplers asked for (`lod_net`).
         if let Some(r) = &self.remote {
             r.session.send_far_terrain();
@@ -6574,7 +6534,6 @@ impl Game<'_> {
         }
         let [mut strafe, mut forward] = keys.direction();
         let original = [strafe, forward];
-        self.native_movement_input(&mut forward, &mut strafe, &mut keys.jump, &mut keys.shift);
         if [strafe, forward] != original {
             if forward != original[1] {
                 keys.forward = forward > 0.0;
@@ -8013,10 +7972,6 @@ impl Game<'_> {
             }
             return;
         }
-        // An item a mod claims: its use is the mod's, and the server never hears of it.
-        if self.mod_use_start() {
-            return;
-        }
         // Resolve the crosshair once. A passing entity interaction keeps
         // that target and may only fall back to using the item itself.
         let entity = self.remote_use_targets_entity();
@@ -8765,11 +8720,6 @@ impl Game<'_> {
         let Some(held) = self.with_hand(hand, |g| g.held().cloned()) else {
             return false;
         };
-        // A mod's claimed item is never used on the server; its own use
-        // starts from the main hand only (`mod_use_start`).
-        if self.native_input.claimant(&held.item).is_some() {
-            return false;
-        }
         let seq = self.next_sequence();
         self.send(S::UseItem(play::UseItem {
             hand: hand_id(hand),
@@ -9089,8 +9039,6 @@ impl Game<'_> {
     /// stack, its hunger and the sounds.
     fn remote_tick_using(&mut self) {
         let Some((slot, ticks)) = self.using else {
-            // A mod's use the game reset (the server stopping the use...).
-            self.end_mod_use();
             return;
         };
         let stack = self.stack_in(slot).cloned();
@@ -9102,17 +9050,12 @@ impl Game<'_> {
                 r.use_item = item;
             } else if r.use_item != item {
                 self.using = None;
-                self.end_mod_use();
                 return;
             }
         }
         // Another hotbar slot picked: LivingEntity.updatingUsingItem sees a
         // different stack in the hand. The off hand keeps its item.
         let in_hand = slot == self.selected || slot == super::shield::OFFHAND_SLOT;
-        // A mod's item: held until the button lets go, counted for the mod.
-        if self.mod_use_tick(slot, ticks, !self.right || !in_hand) {
-            return;
-        }
         // updatingUsingItem runs here too: a use a mod's tick ran out stays
         // frozen until let go (RELEASE_USE_ITEM) or the server finishes it.
         if let Some(s) = stack.as_ref().filter(|_| in_hand)
@@ -11064,11 +11007,6 @@ impl horizon_client::interaction_input::InteractionWorld for RemoteInputWorld<'_
         self.0.using.is_some()
     }
     fn release_using(&mut self) {
-        if let Some((slot, ticks)) = self.0.using
-            && self.0.mod_use_tick(slot, ticks, true)
-        {
-            return;
-        }
         self.0.release_remote_use();
     }
     fn start_attack(&mut self) -> bool {

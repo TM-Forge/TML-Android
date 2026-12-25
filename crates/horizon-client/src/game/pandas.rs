@@ -120,7 +120,6 @@ impl Game<'_> {
                 .find(|m| m.id == id)
                 .map(super::native_hooks::mob_kind)
                 .unwrap_or_default();
-            self.native_entity_enter_love_mode(id, &kind, self.lan_acting_uuid);
         }
         self.consume_held();
         if let Some(stack) = dropped {

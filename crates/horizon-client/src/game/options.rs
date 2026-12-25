@@ -681,12 +681,6 @@ impl Game<'_> {
         };
         // A native mod may only lower it (`native_framerate_limit`).
         let mut hooked = limit;
-        self.native_framerate_limit(
-            self.focused,
-            context.iconified,
-            self.title.is_none(),
-            &mut hooked,
-        );
         if hooked >= 1 {
             hooked.min(limit)
         } else {

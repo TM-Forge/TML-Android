@@ -35,9 +35,8 @@ pub struct HurtSource<'a> {
     pub causing: i32,
     pub direct: i32,
 }
-/// What `LivingEntity.hurtServer` is about to hurt, for [`HURT_SERVER`], or
-/// `LivingEntity.knockback` to push, for [`KNOCKBACK`]: the entity and the
-/// hit's source.
+/// What `LivingEntity.hurtServer` is about to hurt, or `LivingEntity.knockback`
+/// to push: the entity and the hit's source.
 pub enum Hurting<'a> {
     /// A player, by its entity id.
     Player(i32, HurtSource<'a>),
@@ -45,14 +44,6 @@ pub enum Hurting<'a> {
     Mob(&'a crate::mobs::Mob, &'a crate::mobs::Damage),
     /// The ender dragon, by its entity id.
     Dragon(i32, HurtSource<'a>),
-}
-/// The game's native damage hook (`native_living_incoming_damage`), set once by the
-/// game: `LivingEntity.hurtServer` once its guards passed. It may change the
-/// amount; true cancels the hit.
-pub static HURT_SERVER: OnceLock<fn(Hurting<'_>, &mut f32) -> bool> = OnceLock::new();
-/// Whether [`HURT_SERVER`] canceled the hit (never while it is unset).
-pub fn hurt_server_canceled(hurting: Hurting<'_>, amount: &mut f32) -> bool {
-    HURT_SERVER.get().is_some_and(|hook| hook(hurting, amount))
 }
 /// A knockback's strength and direction, as `LivingEntity.knockback` has them
 /// once the knockback resistance is applied. The entity is pushed away from
@@ -62,30 +53,6 @@ pub struct Knock {
     pub strength: f64,
     pub x: f64,
     pub z: f64,
-}
-/// The game's native knockback hook (`native_living_knockback`), set once by
-/// the game: `LivingEntity.knockback`, at its start (`LivingKnockBackEvent`), on the raw strength
-/// and before the knockback resistance and the motion change. It may change the [`Knock`]; true
-/// cancels it.
-pub static KNOCKBACK: OnceLock<fn(Hurting<'_>, &mut Knock) -> bool> = OnceLock::new();
-/// Whether [`KNOCKBACK`] canceled the knockback (never while it is unset). A
-/// value it leaves that is not a finite number is put back as it was.
-pub fn knockback_canceled(pushed: Hurting<'_>, knock: &mut Knock) -> bool {
-    let Some(hook) = KNOCKBACK.get() else {
-        return false;
-    };
-    let before = *knock;
-    let canceled = hook(pushed, knock);
-    for (now, was) in [
-        (&mut knock.strength, before.strength),
-        (&mut knock.x, before.x),
-        (&mut knock.z, before.z),
-    ] {
-        if !now.is_finite() {
-            *now = was;
-        }
-    }
-    canceled
 }
 pub struct HealthResources {
     pub damage: Catalog,
@@ -778,15 +745,8 @@ impl HurtWorld for Environment<'_> {
     fn fire_resistance(&mut self, _: &mut State) -> io::Result<bool> {
         Ok(self.status.fire_resistance)
     }
-    fn hurt_start(&mut self, _: &mut State, damage: &mut f32) -> io::Result<bool> {
-        let source = HurtSource {
-            damage_type: &self.source.definition().name,
-            causing: self.causing,
-            direct: 0,
-        };
-        let canceled = hurt_server_canceled(Hurting::Player(self.entity, source), damage);
-        self.canceled |= canceled;
-        Ok(canceled)
+    fn hurt_start(&mut self, _: &mut State, _damage: &mut f32) -> io::Result<bool> {
+        Ok(false)
     }
     fn sleeping(&mut self, _: &mut State) -> io::Result<bool> {
         Ok(false)
@@ -1052,231 +1012,6 @@ mod tests {
         assert!(hurt, "the arrow must hurt");
         assert_eq!(player.health.health(), 0.0, "the health must be spent");
         assert!(player.health.dead_or_dying(), "the player must be dead");
-    }
-
-    /// What the hook of these tests saw: entity, damage type (a mob's kind)
-    /// and causing entity, amount.
-    static SEEN: std::sync::Mutex<Vec<(i32, String, f32)>> = std::sync::Mutex::new(Vec::new());
-    /// Sets the native damage hook of these tests (global: it stays set for
-    /// the process): for entities 9001 to 9004 and 9011 to 9013 it records the
-    /// hit, cancels x1's, doubles x2's, makes 9003's -5 and 9004's NaN.
-    fn set_hook() -> fn(i32) -> Vec<(String, f32)> {
-        use super::Hurting;
-        fn hook(hurting: Hurting<'_>, amount: &mut f32) -> bool {
-            let (entity, seen) = match hurting {
-                Hurting::Player(e, s) | Hurting::Dragon(e, s) => {
-                    (e, format!("{} {}", s.damage_type, s.causing))
-                }
-                Hurting::Mob(mob, source) => (mob.id as i32, format!("{:?}", source.kind)),
-            };
-            if !matches!(entity, 9001..=9004 | 9011..=9013) {
-                return false;
-            }
-            SEEN.lock().unwrap().push((entity, seen, *amount));
-            match entity {
-                9002 | 9012 => *amount *= 2.0,
-                9003 => *amount = -5.0,
-                9004 => *amount = f32::NAN,
-                _ => {}
-            }
-            entity % 10 == 1
-        }
-        let installed = *super::HURT_SERVER.get_or_init(|| hook);
-        assert!(std::ptr::fn_addr_eq(
-            installed,
-            hook as fn(Hurting<'_>, &mut f32) -> bool
-        ));
-        |entity| {
-            let seen = SEEN.lock().unwrap();
-            let hits = seen.iter().filter(|s| s.0 == entity);
-            hits.map(|s| (s.1.clone(), s.2)).collect()
-        }
-    }
-
-    #[test]
-    fn the_native_damage_hook_changes_or_cancels_a_mobs_hit() {
-        use crate::mobs::{Damage, DamageKind, Mob};
-        let seen = set_hook();
-        let mob = |id| {
-            Mob::new(
-                id,
-                crate::mobs::sensor_scan_tests::kind(),
-                Default::default(),
-                0.0,
-            )
-        };
-        let hit = Damage {
-            kind: DamageKind::PlayerAttack,
-            attacker: None,
-            from: Some([3.0, 0.0, 0.0]),
-        };
-        // Canceled: no damage, cooldown, sound or knockback.
-        let mut kept = mob(9001);
-        assert!(!kept.damage(2.0, hit));
-        assert_eq!(
-            (kept.health, kept.invulnerable, kept.hurt_time),
-            (10.0, 0, 0)
-        );
-        assert!(kept.outbox.is_empty() && kept.velocity == Default::default());
-        assert_eq!(seen(9001), [("PlayerAttack".to_owned(), 2.0)]);
-        let mut doubled = mob(9002);
-        assert!(doubled.damage(2.0, hit));
-        assert_eq!(doubled.health, 6.0);
-        // LivingEntity.hurtServer: a negative amount hurts by 0, a NaN by
-        // Float.MAX_VALUE.
-        let (mut negative, mut nan) = (mob(9003), mob(9004));
-        assert!(negative.damage(2.0, hit) && nan.damage(2.0, hit));
-        assert!(negative.health == 10.0 && nan.health <= 0.0);
-    }
-
-    /// Needs the prepared data in `.local/horizon-client/26.3`; skipped
-    /// without it.
-    #[test]
-    fn the_native_damage_hook_changes_or_cancels_a_players_hit() {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../.local/horizon-client")
-            .join(horizon_core::VANILLA_VERSION);
-        if !root.join("movement-properties.nbt").exists() {
-            return;
-        }
-        let seen = set_hook();
-        let assets = crate::assets::Assets::load(&root).unwrap();
-        let resources = crate::motion::MotionResources::load(&root, &assets).unwrap();
-        let (health, rules) = (&resources.health, super::HealthRules::default());
-        let id = health.damage.id("minecraft:arrow").unwrap();
-        let player = |entity| {
-            let mut p = crate::motion::PlayerMotion::new(&resources, Default::default()).unwrap();
-            p.entity_id = entity;
-            p
-        };
-        let mut kept = player(9011);
-        assert!(!kept.hurt(health, rules, id, 5.0).unwrap());
-        assert_eq!((kept.health.health(), kept.health.hurt.cooldown), (20.0, 0));
-        let mut doubled = player(9012);
-        assert!(doubled.hurt(health, rules, id, 5.0).unwrap());
-        assert_eq!(doubled.health.health(), 10.0);
-        // The causing mob when it is known, else 0.
-        let hurt = player(9013).hurt_caused_by(health, rules, id, 5.0, None, false, 44);
-        assert!(hurt.unwrap().hurt);
-        assert_eq!(seen(9011), [("minecraft:arrow 0".to_owned(), 5.0)]);
-        assert_eq!(seen(9013), [("minecraft:arrow 44".to_owned(), 5.0)]);
-    }
-
-    /// What the knockback hook of these tests saw: the entity, the hit that
-    /// causes it (a mob's damage kind) and the push it was handed.
-    static PUSHES: std::sync::Mutex<Vec<(i32, String, super::Knock)>> =
-        std::sync::Mutex::new(Vec::new());
-    /// Sets the native knockback hook of these tests (global: it stays set for
-    /// the process), for mobs 9101 to 9106 only: it records the push, cancels
-    /// 9101's, doubles 9102's strength and turns its direction around, leaves
-    /// 9103 non-finite numbers, and gives 9105 (whose resistance leaves
-    /// nothing) a strength of 0.4.
-    fn set_knockback_hook() -> fn(i32) -> Vec<(String, super::Knock)> {
-        use super::{Hurting, Knock};
-        fn hook(pushed: Hurting<'_>, knock: &mut Knock) -> bool {
-            let Hurting::Mob(mob, source) = pushed else {
-                return false;
-            };
-            let entity = mob.id as i32;
-            if !(9101..=9106).contains(&entity) {
-                return false;
-            }
-            let hit = format!("{:?}", source.kind);
-            PUSHES.lock().unwrap().push((entity, hit, *knock));
-            match entity {
-                9101 => return true,
-                9102 => {
-                    knock.strength *= 2.0;
-                    knock.x = -knock.x;
-                }
-                9103 => {
-                    knock.strength = f64::NAN;
-                    knock.x = f64::INFINITY;
-                    knock.z = f64::NEG_INFINITY;
-                }
-                9105 => knock.strength = 0.4,
-                _ => {}
-            }
-            false
-        }
-        let installed = *super::KNOCKBACK.get_or_init(|| hook);
-        assert!(std::ptr::fn_addr_eq(
-            installed,
-            hook as fn(Hurting<'_>, &mut Knock) -> bool
-        ));
-        |entity| {
-            let seen = PUSHES.lock().unwrap();
-            let pushes = seen.iter().filter(|p| p.0 == entity);
-            pushes.map(|p| (p.1.clone(), p.2)).collect()
-        }
-    }
-
-    /// `LivingEntity.knockback`: the hook runs once the knockback resistance
-    /// took its share and before the motion changes; a mod's strength or
-    /// direction is what pushes, a cancel pushes nothing, and with no mod in
-    /// the way the push is vanilla's. Expected values are worked out by hand
-    /// from vanilla's formula: the horizontal speed halves and the push is
-    /// subtracted along the normalized direction; on the ground the vertical
-    /// speed becomes `min(0.4, vy / 2 + strength)`.
-    #[test]
-    fn the_native_knockback_hook_changes_or_cancels_a_mobs_push() {
-        use super::Knock;
-        use crate::mobs::{Damage, Mob};
-        let seen = set_knockback_hook();
-        let mob = |id, resistance| {
-            let mut m = Mob::new(
-                id,
-                crate::mobs::sensor_scan_tests::kind(),
-                Default::default(),
-                0.0,
-            );
-            m.on_ground = true;
-            m.attrs.knockback_resistance = resistance;
-            m
-        };
-        let velocity = |m: &Mob| (m.velocity.x, m.velocity.y, m.velocity.z);
-        let hit = Damage::player([3.0, 0.0, 0.0]);
-        let push = |id, resistance| {
-            let mut m = mob(id, resistance);
-            m.knockback(0.4, 3.0, 0.0, &hit);
-            m
-        };
-        // No mod in the way (the hook leaves 9100 alone): vanilla's push, away from x = 3.
-        let plain = push(9100, 0.0);
-        assert_eq!(velocity(&plain), (-0.4, 0.4, 0.0));
-        assert!(plain.needs_sync);
-        // Canceled: no motion, no resync. The hook saw the push the game made.
-        let kept = push(9101, 0.0);
-        assert_eq!(velocity(&kept), (0.0, 0.0, 0.0));
-        assert!(!kept.needs_sync);
-        let made = Knock {
-            strength: 0.4,
-            x: 3.0,
-            z: 0.0,
-        };
-        assert_eq!(seen(9101), [("PlayerAttack".to_owned(), made)]);
-        // A stronger push the other way: twice the strength, x turned around.
-        let turned = push(9102, 0.0);
-        assert_eq!(velocity(&turned), (0.8, 0.4, 0.0));
-        // Numbers that are not finite are put back as the game made them.
-        assert_eq!(velocity(&push(9103, 0.0)), (-0.4, 0.4, 0.0));
-        // Before the resistance (`LivingKnockBackEvent`): the hook is handed the raw 0.4, and
-        // the push that follows is halved.
-        let resisted = push(9104, 0.5);
-        assert_eq!(velocity(&resisted), (-0.2, 0.2, 0.0));
-        assert_eq!(seen(9104)[0].1.strength, 0.4);
-        // A full resistance takes all of what the hook leaves: no push.
-        let stopped = push(9105, 1.0);
-        assert_eq!(seen(9105)[0].1.strength, 0.4);
-        assert_eq!(velocity(&stopped), (0.0, 0.0, 0.0));
-        // The game's own hit on a mob reaches the hook with its damage.
-        let mut hurt = mob(9106, 0.0);
-        assert!(hurt.damage(2.0, hit));
-        // dealDefaultKnockback pushes with the float 0.4F.
-        let strength = f64::from(0.4_f32);
-        assert_eq!(velocity(&hurt), (-strength, 0.4, 0.0));
-        let made = Knock { strength, ..made };
-        assert_eq!(seen(9106), [("PlayerAttack".to_owned(), made)]);
     }
 
     /// #4301: `ServerPlayer.isInvulnerableTo`'s `!connection.hasClientLoaded`

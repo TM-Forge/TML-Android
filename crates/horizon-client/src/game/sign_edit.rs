@@ -339,7 +339,6 @@ impl Game<'_> {
         self.right = false;
         self.capture(false);
         if let (Some(player), Some(name)) = (self.lan_acting_uuid, self.lan_acting_name.clone()) {
-            self.native_player_open_sign(player, &name, [pos.0, pos.1, pos.2], front);
         }
     }
     /// `AbstractSignEditScreen.tick`: the editor closes (and `removed` sends
@@ -438,15 +437,6 @@ impl Game<'_> {
             let mut lines = p.lines.to_vec();
             let mut cancel = false;
             self.as_guest_messaged(host, conn, |game| {
-                game.native_sign_changed(
-                    uuid,
-                    &name,
-                    &dimension,
-                    p.pos,
-                    p.front,
-                    &mut lines,
-                    &mut cancel,
-                );
             });
             if cancel {
                 // The sign keeps its text: the editor closes, and the player's

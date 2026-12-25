@@ -161,7 +161,6 @@ impl Game<'_> {
             self.as_guest(host, conn, |g| {
                 let player = g.native_acting_id();
                 for (recipe, stack) in &item_crafted {
-                    g.native_item_crafted(player, recipe, stack);
                 }
             });
         }
@@ -216,7 +215,6 @@ impl Game<'_> {
         let guest = &host.hub.guests[gi];
         let (uuid, name) = (guest.uuid, guest.name.clone());
         let mut result = menu.slot(0).cloned();
-        self.native_prepare_item_craft(uuid, &name, None, &mut result);
         let env = self.menu_env();
         menu.set_slot(&env, 0, result);
         let g = &mut host.hub.guests[gi];
@@ -359,13 +357,6 @@ impl Game<'_> {
             let guest = &host.hub.guests[gi];
             let output = items[2].as_ref();
             if let Some(output) = output {
-                self.native_furnace_extract(
-                    guest.uuid,
-                    &guest.name,
-                    [pos.0, pos.1, pos.2],
-                    &output.item,
-                    output.count - count(menu.slot(2)),
-                );
             }
             self.award_furnace_recipes(pos, at);
         }
@@ -449,7 +440,6 @@ impl Game<'_> {
             return;
         }
         let (player, name) = (g.uuid, g.name.clone());
-        self.native_player_recipe_book_click(player, &name, &id, p.use_max);
         let creative = g.creative();
         let placed = if p.container == 0 {
             let crafting = host.play.entry(conn).or_default();
@@ -548,7 +538,6 @@ impl Game<'_> {
             let (uuid, name) = (guest.uuid, guest.name.clone());
             let mut result = menu.slot(0).cloned();
             let vanilla = result.clone();
-            self.native_prepare_item_craft(uuid, &name, Some(pos), &mut result);
             if result != vanilla && !changed.contains(&0) {
                 changed.push(0);
             }

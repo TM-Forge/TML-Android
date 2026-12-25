@@ -1069,22 +1069,6 @@ impl Mob {
         let horse = super::equine::is_equine(self.species());
         // `Block.fallOn` is told the fall as it was before the mods' changes.
         let landed = distance;
-        let mut distance = distance;
-        let mut modifier = modifier;
-        if !horse {
-            let mut cancel = false;
-            crate::landing::native_living_fall(
-                self.id,
-                &self.kind.id,
-                &mut distance,
-                &mut modifier,
-                &mut cancel,
-            );
-            if cancel {
-                self.mod_block_fall(contact, landed, 0.0);
-                return false;
-            }
-        }
         // Entity.causeFallDamage: nothing happens to a fall immune entity, nor
         // to those on it.
         if self.kind.flags.fall_immune {
@@ -1481,7 +1465,6 @@ impl Mob {
         self.needs_sync = true;
         if self.species() == super::Species::Rabbit {
             super::rabbit::jump(self, w);
-            crate::motion::native_living_jump(self.id, &self.kind.id);
             return;
         }
         if matches!(
@@ -1489,7 +1472,6 @@ impl Mob {
             super::Species::Slime | super::Species::MagmaCube | super::Species::SulfurCube
         ) {
             super::cube::jump(self);
-            crate::motion::native_living_jump(self.id, &self.kind.id);
             return;
         }
         let power = self.jump_power();
@@ -1502,7 +1484,6 @@ impl Mob {
                 self.velocity.z += f64::from(trig::cos(angle)) * 0.2;
             }
         }
-        crate::motion::native_living_jump(self.id, &self.kind.id);
     }
     pub fn jump_power(&self) -> f32 {
         self.kind.jump_strength as f32

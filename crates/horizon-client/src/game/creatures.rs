@@ -3,8 +3,7 @@
 //! breeding, conversions, drops), projectiles, player interactions
 //! (feeding, shearing, milking, spawn eggs, throwing) and rendering.
 use super::{
-    Dim, Game, Hand, InteractTarget, dispenser, native_mob_draw::NativePlayerRender,
-    native_projectiles::Impact, view_vector,
+    Dim, Game, Hand, InteractTarget, dispenser, view_vector,
 };
 use horizon_assets::item_model::DisplayContext;
 use horizon_client::{
@@ -12,7 +11,7 @@ use horizon_client::{
     arrows::EntityHit,
     blocks::Fluid,
     collisions::SceneCollisions,
-    health::{HurtSource, Hurting, Knock, knockback_canceled},
+    health::HurtSource,
     items::ItemStack,
     mesher::Vertex,
     mobs::{
@@ -21,7 +20,6 @@ use horizon_client::{
         farm::Climate,
         spawning::{self, BiomeFacts},
     },
-    mod_api::NativeLootDrops,
     particles::{ParticleOptions, ParticleType},
     projectiles::{Hit, Projectile, ProjectileKind, ProjectileWorld, clip_including_border},
     text::Text,
@@ -60,9 +58,6 @@ pub(super) struct NativeSound {
 #[derive(Default)]
 pub(super) struct Creatures {
     pub projectiles: Vec<Projectile>,
-    /// The entities a family tells the mods ticked, kept between ticks
-    /// (game/native_ticks.rs).
-    pub tick_buffer: Vec<(u32, super::native_ticks::TickKind)>,
     /// Wind bursts from a guest's turn, waiting for it to end (game/wind.rs).
     pub wind_bursts: Vec<super::wind::Burst>,
     /// The players a fishing hook can catch, taken as the hooks tick, and
@@ -653,7 +648,6 @@ impl Game<'_> {
             .kind
             .id
             .clone();
-        self.native_entity_transform(from.id, &from.kind.id, id, &transformed_kind);
         Some(id)
     }
     /// The `summon` command: spawn a mob in front of the player or at a position.
@@ -915,20 +909,6 @@ impl Game<'_> {
         // waiting any more.
         self.combat.charged_exploders.clear();
         self.combat.exploded.clear();
-        // EntityTickEvent.Pre for the mobs about to tick, before the loop holds them.
-        let mut round = self.native_tick_round();
-        if round.listening() {
-            let ticking = self.entity_ticking_area();
-            let mut i = 0;
-            while let Some(m) = self.mobs.get(i) {
-                let (x, z) = (m.position.x.floor() as i32, m.position.z.floor() as i32);
-                if self.world.loaded(x, z) && ticking(x, z) {
-                    let (id, kind) = (m.id, super::native_ticks::TickKind::Mob(m.kind.clone()));
-                    self.native_tick_pre_batch(&mut round, id, kind);
-                }
-                i += 1;
-            }
-        }
         let uuid = self.level.player_uuid;
         let mut snapshot: Vec<Seen> = self.mobs.iter().map(|m| seen(m, uuid)).collect();
         let mut events = Vec::new();
@@ -1044,11 +1024,6 @@ impl Game<'_> {
                     keep.push(kept);
                     continue;
                 }
-                // A mod canceled its tick: it stays as it is.
-                if round.canceled(m.id) {
-                    keep.push(true);
-                    continue;
-                }
                 horizon_client::mobs::apply_mob_pushes(m, &mut pushes);
                 horizon_client::mobs::blocks_changed(m, &path_changes);
                 let from = events.len();
@@ -1137,7 +1112,6 @@ impl Game<'_> {
             self.mobs.append(&mut mobs);
         }
         self.died = died;
-        self.native_tick_post_batch(round);
         // ... and entity event 60 goes out as it is: the poof.
         for (id, at, width, height) in gone {
             let at = [at.x, at.y, at.z];
@@ -1530,20 +1504,6 @@ impl Game<'_> {
                 other => rest.push(other),
             }
         }
-        let kind = super::native_hooks::mob_kind(m);
-        let table = drops::death_loot_table(m, death.mob_drops).filter(|t| loot.has_table(t));
-        let context = NativeLootDrops {
-            table: table.as_deref().unwrap_or_default(),
-            dimension: self.dim.id(),
-            origin: [m.position.x, m.position.y, m.position.z],
-            block: None,
-            entity: Some((m.id, &kind)),
-            player: player_uuid,
-            tool: None,
-            explosion: None,
-            used: false,
-        };
-        self.native_loot_drops(&context, &mut stacks);
         stacks.retain(|stack| stack.count > 0 && &*stack.item != "minecraft:air");
         for item in stacks {
             // Every death drop is its own ItemEntity, and the drop entity's
@@ -1754,7 +1714,6 @@ impl Game<'_> {
         };
         let (id, kind) = (p.id, p.kind.id());
         self.creatures.projectiles.push(p);
-        self.native_projectile_launch(player, &name, id, kind);
     }
     /// `MushroomCow.shear`'s `sendParticles(EXPLOSION, x, getY(0.5), z, 1, 0, 0, 0, 0)`:
     /// one puff over a sheared mooshroom, half its `height` up, shown here and to
@@ -2319,12 +2278,7 @@ impl Game<'_> {
                     }
                 }
                 MobEvent::Projectile(p) => self.launch_mob_projectile(p),
-                MobEvent::BowShot {
-                    mob,
-                    weapon,
-                    mut arrow,
-                } => {
-                    self.mob_bow_ammo(mob, &weapon, &mut arrow);
+                MobEvent::BowShot { arrow, .. } => {
                     self.launch_mob_projectile(arrow);
                 }
                 MobEvent::CrossbowShot { ammo, mut arrow } => {
@@ -2401,7 +2355,6 @@ impl Game<'_> {
                     count,
                     at,
                 } => {
-                    self.native_entity_drop_item(mob, &item, count as i32, at);
                     self.spawn_item(
                         ItemStack {
                             item,
@@ -2493,7 +2446,6 @@ impl Game<'_> {
                     self.level_event_at(1021, pos, 0);
                     let left = self.world.block(pos[0], pos[1], pos[2]);
                     self.level_event_at(2001, pos, left.0 as i32);
-                    self.native_entity_break_door(mob, &kind, pos);
                 }
                 MobEvent::DestroyProgress { mob, pos, progress } => {
                     self.destroy_block_progress(mob as i32, pos, progress);
@@ -2550,7 +2502,6 @@ impl Game<'_> {
                             && let Some(m) = self.mobs.iter().find(|m| m.id == mob)
                         {
                             let kind = m.kind.id.clone();
-                            self.native_entity_change_block(mob, &kind, pos, &old_name, name);
                         }
                     }
                 }
@@ -2610,7 +2561,7 @@ impl Game<'_> {
                             &mut self.world.random,
                             Some((&mut self.rand_sequences, self.level.seed)),
                         );
-                        self.native_block_drops(pos, old, None, None, None, &mut drops);
+                        self.native_block_drops(pos, old, &mut drops);
                         for d in drops {
                             self.pop_resource(pos, d);
                         }
@@ -2758,7 +2709,6 @@ impl Game<'_> {
                     let mob_count = self.mobs.len();
                     self.breed(parent, partner, llama);
                     let child = self.mobs.get(mob_count).map(|m| m.id);
-                    self.native_entity_breed(parent, partner, child);
                 }
                 MobEvent::LockGaze { mob, partner } => {
                     if let Some(m) = self.mobs.iter_mut().find(|m| m.id == mob) {
@@ -3679,9 +3629,6 @@ impl Game<'_> {
         let mut trails = Vec::new();
         let mut bubble_tops = Vec::new();
         let mut keep_flags = vec![true; projectiles.len()];
-        // The impacts the mods may cancel (`native_projectile_impact`), on a server.
-        let hear = self.native_hears_impacts();
-        let mut impacts: Vec<Impact> = Vec::new();
         {
             let targets = self.projectile_targets();
             let breezes: Vec<u32> = self
@@ -3752,8 +3699,6 @@ impl Game<'_> {
                     keep_flags[i] = false;
                     continue;
                 }
-                // The projectile as it was, to fly on if a mod cancels its impact.
-                let before = (hear && !p.stuck).then(|| p.clone());
                 let mob_shot = !matches!(p.owner, Some(Who::Player));
                 // A player's arrows, snowballs and eggs meet every player; a
                 // guest's flies from that guest (Projectile.getOwner), not
@@ -3820,7 +3765,6 @@ impl Game<'_> {
                         |pos| bubble_tops.push(pos),
                     );
                 }
-                let events_from = arrow_events.len();
                 if let Some(a) = p.arrow.as_mut() {
                     arrow_events.extend(a.events.drain(..).map(|e| (p.position, e)));
                 }
@@ -3859,15 +3803,6 @@ impl Game<'_> {
                     continue;
                 }
                 if hit != Hit::None {
-                    if let Some(before) = before {
-                        impacts.push(Impact {
-                            index: i,
-                            before,
-                            hit,
-                            hit_slot: hits.len(),
-                            events: events_from..arrow_events.len(),
-                        });
-                    }
                     hits.push((p.clone(), hit));
                 }
                 keep_flags[i] = keep;
@@ -3884,22 +3819,12 @@ impl Game<'_> {
                 }
             }
         }
-        let listed = keep_flags.clone();
         let mut idx = 0;
         projectiles.retain(|_| {
             let k = keep_flags[idx];
             idx += 1;
             k
         });
-        if !impacts.is_empty() {
-            self.native_settle_impacts(
-                &mut projectiles,
-                &listed,
-                impacts,
-                &mut hits,
-                &mut arrow_events,
-            );
-        }
         self.smoke_trails(trails);
         for pos in bubble_tops {
             self.bubble_column_particles(pos);
@@ -4225,7 +4150,6 @@ impl Game<'_> {
         });
         if let Some(strength) = hit {
             let _ = self.process_level_events();
-            self.native_target_hit(self.dim.id(), pos, strength);
             if p.owner == Some(Who::Player) && (p.guest.is_none() || p.guest == self.lan_acting) {
                 self.award_custom_stat("target_hit", 1);
                 let kind = if p
@@ -4715,15 +4639,6 @@ impl Game<'_> {
                         (self.lan_acting_uuid, self.lan_acting_name.clone())
                 {
                     let mut target = [to.x, to.y, to.z];
-                    self.native_ender_pearl_teleport(
-                        uuid,
-                        &name,
-                        p.id,
-                        [from.x, from.y, from.z],
-                        &mut target,
-                        &mut damage,
-                        &mut cancel,
-                    );
                     // A target that is not a number keeps the pearl's.
                     if target.iter().all(|v| v.is_finite()) {
                         to = Vec3::new(target[0], target[1], target[2]);
@@ -4894,7 +4809,6 @@ impl Game<'_> {
                 self.splash(stack, at, mob, block, p.age, &owner);
                 if stack.item.as_ref() != "minecraft:experience_bottle" {
                     let item = stack.item.to_string();
-                    self.native_potion_splash(&item, [at.x, at.y, at.z]);
                 }
             }
             (ProjectileKind::LlamaSpit, Hit::Entity { who, .. }) => match who {
@@ -5103,13 +5017,6 @@ impl Game<'_> {
                     (self.lan_acting_uuid, self.lan_acting_name.clone())
             {
                 let mut cancel = false;
-                self.native_player_shear_entity(
-                    player,
-                    &name,
-                    mob.id as i32,
-                    self.hand == Hand::Off,
-                    &mut cancel,
-                );
                 if cancel {
                     return Ok(true);
                 }
@@ -5167,7 +5074,6 @@ impl Game<'_> {
             }
             if let (Some(player), Some(name)) = (self.lan_acting_uuid, self.lan_acting_name.clone())
             {
-                self.native_player_bucket_entity(player, &name, id, &species);
             }
             self.swing_arm();
             return Ok(true);
@@ -5179,12 +5085,6 @@ impl Game<'_> {
             self.set_age_locked(index);
             if let (Some(player), Some(name)) = (self.lan_acting_uuid, self.lan_acting_name.clone())
             {
-                self.native_player_toggle_entity_age_lock(
-                    player,
-                    &name,
-                    entity_id,
-                    self.mobs[index].extra.age_locked,
-                );
             }
             if let Some(stack) = &held {
                 let target = self.mob_entity(&self.mobs[index]);
@@ -5809,7 +5709,6 @@ impl Game<'_> {
                             let id = self.mobs[index].id;
                             self.love_cause.insert(id, self.lan_acting);
                             let kind = self.mobs[index].kind.id.clone();
-                            self.native_entity_enter_love_mode(id, &kind, self.lan_acting_uuid);
                             self.mob_event_particles(id, 18);
                         }
                     }
@@ -5824,11 +5723,6 @@ impl Game<'_> {
             return Ok(false);
         }
         if ignited_creeper {
-            self.native_creeper_ignite(
-                self.mobs[index].id,
-                horizon_client::lan::playerdata::ints_uuid(acting),
-                &item,
-            );
         }
         if let Some(trusts) = ocelot_trust {
             // `spawnTrustingParticles` on the clients: entity event 41 (hearts) or 40 (smoke).
@@ -5927,14 +5821,7 @@ impl Game<'_> {
             .map(|(item, count)| ItemStack::new(&item, count))
             .collect();
         if !drops.is_empty() {
-            self.native_use_drops(
-                &drops_table,
-                feet,
-                None,
-                Some((mob.0, &mob.1)),
-                held.as_ref(),
-                &mut drops,
-            );
+            self.native_use_drops(&mut drops);
         }
         for stack in drops {
             for _ in 0..stack.count {
@@ -5994,14 +5881,7 @@ impl Game<'_> {
         self.mobs[index].extra.sheared = true;
         let mut stacks = self.sequence_loot(table, table, tool.as_ref());
         let origin = [at.x, at.y, at.z];
-        self.native_use_drops(
-            table,
-            origin,
-            None,
-            Some((mob.0, &mob.1)),
-            tool.as_ref(),
-            &mut stacks,
-        );
+        self.native_use_drops(&mut stacks);
         for stack in stacks {
             self.spawn_at_location(at, height, stack);
         }
@@ -6027,14 +5907,7 @@ impl Game<'_> {
         let table = "minecraft:brush/armadillo";
         let mut stacks = self.sequence_loot(table, table, tool.as_ref());
         let kind = super::native_hooks::mob_kind(&self.mobs[index]);
-        self.native_use_drops(
-            table,
-            feet,
-            None,
-            Some((id, &kind)),
-            tool.as_ref(),
-            &mut stacks,
-        );
+        self.native_use_drops(&mut stacks);
         for d in stacks {
             self.spawn_at_location(at, 0.0, d);
         }
@@ -6129,7 +6002,6 @@ impl Game<'_> {
         if kind == ProjectileKind::Egg
             && let (Some(player), Some(name)) = (self.lan_acting_uuid, self.lan_acting_name.clone())
         {
-            self.native_player_egg_throw(player, &name);
         }
         Ok(true)
     }
@@ -6517,35 +6389,6 @@ impl Game<'_> {
                 let block = horizon_client::mobs::aquatic::glow_squid_block_light(mob, lit);
                 packed = (packed & 0xFF) | ((block * 16) << 8);
             }
-            // A native mod's own model in place of the vanilla one
-            // (`native_mob_submit`), before any of the vanilla model's parts
-            // (a sulfur cube's swallowed block) are drawn.
-            // A player's own hook (`native_player_submit`) is asked for the
-            // other players in view.
-            let who = is_player
-                .then(|| self.remote_player_name(mob.id))
-                .flatten()
-                .map(|name| NativePlayerRender { name, local: false });
-            let modded = if layers_only {
-                false
-            } else if let Some(who) = who {
-                self.mod_player_geometry(mob, who, alpha as f32, camera, packed, out)
-            } else {
-                !is_player && self.mod_mob_geometry(mob, alpha as f32, camera, packed, out)
-            };
-            if modded {
-                if let Some(rgb) = outline {
-                    self.mark_outline(&out[entity_start..], rgb);
-                    if mob.invisible {
-                        out.truncate(entity_start);
-                        continue;
-                    }
-                }
-                if outline.is_none() {
-                    self.cull_entity_vertices(out, entity_start);
-                }
-                continue;
-            }
             if mob.species() == Species::SulfurCube
                 && !horizon_client::mobs::trader::is_invisible(mob)
             {
@@ -6650,8 +6493,6 @@ impl Game<'_> {
                 // Held items join the GPU path's draws, their silhouette too.
                 let skin = (skinning && silhouette_on_gpu).then_some(&mut skinned);
                 self.mob_block_geometry(mob, camera, alpha, packed, skin, out);
-                // `native_mob_layer`: a native mod's layer, over the vanilla ones.
-                self.mod_mob_layer_geometry(mob, who, alpha as f32, camera, packed, out);
             }
             if let Some(rgb) = outline {
                 self.mark_outline(&out[entity_start..], rgb);
@@ -7159,21 +7000,7 @@ fn knock_back(
     source: HurtSource<'_>,
 ) {
     let resistance = p.attribute("minecraft:knockback_resistance").unwrap_or(0.0);
-    // The native hook runs first, on the raw strength (`LivingKnockBackEvent`), then the
-    // resistance scales what it left.
-    let mut knock = Knock {
-        strength: power,
-        x: xd,
-        z: zd,
-    };
-    if knockback_canceled(Hurting::Player(p.entity_id, source), &mut knock) {
-        return;
-    }
-    let Knock {
-        strength: power,
-        x: mut xd,
-        z: mut zd,
-    } = knock;
+    let (power, mut xd, mut zd) = (power, xd, zd);
     let power = power * (1.0 - resistance);
     if power <= 0.0 {
         return;
@@ -7473,97 +7300,5 @@ mod pearl_tests {
             (p.velocity.y - (-0.03 * air - 0.03) * 0.8).abs() < 1e-9,
             "the second tick under water has the water drag: {p:?}"
         );
-    }
-}
-
-#[cfg(test)]
-mod knockback_tests {
-    use super::*;
-    use horizon_client::health::KNOCKBACK;
-
-    /// What the hook of these tests saw: the player, its source (as damage
-    /// type, causing, direct) and the push.
-    type Pushes = std::sync::Mutex<Vec<(i32, (String, i32, i32), Knock)>>;
-    static PUSHES: Pushes = std::sync::Mutex::new(Vec::new());
-
-    /// Sets the native knockback hook of these tests (global: it stays set for
-    /// the process) for players 9201 to 9203: it records the push, cancels
-    /// 9201's and doubles 9202's strength and turns its direction around.
-    fn hook(pushed: Hurting<'_>, knock: &mut Knock) -> bool {
-        let Hurting::Player(entity @ 9201..=9203, s) = pushed else {
-            return false;
-        };
-        let source = (s.damage_type.to_owned(), s.causing, s.direct);
-        PUSHES.lock().unwrap().push((entity, source, *knock));
-        match entity {
-            9201 => return true,
-            9202 => {
-                knock.strength *= 2.0;
-                knock.z = -knock.z;
-            }
-            _ => {}
-        }
-        false
-    }
-
-    /// `LivingEntity.knockback` on a player: the hook runs after the
-    /// knockback resistance and before the motion changes; a mod's strength or
-    /// direction pushes, a cancel pushes nothing, and without a mod in the way
-    /// the push is vanilla's. Needs the prepared data in
-    /// `.local/horizon-client/26.3`; skipped without it.
-    #[test]
-    fn the_native_knockback_hook_changes_or_cancels_a_players_push() {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../.local/horizon-client")
-            .join(horizon_core::VANILLA_VERSION);
-        if !root.join("movement-properties.nbt").exists() {
-            return;
-        }
-        let installed = *KNOCKBACK.get_or_init(|| hook);
-        assert!(std::ptr::fn_addr_eq(
-            installed,
-            hook as fn(Hurting<'_>, &mut Knock) -> bool
-        ));
-        let assets = horizon_client::assets::Assets::load(&root).unwrap();
-        let resources = horizon_client::motion::MotionResources::load(&root, &assets).unwrap();
-        let mut random = horizon_core::random::LegacyRandom::new(1);
-        let hit = HurtSource {
-            damage_type: "minecraft:player_attack",
-            causing: 5,
-            direct: 5,
-        };
-        let mut push = |entity, resistance: f64| {
-            let mut p = horizon_client::motion::PlayerMotion::new(&resources, Vec3::ZERO).unwrap();
-            p.entity_id = entity;
-            p.ground.on_ground = true;
-            if resistance != 0.0 {
-                let attribute = "minecraft:knockback_resistance";
-                let set = p.set_modifier(attribute, "horizon:test", resistance, "add_value", true);
-                set.unwrap();
-            }
-            knock_back(&mut p, &mut random, 0.4, (0.0, 3.0), hit);
-            (p.velocity.x, p.velocity.y, p.velocity.z)
-        };
-        // No mod in the way: vanilla's push, away from z = 3.
-        assert_eq!(push(9200, 0.0), (0.0, 0.4, -0.4));
-        // Canceled: no motion. The hook saw the push and the hit.
-        assert_eq!(push(9201, 0.0), (0.0, 0.0, 0.0));
-        let made = Knock {
-            strength: 0.4,
-            x: 0.0,
-            z: 3.0,
-        };
-        let named = ("minecraft:player_attack".to_owned(), 5, 5);
-        let seen = |entity| -> Vec<_> {
-            let seen = PUSHES.lock().unwrap();
-            seen.iter().filter(|p| p.0 == entity).cloned().collect()
-        };
-        assert_eq!(seen(9201), [(9201, named, made)]);
-        // Twice the strength, direction turned around.
-        assert_eq!(push(9202, 0.0), (0.0, 0.4, 0.8));
-        // Before the resistance (`LivingKnockBackEvent`): a 0.5 resistance still hands the hook
-        // the raw strength, and the push that follows is halved.
-        assert_eq!(push(9203, 0.5), (0.0, 0.2, -0.2));
-        assert_eq!(seen(9203)[0].2.strength, 0.4);
     }
 }

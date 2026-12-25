@@ -56,14 +56,12 @@ mod agent_settings;
 mod allays;
 mod armor_stands;
 mod atlas_slots;
-mod attachment_sync;
 mod banners;
 mod beacon;
 mod bed_geometry;
 mod beds;
 mod beehives;
 mod block_editor;
-mod block_edits;
 mod block_entity_anims;
 mod block_entity_ticks;
 mod block_items;
@@ -176,7 +174,6 @@ mod lan_mobs;
 mod lan_mount_menu;
 mod lan_particles;
 mod lan_pvp;
-mod lan_quiet;
 mod lan_screen;
 mod lan_stations;
 mod lan_trading;
@@ -202,46 +199,13 @@ mod mob_looting;
 mod mob_sounds;
 #[cfg(target_os = "android")]
 mod mobile_controls;
-mod mod_api_host;
 mod mount_menu;
 mod mounts;
 mod moving_pistons;
 mod music;
 mod names;
 mod narrator;
-mod native_biome_colors;
-pub mod native_block_entity_draw;
-mod native_claimed_items;
-mod native_components;
-mod native_criteria;
-mod native_data_maps;
-mod native_entities;
-mod native_entity_refs;
-mod native_explosions;
-mod native_falling;
 mod native_hooks;
-mod native_inventories;
-mod native_item_container;
-mod native_item_energy;
-mod native_item_fluids;
-mod native_lifecycle;
-mod native_menus;
-mod native_mob_draw;
-mod native_mobs;
-mod native_motion;
-mod native_mounts;
-mod native_net;
-mod native_panel;
-mod native_panel_recipes;
-mod native_projectiles;
-mod native_quick_move;
-mod native_recipes;
-mod native_server;
-mod native_ticks;
-mod native_visuals;
-mod native_world_columns;
-mod native_world_edit;
-mod native_world_read;
 mod natural_spawning;
 mod nautili;
 mod net_harness;
@@ -418,16 +382,7 @@ use horizon_world::{
     registry::BlockStateId,
 };
 pub use maps::{NativeMapDecoration, NativeMapInfo};
-pub use native_block_entity_draw::BlockEntityDraw;
-pub use native_claimed_items::{NativeHeldItem, NativeHit, NativeModEvent};
-pub use native_data_maps::NativeDataMapType;
-pub use native_falling::NativeFalling;
 pub use native_hooks::{NativeClock, NativeShake};
-pub use native_item_energy::ItemEnergyBuffer;
-pub use native_mob_draw::{NativeMobRender, NativePlayerRender};
-pub use native_server::NativeExperienceOrb;
-pub use native_world_columns::NativeColumnBlocks;
-pub use native_world_edit::{NativeBlockEdit, NativeBlockRun, NativeHeightmap};
 use std::{
     cell::RefCell,
     collections::{HashMap, HashSet},
@@ -1127,13 +1082,11 @@ impl LevelAccess for GameLevel<'_> {
     fn allow_hopper_pickup_item(&self, pos: BlockPos, item: &str, count: u32) -> bool {
         let mut cancel = false;
         if self.native_authoritative {
-            self.native_hopper_pickup_item(self.dimension, pos, item, count, &mut cancel);
         }
         !cancel
     }
     fn observe_block_changed(&self, pos: BlockPos, old: BlockStateId, new: BlockStateId) {
         if self.native_authoritative {
-            self.native_block_changed(self.dimension, pos, old, new);
         }
     }
     fn observe_neighbor_changed(
@@ -1144,7 +1097,6 @@ impl LevelAccess for GameLevel<'_> {
         moved: bool,
     ) {
         if self.native_authoritative {
-            self.native_neighbor_changed(self.dimension, pos, state, changed, moved);
         }
     }
     fn allow_spread(
@@ -1159,7 +1111,6 @@ impl LevelAccess for GameLevel<'_> {
                 horizon_world::level::Spread::Fluid => "fluid",
                 horizon_world::level::Spread::Fire => "fire",
             };
-            self.native_block_spread(self.dimension, kind, from, to, &mut canceled);
         }
         !canceled
     }
@@ -1172,75 +1123,58 @@ impl LevelAccess for GameLevel<'_> {
     ) -> bool {
         let mut cancel = false;
         if self.native_authoritative {
-            self.native_fluid_level_change(self.dimension, pos, fluid, from, to, &mut cancel);
         }
         !cancel
     }
     fn allow_block_ignite(&self, pos: BlockPos, cause: &'static str) -> bool {
         let mut cancel = false;
         if self.native_authoritative {
-            self.native_block_ignite(self.dimension, self.native_player, pos, cause, &mut cancel);
         }
         !cancel
     }
     fn allow_block_burn(&self, pos: BlockPos) -> bool {
         let mut cancel = false;
         if self.native_authoritative {
-            self.native_block_burn(self.dimension, pos, &mut cancel);
         }
         !cancel
     }
     fn allow_leaves_decay(&self, pos: BlockPos) -> bool {
         let mut cancel = false;
         if self.native_authoritative {
-            self.native_leaves_decay(self.dimension, pos, &mut cancel);
         }
         !cancel
     }
     fn allow_moisture_change(&self, pos: BlockPos, from: i32, to: i32) -> bool {
         let mut cancel = false;
         if self.native_authoritative {
-            self.native_moisture_change(self.dimension, pos, from, to, &mut cancel);
         }
         !cancel
     }
     fn observe_sponge_absorb(&self, pos: BlockPos) {
         if self.native_authoritative {
-            self.native_sponge_absorb(self.dimension, pos);
         }
     }
     fn allow_block_fade(&self, pos: BlockPos, from: BlockStateId, to: BlockStateId) -> bool {
         let mut cancel = false;
         if self.native_authoritative {
-            self.native_block_fade(self.dimension, pos, from, to, &mut cancel);
         }
         !cancel
     }
     fn allow_block_form(&self, pos: BlockPos, from: BlockStateId, to: BlockStateId) -> bool {
         let mut cancel = false;
         if self.native_authoritative {
-            self.native_block_form(self.dimension, pos, from, to, &mut cancel);
         }
         !cancel
     }
     fn allow_note_play(&self, pos: BlockPos, instrument: &str, note: i32) -> bool {
         let mut cancel = false;
         if self.native_authoritative {
-            self.native_note_play(
-                self.dimension,
-                self.native_player,
-                pos,
-                instrument,
-                note,
-                &mut cancel,
-            );
         }
         !cancel
     }
     fn allow_bell_ring(&self, pos: BlockPos) -> bool {
         let mut cancel = false;
         if self.native_authoritative {
-            self.native_bell_ring(self.dimension, self.native_player, pos, &mut cancel);
         }
         !cancel
     }
@@ -1253,15 +1187,6 @@ impl LevelAccess for GameLevel<'_> {
     ) -> bool {
         let mut cancel = false;
         if self.native_authoritative {
-            self.native_cauldron_level_changed(
-                self.dimension,
-                self.native_player,
-                pos,
-                from,
-                to,
-                reason,
-                &mut cancel,
-            );
         }
         !cancel
     }
@@ -1275,14 +1200,12 @@ impl LevelAccess for GameLevel<'_> {
         let mut canceled = false;
         if self.native_authoritative {
             let step = direction.normal();
-            self.native_piston_move(self.dimension, piston, step, push, destroy, &mut canceled);
         }
         !canceled
     }
     fn adjust_signal_source(&self, state: BlockStateId, vanilla: bool) -> bool {
         let mut source = vanilla;
         if self.native_authoritative {
-            self.native_is_signal_source(state, &mut source);
         }
         source
     }
@@ -1297,14 +1220,12 @@ impl LevelAccess for GameLevel<'_> {
         let mut signal = vanilla;
         if self.native_authoritative {
             let face = direction.opposite();
-            self.native_block_signal(self.dimension, pos, state, face, direct, &mut signal);
         }
         signal.clamp(0, 15)
     }
     fn adjust_has_analog_output(&self, state: BlockStateId, vanilla: bool) -> bool {
         let mut output = vanilla;
         if self.native_authoritative {
-            self.native_has_analog_output(state, &mut output);
         }
         output
     }
@@ -1317,7 +1238,6 @@ impl LevelAccess for GameLevel<'_> {
     ) -> i32 {
         let mut output = vanilla;
         if self.native_authoritative {
-            self.native_analog_output(self.dimension, pos, state, direction, &mut output);
         }
         output.clamp(0, 15)
     }
@@ -1331,7 +1251,6 @@ impl LevelAccess for GameLevel<'_> {
         if self.native_authoritative {
             // Any block the hook writes moves the world's revision on.
             let revision = self.world.revision;
-            self.native_random_tick(ticks, self.dimension, pos, *state, handled);
             if !*handled && self.world.revision != revision {
                 *state = self.block_state(pos);
             }
@@ -1347,7 +1266,6 @@ impl LevelAccess for GameLevel<'_> {
         if self.native_authoritative {
             // Any block the hook writes moves the world's revision on.
             let revision = self.world.revision;
-            self.native_tick_block(ticks, self.dimension, pos, *state, handled);
             if !*handled && self.world.revision != revision {
                 *state = self.block_state(pos);
             }
@@ -1364,16 +1282,6 @@ impl LevelAccess for GameLevel<'_> {
         new: &mut Option<BlockStateId>,
     ) {
         if self.native_authoritative {
-            self.native_update_shape(
-                ticks,
-                self.dimension,
-                pos,
-                state,
-                direction,
-                neighbour_pos,
-                neighbour,
-                new,
-            );
         }
     }
     #[allow(clippy::option_option)]
@@ -1385,12 +1293,10 @@ impl LevelAccess for GameLevel<'_> {
         answer: &mut Option<Option<BlockStateId>>,
     ) {
         if self.native_authoritative {
-            self.native_state_for_placement(self.dimension, state, context, fluid, answer);
         }
     }
     fn before_can_survive(&self, pos: BlockPos, state: BlockStateId, survives: &mut Option<bool>) {
         if self.native_authoritative {
-            self.native_can_survive(self.dimension, pos, state, survives);
         }
     }
     fn before_may_place_on(
@@ -1401,7 +1307,6 @@ impl LevelAccess for GameLevel<'_> {
         may: &mut Option<bool>,
     ) {
         if self.native_authoritative {
-            self.native_may_place_on(self.dimension, state, ground, ground_pos, may);
         }
     }
     fn is_client_side(&self) -> bool {
@@ -1411,29 +1316,24 @@ impl LevelAccess for GameLevel<'_> {
         // Asked on both sides, as vanilla asks `isValidBonemealTarget`: a
         // client predicts the use with it. Only a mod answers.
         let mut valid = None;
-        self.native_is_valid_bonemeal_target(self.dimension, pos, state, &mut valid);
         valid
     }
     fn is_bonemeal_success(&mut self, pos: BlockPos, state: BlockStateId) -> bool {
         let mut success = false;
         if self.native_authoritative {
-            self.native_is_bonemeal_success(self.dimension, pos, state, &mut success);
         }
         success
     }
     fn perform_bonemeal(&mut self, ticks: &mut Ticks, pos: BlockPos, state: BlockStateId) {
         if self.native_authoritative {
-            self.native_perform_bonemeal(ticks, self.dimension, pos, state);
         }
     }
     fn before_fire_odds(&self, state: BlockStateId, odds: &mut Option<(i32, i32)>) {
         if self.native_authoritative {
-            self.native_fire_odds(self.dimension, state, odds);
         }
     }
     fn before_smoke_source(&self, state: BlockStateId, smoke: &mut Option<bool>) {
         if self.native_authoritative {
-            self.native_smoke_source(self.dimension, state, smoke);
         }
     }
     fn world_surface(&self, x: i32, z: i32) -> i32 {
@@ -1914,9 +1814,6 @@ struct WorldTables {
     items: Items,
     recipes: Recipes,
     stations: horizon_client::stations::StationData,
-    /// The values of the data map types native mods registered
-    /// (`native_data_map_types`).
-    data_maps: native_data_maps::DataMaps,
 }
 
 impl Resources {
@@ -2040,9 +1937,8 @@ impl UiResources {
                     horizon_client::gfx::panorama::Faces::load(root, defaults)
                 })
             });
-            let mod_image = !horizon_client::mod_api::mods().is_empty();
             let atlas = startup::time("ui.atlas", || {
-                HudAtlas::build_over_with_image(root, defaults, mod_image)
+                HudAtlas::build_over_with_image(root, defaults, false)
             });
             let panorama = panorama
                 .join()
@@ -2501,9 +2397,6 @@ struct Game<'a> {
     /// The glint clock and options, read once at the start of each frame
     /// (game/item_draw.rs).
     glint_frame: horizon_client::item_render::GlintFrame,
-    /// Mod block entities' geometry their mods kept
-    /// (game/native_block_entity_draw.rs).
-    kept_block_entities: std::cell::RefCell<native_block_entity_draw::KeptGeometry>,
     /// `item_level` for one frame, game time, day time and dimension.
     item_level_cache: std::cell::RefCell<
         Option<(
@@ -2764,7 +2657,6 @@ struct Game<'a> {
     waypoints: horizon_client::locator_bar::ClientWaypoints,
     /// The camera the last frame drew from (position, yaw, pitch, fov), for the locator bar.
     locator_camera: Option<([f64; 3], f32, f32, f32)>,
-    native_camera_frame: Option<horizon_client::mod_api::NativeCamera>,
     /// `LocalPlayer.postEffects`: the chains the server has the screen run
     /// (`ClientboundPostEffectsPacket`), in order.
     post_effects: Vec<String>,
@@ -2901,21 +2793,11 @@ struct Game<'a> {
     content_record: Option<String>,
     /// TML's extras (minimap, auto-reconnect): `game/extras.rs`.
     extras: extras::ExtrasState,
-    /// Every item and recipe, for mods (`game/native_recipes.rs`), made once.
-    recipe_tables: native_recipes::RecipeTables,
     /// The server's `ClientboundUpdateRecipesPacket` sets, once it sent any: a
     /// data pack reloaded mid-game replaces what the client read from its own
     /// (the furnace, smithing and stonecutter slots accept these). None on a
     /// single-player world and until the first packet.
     server_recipes: Option<horizon_client::stations::ServerPropertySets>,
-    /// The item panel beside container screens (`game/native_panel.rs`).
-    panel: native_panel::Panel,
-    /// The items native client mods claim and the events they haven't polled (game/native_claimed_items.rs).
-    native_input: native_claimed_items::ModInput,
-    /// The native lifecycle bookkeeping.
-    native_lifecycle: native_lifecycle::NativeLifecycle,
-    /// Native mods' messages waiting (`game/native_net.rs`).
-    native_net: native_net::NativeNet,
     /// The mod whose own screen is open (`Screen::Mod`).
     native_mod_screen: Option<String>,
     /// Meshed sections waiting for an upload budget (TML settings).
@@ -3869,15 +3751,11 @@ impl Game<'_> {
     }
     /// Item entity `i` leaves the level (`Entity.discard`); mods hear it.
     pub(super) fn remove_dropped(&mut self, i: usize) -> ItemEntity {
-        let e = self.dropped.remove(i);
-        self.native_entity_left(e.id);
-        e
+        self.dropped.remove(i)
     }
     /// Experience orb `i` leaves the level (`Entity.discard`); mods hear it.
     pub(super) fn remove_orb(&mut self, i: usize) -> ExperienceOrb {
-        let o = self.orbs.remove(i);
-        self.native_entity_left(o.id);
-        o
+        self.orbs.remove(i)
     }
     /// The item entity `spawn_item` just added, unless a native mod kept it
     /// out of the level (`native_entity_join_level`).
@@ -3920,9 +3798,6 @@ impl Game<'_> {
             stuck: Vec3::ZERO,
         });
         // ServerLevel.addFreshEntity.
-        if self.native_joins_flush(false, self.next_entity) {
-            self.native_item_spawn(self.next_entity, &item, count, position);
-        }
     }
     /// The block entity at `pos` saved with its id and position
     /// (`saveWithFullMetadata`), or the saved one TML keeps as loaded:
@@ -3993,7 +3868,7 @@ impl Game<'_> {
                 }
             });
         let player = self.native_acting_id();
-        self.native_block_drops(pos, state, Some(player), held, None, &mut drops);
+        self.native_block_drops(pos, state, &mut drops);
         drops
     }
     /// Block.popResource
@@ -4036,7 +3911,6 @@ impl Game<'_> {
         self.award_stat("dropped", &thrown.item, thrown.count as i32);
         self.award_custom_stat("drop", 1);
         let player = self.native_acting_id();
-        self.native_item_dropped(player, &thrown.item, thrown.count);
         self.throw_from_eyes(thrown, eye, true);
     }
     /// `Player.createItemStackToDrop`: an item entity thrown from the eyes
@@ -4073,29 +3947,9 @@ impl Game<'_> {
         }
     }
     fn tick_items(&mut self) {
-        // EntityTickEvent.Pre for the items about to tick, and the Post after them.
-        let mut round = self.native_tick_round();
-        if round.listening() {
-            let ticking = self.entity_ticking_area();
-            let merging = self.remote.is_none();
-            let mut i = 0;
-            while let Some(item) = self.dropped.get(i) {
-                let (id, x, z) = (
-                    item.id,
-                    item.position.x.floor() as i32,
-                    item.position.z.floor() as i32,
-                );
-                if !(merging && id > self.ticked_entities_through) && ticking(x, z) {
-                    let kind = native_ticks::TickKind::Fixed("minecraft:item");
-                    self.native_tick_pre_batch(&mut round, id, kind);
-                }
-                i += 1;
-            }
-        }
-        self.tick_dropped_items(&mut round);
-        self.native_tick_post_batch(round);
+        self.tick_dropped_items();
     }
-    fn tick_dropped_items(&mut self, round: &mut native_ticks::TickRound) {
+    fn tick_dropped_items(&mut self) {
         let mut items = std::mem::take(&mut self.dropped);
         // ServerLevel.tick: only entities in entity-ticking chunks tick.
         let ticking = self.entity_ticking_area();
@@ -4109,7 +3963,6 @@ impl Game<'_> {
         for i in 0..items.len() {
             if removed[i] {
                 // Merged into an earlier item before its own tick: it never ticked.
-                round.not_ticked(items[i].id);
                 continue;
             }
             let item = &mut items[i];
@@ -4122,8 +3975,7 @@ impl Game<'_> {
             if !ticking(
                 item.position.x.floor() as i32,
                 item.position.z.floor() as i32,
-            ) || round.canceled(item.id)
-            {
+            ) {
                 continue;
             }
             // ItemEntity.tick's noPhysics (servers only): out of a block
@@ -4190,17 +4042,10 @@ impl Game<'_> {
             let mut alive = alive || (item.age < 6000 && item.position.y > -128.0);
             if merging && !removed[i] && item.age >= 6000 && item.position.y > -128.0 {
                 let mut extra_life = 0;
-                self.native_item_expire(item.id, &item.stack, &mut extra_life);
                 if extra_life > 0 {
                     item.age = 6000 - extra_life.min(32766);
                     alive = true;
                 } else if self.serving.is_some() || self.options.dedicated.is_some() {
-                    self.native_item_despawn(
-                        item.id,
-                        &item.stack.item,
-                        item.stack.count as i32,
-                        [item.position.x, item.position.y, item.position.z],
-                    );
                 }
             }
             if !alive || removed[i] {
@@ -4412,7 +4257,7 @@ impl Game<'_> {
             .iter()
             .map(|b| point_box(b.at, 0.0, 0.0))
             .collect();
-        let native_authoritative = self.native_authoritative();
+        let native_authoritative = false;
         let mut level = GameLevel {
             redstone_experiments: self
                 .level
@@ -5883,7 +5728,6 @@ impl Game<'_> {
         // Native mods, once the game allowed the break: a canceled one keeps
         // the block, and a guest's acknowledgement puts it back in its world.
         let mut canceled = false;
-        self.native_destroy_block(pos, state, &mut canceled);
         if canceled {
             return Ok(());
         }
@@ -6138,7 +5982,6 @@ impl Game<'_> {
             let kind = self.target_type(entity);
             let stack = self.held().cloned();
             let mut claimed = false;
-            self.native_interact_entity(id, &kind, stack.as_ref(), &mut claimed);
             if claimed {
                 self.swing_arm();
                 return Ok(true);
@@ -6169,13 +6012,6 @@ impl Game<'_> {
         let group = horizon_client::cooldowns::group(stack, default.as_ref());
         let mut cancel = false;
         if let (Some(player), Some(name)) = (self.lan_acting_uuid, self.lan_acting_name.clone()) {
-            self.native_player_item_cooldown(
-                player,
-                &name,
-                &stack.item,
-                component.ticks(),
-                &mut cancel,
-            );
         }
         if !cancel {
             self.add_cooldown(group, component.ticks());
@@ -6204,7 +6040,6 @@ impl Game<'_> {
         // canceled click does nothing (a guest's block is sent back).
         if let Some(hit) = block_hit {
             let mut canceled = false;
-            self.native_right_click_block(hit.pos, hit.face, &mut canceled);
             if canceled {
                 // Nothing was used, so nothing consumed the action.
                 self.use_failed = true;
@@ -6355,9 +6190,6 @@ impl Game<'_> {
                     if let (Some(player), Some(name)) =
                         (self.lan_acting_uuid, self.lan_acting_name.clone())
                     {
-                        self.native_player_flower_pot_manipulate(
-                            player, &name, hit.pos, &used.item,
-                        );
                     }
                 }
                 // NoteBlock.useWithoutItem (tuned) and BellBlock.onHit (rung).
@@ -6417,10 +6249,8 @@ impl Game<'_> {
         let on_block = matches!(self.guest_use, Some(GuestUse::OnBlock(_)));
         let mut claimed = false;
         if let Some(hit) = block_hit {
-            self.native_use_item_on(&stack, hit.pos, hit.face, &mut claimed);
         }
         if !claimed && !on_block {
-            self.native_use_item(&stack, &mut claimed);
         }
         if claimed {
             self.swing_arm();
@@ -6535,7 +6365,6 @@ impl Game<'_> {
             let player = horizon_client::lan::playerdata::ints_uuid(self.acting_player_uuid());
             let name = self.acting_player_name().to_owned();
             let (hand, mut cancel) = (self.hand, false);
-            self.native_arrow_nock(player, &name, &stack, hand, has_ammo, &mut cancel);
             if has_ammo && !cancel {
                 self.start_using_item();
             }
@@ -6667,7 +6496,6 @@ impl Game<'_> {
         // BlockItem.place: the used statistic and the placed_block trigger.
         self.award_stat("used", &stack.item, 1);
         self.trigger_block("minecraft:placed_block", target, &stack);
-        self.native_place_block(&stack, target, state);
         self.check_wither_spawn(target)?;
         self.check_golem_spawn(target)?;
         self.consume_held();
@@ -6690,7 +6518,6 @@ impl Game<'_> {
             _ => "minecraft:water",
         };
         let mut cancel = false;
-        self.native_bucket_empty(uuid, &name, pos, fluid, &mut cancel);
         cancel
     }
     /// The player as a block's `useItemOn` / `useWithoutItem` sees them.
@@ -6815,7 +6642,6 @@ impl Game<'_> {
             }
             // A mod's own kind: the owning mod's hook answers.
             ConsumeEffect::Native { kind, data } => {
-                self.native_consume_effect(kind, data);
             }
         }
     }
@@ -7389,14 +7215,11 @@ impl Game<'_> {
         self.tick_totem();
         self.update_totem_ready();
         self.tick_command_extras();
-        self.native_tick();
         self.tick_world(running)
     }
     /// What the tick runs after the local player's own update: effects, the
     /// world's entities and blocks, and the network hub.
     fn tick_world(&mut self, running: bool) -> Result<()> {
-        // Entities added since the last tick join the level before it ticks.
-        self.native_joins_flush(false, 0);
         self.share_spawn_conditions();
         horizon_client::mobs::sulfur_cube::set_tnt_explodes(self.ui.rules.bool("tnt_explodes"));
         self.update_chunk_tickets();
@@ -7420,9 +7243,6 @@ impl Game<'_> {
         if running {
             horizon_client::spans::time("tick_lan_packets", || self.tick_lan_packets());
             horizon_client::spans::time("tick_blocks", || self.tick_blocks())?;
-            // What the blocks spawned (a dispensed minecart, a lit TNT, a
-            // placed boat) joins before the entities tick.
-            self.native_joins_flush(false, 0);
             self.lan_mark_synced();
         }
         if running {
@@ -7461,9 +7281,6 @@ impl Game<'_> {
             if self.remote.is_none() {
                 self.hoppers_catch_items();
             }
-            // Merged, burnt, despawned or picked up.
-            self.native_leaves_flush();
-            self.native_joins_flush(false, 0);
             horizon_client::spans::time("touch_arrows", || self.touch_arrows());
         }
         horizon_client::spans::time("spawn_loaded_entities", || self.spawn_loaded_entities());
@@ -7471,21 +7288,15 @@ impl Game<'_> {
         self.restore_root_vehicle();
         if running {
             horizon_client::spans::time("tick_mobs", || self.tick_mobs())?;
-            // Dead, despawned or gone into a hive.
-            self.native_leaves_flush();
             horizon_client::spans::time("recheck_golem_openers", || self.recheck_golem_openers());
             self.tick_mod_container_viewers();
             horizon_client::spans::time("tick_experience", || self.tick_experience());
-            // Merged, despawned or picked up.
-            self.native_leaves_flush();
             horizon_client::spans::time("entity_portals", || {
                 self.find_entity_portals();
                 self.resolve_arrivals();
             });
         }
-        // The rest of the tick's spawns join, and what left is told of.
-        self.native_joins_flush(false, 0);
-        self.native_leaves_flush();
+        // What left is told of.
         horizon_client::spans::time("tick_lan", || self.tick_lan(false));
         horizon_client::spans::time("tick_hand", || self.tick_hand());
         horizon_client::spans::time("tick_sleep", || self.tick_sleep());
@@ -8139,7 +7950,6 @@ impl Game<'_> {
             .map(|c| c.bar())
             .unwrap_or_else(|| hud_overlays::damage_bar(stack.damage as i32, max_damage));
         // Client-only: a mod may replace or hide the bar vanilla just chose.
-        self.native_item_bar(stack, &mut bar);
         let decorations = hud_overlays::ItemDecorations {
             count: stack.count,
             count_text,
@@ -8157,7 +7967,6 @@ impl Game<'_> {
         ));
         draws.push(hud_layout::GuiDraw::Pop);
         hud_layout::paint(batch, &self.gui.atlas, &draws);
-        self.native_item_decorations(stack, x, y, batch);
     }
     // A function of its own: native mods can't hook one with a `cfg` in its body, and mods hook `hud`.
     #[cfg(target_os = "android")]
@@ -8467,7 +8276,6 @@ impl Game<'_> {
                 // The native mods' health HUD (`native_health_hud`): a mod
                 // that answers draws every row instead.
                 let mut native_health_hud = None;
-                self.native_health_hud(&inputs, wi, hi, &mut native_health_hud);
                 let draws = match native_health_hud {
                     Some(draws) => draws,
                     None => self.health_hud.layout(&inputs, wi, hi),
@@ -8580,7 +8388,6 @@ impl Game<'_> {
             Screen::DebugOptions => self.draw_debug_options(&mut batch),
             Screen::Inventory => {
                 self.draw_inventory(&mut batch);
-                self.draw_mod_browser(&mut batch);
             }
             Screen::Creative => {
                 self.draw_creative(&mut batch);
@@ -8620,7 +8427,6 @@ impl Game<'_> {
         // slot_count mirrors slots() without allocating; keep them in step.
         debug_assert_eq!(self.slot_count(), self.slots().len());
         let view = self.screen_view(batch, screen);
-        self.native_screen_render_post(batch, &view);
     }
     /// `native_screen_render_post` (`ScreenEvent.Render.Post`) for the title's
     /// own screen (`title`, `world_select`, `world_create`, `multiplayer`…),
@@ -8635,7 +8441,6 @@ impl Game<'_> {
         let Some(view) = self.title_screen_view(batch) else {
             return;
         };
-        self.native_screen_render_post(batch, &view);
     }
     /// `CreativeModeInventoryScreen.hasPermissions` (`canUseGameMasterBlocks`
     /// and the Operator Items Tab option) given to `tryRefreshInvalidatedTabs`,
@@ -9194,7 +8999,6 @@ impl Game<'_> {
         // key that closed the container (Tab bound to the inventory) has
         // already moved the focus, and it must not outlive the screen.
         self.pad_clear_focus();
-        self.mod_browser_closed();
         self.reset_inventory_clicks();
         self.close_station();
         self.mount_closed();
@@ -10006,9 +9810,6 @@ impl Game<'_> {
     fn inventory_press(&mut self, right: bool) {
         use horizon_client::container_screen::Target;
         use horizon_client::menu::Input;
-        if self.mod_browser_press(right) {
-            return;
-        }
         if !right && self.sort_press() {
             return;
         }
@@ -10424,7 +10225,7 @@ impl Game<'_> {
         }
     }
     fn click_inventory(&mut self, right: bool) {
-        if self.mod_browser_press(right) || self.mount_click(right) {
+        if self.mount_click(right) {
             return;
         }
         if self.recipe_book_click(right) {
@@ -10538,7 +10339,6 @@ impl Game<'_> {
                 // `ResultSlot.onTake`: the recipe and the stack taken
                 // (native_item_crafted).
                 let player = self.native_acting_id();
-                self.native_item_crafted(player, &format!("minecraft:{recipe}"), &taken);
                 self.award_stat("crafted", &made.0, made.1 as i32);
                 self.award_crafted(&[(format!("minecraft:{recipe}"), ingredients)]);
                 if !shift || crafted >= 64 {
@@ -10970,26 +10770,6 @@ impl Game<'_> {
                         &mut out,
                     );
             }
-            // Mod block entities: their mods draw them (`native_block_entity_submit`),
-            // culled by the bounds they give. A world without any (`has_mods`) has none
-            // to find among its other unrendered block entities (furnaces, hoppers...).
-            let mods = self
-                .world
-                .block_entities
-                .has_mods()
-                .then(|| {
-                    r.visible_block_entities(self.settings.chunk_fade)
-                        .filter(|(_, state)| !self.res.block_entity_render().renders(*state))
-                })
-                .into_iter()
-                .flatten();
-            let untemplated = self.untemplated_mod_block_entities(camera);
-            self.mod_block_entity_geometry(
-                mods.chain(untemplated.iter()),
-                camera,
-                alpha as f32,
-                &mut out,
-            );
             for &(pos, stage) in &cracks {
                 let state = self.world.block(pos[0], pos[1], pos[2]);
                 self.res
@@ -11311,7 +11091,6 @@ impl Game<'_> {
         let mut crit = vanilla_crit;
         let mut multiplier = if vanilla_crit { 1.5 } else { 1.0 };
         if living && damaging {
-            self.native_critical_hit(target_kind, vanilla_crit, &mut crit, &mut multiplier);
         }
         if crit {
             amount *= multiplier;
@@ -11699,10 +11478,6 @@ impl Game<'_> {
     }
     fn tick_mobs(&mut self) -> Result<()> {
         self.tick_creatures()?;
-        if !self.entity_attachments.is_empty() {
-            self.prune_entity_attachments();
-        }
-        self.native_mobs_equipment();
         self.position_rider();
         self.tick_stats();
         self.tick_scoreboard();
@@ -12066,8 +11841,6 @@ impl Game<'_> {
         );
         // TagsUpdatedEvent (SERVER_DATA_LOAD): the world's data is in, before
         // its chunks and players are.
-        self.native_server_data_loaded(false);
-        self.sync_recipe_content();
         self.bosses = Default::default();
         reset_world_progress(&mut self.adv, &mut self.stats);
         self.prefetch_advancement_tree();
@@ -12381,7 +12154,6 @@ impl Game<'_> {
         self.boss_overlay.reset();
         // GameRenderer.resetData (Minecraft.clearClientLevel).
         self.item_activation.reset();
-        self.kept_block_entities.get_mut().clear();
         self.bosses = Default::default();
         self.streaming.paused = true;
         self.world = World::new(self.res.facts().air, 0);
@@ -13050,7 +12822,6 @@ impl Game<'_> {
                 return Ok(UseResult::Fail);
             }
             let mut canceled = false;
-            self.native_fill_bucket(stack, hit.pos, &mut canceled);
             if canceled {
                 return Ok(UseResult::Fail);
             }
@@ -13102,13 +12873,11 @@ impl Game<'_> {
             }
             let target = self.bucket_target(content, &hit);
             let mut canceled = false;
-            self.native_fill_bucket(stack, target, &mut canceled);
             // `mayUseItemAt(blockPos2)`: a block that refuses the fluid passes
             // it to the block beside, so a mod hears that block too (powder
             // snow places like a block and never goes there).
             let beside_too = content != BucketContent::Powder && hit.beside() != target;
             if !canceled && beside_too {
-                self.native_fill_bucket(stack, hit.beside(), &mut canceled);
             }
             if canceled
                 || self.bucket_empty_cancelled(stack, target)
@@ -13319,19 +13088,10 @@ impl Game<'_> {
     ) -> bool {
         let dimension = self.dim.id();
         let mut can_merge = vanilla;
-        self.native_experience_orb_can_merge(
-            dimension,
-            into,
-            from,
-            into_value,
-            from_value,
-            &mut can_merge,
-        );
         if !can_merge {
             return false;
         }
         let mut canceled = false;
-        self.native_experience_orb_merge(dimension, into, from, from_value, &mut canceled);
         !canceled
     }
     /// `ExperienceOrb.scanForMerges`, run by each orb on `tickCount % 20 == 1`:
@@ -13400,8 +13160,6 @@ impl Game<'_> {
             ticks: 0,
             health: 5,
         });
-        // ServerLevel.addFreshEntity.
-        self.native_joins_flush(false, 0);
     }
     fn can_place_used_fire(&mut self, target: [i32; 3]) -> bool {
         let pos = BlockPos::new(target[0], target[1], target[2]);
@@ -13601,7 +13359,6 @@ impl Game<'_> {
         let at = self.eye_position();
         let old_level = self.experience.level;
         let gave = self.experience.give(gained as i32);
-        self.native_player_level_changed(old_level);
         // Player.giveExperienceLevels runs per level, so the first multiple of 5
         // crossed plays the sound (and starts the cooldown for the rest).
         if let Some(level) = gave
@@ -13618,7 +13375,6 @@ impl Game<'_> {
         let ammo = self.get_projectile(stack);
         let mut charge = i32::try_from(ticks).unwrap_or(i32::MAX);
         let mut canceled = false;
-        self.native_arrow_loose(stack, ammo.is_some(), &mut charge, &mut canceled);
         let power = item_use::bow_release_power(ammo.is_some(), charge, canceled);
         let (Some(power), Some(ammo)) = (power, ammo) else {
             return;
@@ -13681,7 +13437,6 @@ impl Game<'_> {
             self.acting_player_name().to_owned(),
             self.next_entity,
         );
-        self.native_entity_shoot_bow(player, &name, projectile, power * 3.0);
         self.player_projectile_shot();
         let pitch = 1.0 / (self.world.random.next_float() * 0.4 + 1.2) + power * 0.5;
         self.audio
@@ -13791,33 +13546,11 @@ impl Game<'_> {
             let inverse_height =
                 horizon_client::first_person::equip_displacement(heights[i], scale);
             let mut canceled = false;
-            self.native_render_hand(
-                hand,
-                item.as_ref(),
-                a,
-                attack,
-                inverse_height,
-                &mut canceled,
-            );
             if canceled {
                 continue;
             }
             let (mut x, mut y, mut z, mut pitch, mut yaw, mut roll, mut pose_scale) =
                 (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0);
-            self.native_render_hand_pose(
-                hand,
-                item.as_ref(),
-                a,
-                attack,
-                inverse_height,
-                &mut x,
-                &mut y,
-                &mut z,
-                &mut pitch,
-                &mut yaw,
-                &mut roll,
-                &mut pose_scale,
-            );
             // No mod moved the hand (always so without one): no matrices to build.
             let pose = [x, y, z, pitch, yaw, roll, pose_scale];
             let to_world = if pose == [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0] {
@@ -13922,7 +13655,6 @@ impl Game<'_> {
                         .map_or(horizon_world::consumable::UseAnimation::None, |c| {
                             horizon_client::first_person::consumable_animation(c)
                         });
-                    self.native_use_animation(&stack, &mut animation);
                     item_use::use_pose(
                         animation,
                         owner.use_item_remaining_ticks as f32,
@@ -14030,7 +13762,6 @@ impl Game<'_> {
         self.skin_slots.forget();
         self.maps.slots.forget();
         self.map_patches.clear();
-        self.kept_block_entities.get_mut().clear();
         horizon_client::ui_theme::reset_atlas();
         self.clear_lod();
         self.pending_uploads.clear();
@@ -14338,14 +14069,6 @@ impl Game<'_> {
                 && let (Some(player), Some(name)) =
                     (self.lan_acting_uuid, self.lan_acting_name.clone())
             {
-                self.native_player_spawn_point_set(
-                    player,
-                    &name,
-                    self.dim.id(),
-                    head,
-                    "bed",
-                    &mut cancel,
-                );
             }
             if !cancel {
                 self.respawn_config = Some(config);
@@ -14405,7 +14128,6 @@ impl Game<'_> {
         }
         if let (Some(player), Some(name)) = (self.lan_acting_uuid, self.lan_acting_name.clone()) {
             let mut cancel = false;
-            self.native_player_bed_enter(player, &name, head, &mut cancel);
             if cancel {
                 return;
             }
@@ -14462,7 +14184,6 @@ impl Game<'_> {
             self.snap_player_model_pitch();
         }
         if let (Some(player), Some(name)) = (self.lan_acting_uuid, self.lan_acting_name.clone()) {
-            self.native_player_bed_leave(player, &name, head);
         }
     }
     fn tick_sleep(&mut self) {        self.sleep_timer = tick_sleep_timer(self.sleep_timer, self.sleeping.is_some());
@@ -14505,12 +14226,10 @@ impl Game<'_> {
                 // SleepFinishedTimeEvent: the mods may move the wake-up time,
                 // never before now (`setTimeAddition` refuses a lower one).
                 let mut asked = target;
-                self.native_sleep_finished_time(self.dim.id(), t, &mut asked);
                 if asked >= t {
                     target = asked;
                 }
                 let mut cancel = false;
-                self.native_time_skip(self.dim.id(), t, target, "sleep", &mut cancel);
                 if !cancel {
                     self.world.day_time = target;
                 }
@@ -15256,7 +14975,6 @@ impl Game<'_> {
                 self.save_game_metadata()
             })?;
         }
-        self.native_world_saved(wait);
         if dedicated {
             dedicated::events::record_server("saved", serde_json::json!({}));
         }
@@ -15284,7 +15002,6 @@ impl Game<'_> {
         // PlayerEvent.SaveToFile for the owner, once level.dat is written.
         if let Some((uuid, name)) = stored_owner {
             let directory = horizon_client::lan::playerdata::directory(&self.world_root);
-            self.native_player_save_to_file(uuid, &name, &directory);
         }
         // PlayerList.saveAll: every placed player saves with the server, to
         // their own file (`PlayerDataStorage.save`); the owner is also in the
@@ -15299,9 +15016,7 @@ impl Game<'_> {
             let mut host = host;
             let directory = horizon_client::lan::playerdata::directory(&self.world_root);
             for g in host.hub.guests.iter_mut().filter(|g| g.placed) {
-                self.guest_attachments_into(g);
                 horizon_client::lan::playerdata::save(g, &self.world_root);
-                self.native_player_save_to_file(g.uuid, &g.name, &directory);
             }
             self.lan = Some(host);
         }
@@ -15388,7 +15103,6 @@ impl Game<'_> {
         if self.renderer.as_mut().is_some_and(|r| r.display_changed()) {
             self.apply_ui_settings();
         }
-        self.observe_screen();
         // Minecraft.doWorldLoad: the LevelLoadingScreen while single player's
         // server starts, with the server's chunk map and progress.
         if let Some(starting) = &self.integrated_starting {
@@ -15605,14 +15319,9 @@ impl Game<'_> {
         let g = self.debug_gizmos(alpha as f32, camera.to_array());
         lines.extend(g.lines);
         let on_top = g.on_top;
-        let colored_lights = if self.title.is_none() {
-            self.native_frame_visuals(camera, alpha, &mut lines)
-        } else {
-            Vec::new()
-        };
+        let colored_lights: Vec<horizon_client::dynamic_light::Colored> = Vec::new();
         let emissive_layers = if self.title.is_none() {
             let mut requests = Vec::new();
-            self.native_emissive(&mut requests);
             // Native mods' overlays first, then the packs' OptiFine emissive blocks.
             horizon_client::native_emissive::table(
                 &self.pack.render.sprite_layers,
@@ -15659,7 +15368,6 @@ impl Game<'_> {
                 .filter(|h| {
                     let state = self.world.block(h.pos[0], h.pos[1], h.pos[2]);
                     let mut canceled = false;
-                    self.native_block_highlight(h.pos, state, alpha as f32, &mut canceled);
                     !canceled
                 })
                 .map(|h| {
@@ -15742,32 +15450,6 @@ impl Game<'_> {
         let distance = (terrain_distance * 16) as f32;
         let depth_far =
             horizon_client::camera::depth_far(terrain_distance, self.settings.cloud_range);
-        // Only native mods read it: no matrices or allocation per frame without one.
-        let mods_read_camera = !horizon_client::mod_api::mods().is_empty();
-        self.native_camera_frame = (mods_read_camera && !title).then(|| {
-            let partial = camera_alpha as f32;
-            horizon_client::mod_api::NativeCamera {
-                position: camera.to_array(),
-                eye_height: self.view.eye_height_old
-                    + (self.view.eye_height - self.view.eye_height_old) * partial,
-                partial_tick: partial,
-                yaw,
-                pitch,
-                fov_degrees,
-                near: 0.05,
-                far: depth_far,
-                view: (bob * spin * horizon_client::camera::view_matrix(yaw, pitch))
-                    .to_cols_array(),
-                projection: glam::Mat4::perspective_rh(
-                    fov_degrees.to_radians(),
-                    size[0] as f32 / size[1].max(1) as f32,
-                    depth_far,
-                    0.05,
-                )
-                .to_cols_array(),
-                dimension: self.dim.id().to_string(),
-            }
-        });
         self.view_frustum = self
             .renderer
             .as_ref()
@@ -17100,7 +16782,6 @@ impl ApplicationHandler for Game<'_> {
         };
         self.handle_window_event(event_loop, id, event, input_trace::InputOrigin::User);
         if let Some((event, modifiers)) = key {
-            self.native_input_key(&event, modifiers);
         }
     }
     fn device_event(&mut self, _: &ActiveEventLoop, _: DeviceId, event: DeviceEvent) {
@@ -17214,14 +16895,12 @@ impl Game<'_> {
         };
         if let Some((button, pressed, modifiers)) = mouse {
             let mut canceled = false;
-            self.native_mouse_button_pre(button, pressed, modifiers, &mut canceled);
             if canceled {
                 return;
             }
         }
         self.handle_window_event_inner(event_loop, event);
         if let Some((button, pressed, modifiers)) = mouse {
-            self.native_mouse_button_post(button, pressed, modifiers);
         }
     }
     fn handle_window_event_inner(&mut self, event_loop: &dyn EventLoopCtl, mut event: WindowEvent) {
@@ -17532,19 +17211,7 @@ impl Game<'_> {
                 let (button, modifiers) = (glfw_button(*button), glfw_modifiers(self.modifiers));
                 let mut canceled = false;
                 if *state == ElementState::Pressed {
-                    self.native_screen_mouse_button_pressed_pre(
-                        &screen,
-                        button,
-                        modifiers,
-                        &mut canceled,
-                    );
                 } else {
-                    self.native_screen_mouse_button_released_pre(
-                        &screen,
-                        button,
-                        modifiers,
-                        &mut canceled,
-                    );
                 }
                 if canceled {
                     return Ok(());
@@ -17694,12 +17361,6 @@ impl Game<'_> {
                         && let Some(screen) = self.screen_view_now()
                     {
                         let mut canceled = false;
-                        self.native_screen_mouse_scrolled_pre(
-                            &screen,
-                            [scaled(raw_x), scaled(raw_y)],
-                            glfw_modifiers(self.modifiers),
-                            &mut canceled,
-                        );
                         if canceled {
                             return Ok(());
                         }
@@ -17733,18 +17394,6 @@ impl Game<'_> {
                     {
                         if !self.pad_synthetic_input() {
                             let mut canceled = false;
-                            self.native_mouse_scrolling(
-                                [scaled(raw_x), scaled(raw_y)],
-                                [horizontal_steps, vertical_steps],
-                                [
-                                    self.physical_buttons.contains(&MouseButton::Left),
-                                    self.physical_buttons.contains(&MouseButton::Middle),
-                                    self.physical_buttons.contains(&MouseButton::Right),
-                                ],
-                                [self.cursor.0, self.cursor.1],
-                                glfw_modifiers(self.modifiers),
-                                &mut canceled,
-                            );
                             if canceled {
                                 return Ok(());
                             }
@@ -18188,14 +17837,6 @@ impl Game<'_> {
                 {
                     // The recipe book's search box takes every key but Escape.
                     self.recipe_key(&event);
-                }
-                WindowEvent::KeyboardInput { event, .. }
-                    if self.mod_browser_typing()
-                        && event.state == ElementState::Pressed
-                        && !matches!(event.physical_key, PhysicalKey::Code(KeyCode::Escape)) =>
-                {
-                    // A mod's item panel's search box, as the recipe book's.
-                    self.mod_browser_key(&event);
                 }
                 WindowEvent::KeyboardInput { event, .. }
                     if self.station_typing()
@@ -18995,7 +18636,6 @@ impl<'a> Game<'a> {
             frames: 0,
             menu_blur_kept: false,
             glint_frame: Default::default(),
-            kept_block_entities: Default::default(),
             item_level_cache: Default::default(),
             world_frames: 0,
             fps: 0.0,
@@ -19147,7 +18787,6 @@ impl<'a> Game<'a> {
             waypoint_styles: prepared.waypoint_styles,
             waypoints: Default::default(),
             locator_camera: None,
-            native_camera_frame: None,
             post_effects: Vec::new(),
             spectated_post_effect: None,
             experience_display: Default::default(),
@@ -19245,12 +18884,7 @@ impl<'a> Game<'a> {
             creative_effect_tip: None,
             content_record: None,
             extras: Default::default(),
-            recipe_tables: Default::default(),
             server_recipes: None,
-            panel: Default::default(),
-            native_input: Default::default(),
-            native_lifecycle: Default::default(),
-            native_net: Default::default(),
             native_mod_screen: None,
             sky_darken_memo: Default::default(),
             water_plane_memo: Default::default(),
@@ -19663,7 +19297,7 @@ impl Game<'_> {
     fn recipes(&self) -> &Recipes {
         match &self.world_tables {
             Some(t) => &t.recipes,
-            None => self.synced_recipes().unwrap_or_else(|| self.res.recipes()),
+            None => self.res.recipes(),
         }
     }
     fn stations(&self) -> &horizon_client::stations::StationData {
@@ -19701,7 +19335,6 @@ impl Game<'_> {
         // The ask of this load, both here and on `/reload`: a native mod
         // recomputes the pack files it contributes every time.
         let mut contributed = Vec::new();
-        self.native_data_pack_files(&mut contributed);
         let files = functions::overlay_files(
             &self.world_root,
             &self.options.resources,
@@ -19732,20 +19365,11 @@ impl Game<'_> {
             }
         };
         let stations = horizon_client::stations::StationData::load(root, &items, &overlay);
-        let mut data_map_types = Vec::new();
-        self.native_data_map_types(&mut data_map_types);
-        let data_maps = native_data_maps::DataMaps::load(
-            &data_map_types,
-            &files,
-            &items.item_tags,
-            &items.block_tags,
-        );
         Some(WorldTables {
             files,
             items,
             recipes,
             stations,
-            data_maps,
         })
     }
     /// Reload the content tables with the world's packs, as
@@ -19755,10 +19379,7 @@ impl Game<'_> {
             return;
         }
         self.world_tables = self.build_world_tables();
-        self.recipe_tables.categories = None;
         horizon_client::structure_blocks::forget_loot_data();
-        // Before the players are sent the reloaded data below.
-        self.sync_recipe_content();
         // PlayerList.reloadResources: the tags and recipes go to the players
         // and their advancements reload. The synchronized registries (the
         // dialogs, and the commands' ids of them) stay the hub's.
@@ -19785,7 +19406,6 @@ impl Game<'_> {
             &overlay,
         ));
         self.adv.reset_tree();
-        self.native_server_data_loaded(true);
     }
 
     fn join_world_rest(&mut self) -> Result<()> {
@@ -21924,9 +21544,6 @@ pub fn run_with() -> Result<()> {
     {
         return Ok(());
     }
-    let _ = horizon_client::health::HURT_SERVER.set(native_hooks::hurt_server);
-    let _ = horizon_client::block_contact::HOOK.set(native_hooks::block_contact);
-    let _ = horizon_client::health::KNOCKBACK.set(native_hooks::knockback);
     // Before any worker starts: on Linux they go behind the server thread
     // and the render thread.
     horizon_threads::put_helpers_behind();

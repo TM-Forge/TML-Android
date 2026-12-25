@@ -482,28 +482,6 @@ fn tidy(slot: &mut Option<ItemStack>) {
     }
 }
 
-/// Hook point for native mods (docs/native-mods.md, listed in `native-hooks.json`
-/// with the game's): container slot `slot` of the content mod menu type `menu`
-/// (`data/<id>/horizon/menu/`) is asked whether it takes `stack`
-/// (`Slot.mayPlace`) and how many of it it holds (`Slot.getMaxStackSize`).
-/// `may_place` and `max_stack` hold the type's own answer (false on one of its
-/// `results`, true elsewhere, and 99): change them for your own menu types.
-/// `max_stack` is kept to 1 to 99,
-/// and the item's own stack size still caps it. Asked on the server, for each
-/// click, drag and shift-click that puts an item in a slot, several times for
-/// one shift-click: answer from `stack` alone, and fast. API
-/// 130.
-#[inline(always)]
-pub fn native_menu_slot_rules(
-    menu: &str,
-    slot: usize,
-    stack: &ItemStack,
-    may_place: &mut bool,
-    max_stack: &mut u32,
-) {
-    crate::native_client_hooks::menu_slot_rules(menu, slot, stack, may_place, max_stack);
-}
-
 /// An index outside the slot list: vanilla's `IndexOutOfBoundsException`.
 pub const OUT_OF_BOUNDS: &str = "IndexOutOfBoundsException";
 
@@ -1417,7 +1395,7 @@ impl Menu {
                         .is_some_and(|m| i.equip_allowed.as_ref().is_none_or(|a| a.contains(m)))
             }),
             Role::Shulker => fits_inside_container_items(stack),
-            Role::Mod | Role::ModResult => self.mod_slot(s, stack).0,
+            Role::Mod | Role::ModResult => self.mod_slot(s).0,
             Role::Hidden => false,
             Role::Fuel => Self::is_fuel(env, stack) || Self::is_bucket(stack),
             Role::Output | Role::CraftResult | Role::Inert => false,
@@ -1558,17 +1536,12 @@ impl Menu {
     }
 
     /// A mod menu type's slot `s`: whether it takes `stack` (`Slot.mayPlace`:
-    /// anything but on a result) and how many it holds (`Slot.getMaxStackSize`),
-    /// then as the mods' hook says.
-    fn mod_slot(&self, s: usize, stack: &ItemStack) -> (bool, u32) {
-        let Kind::Mod(t) = self.kind else {
+    /// anything but on a result) and how many it holds (`Slot.getMaxStackSize`).
+    fn mod_slot(&self, s: usize) -> (bool, u32) {
+        if !matches!(self.kind, Kind::Mod(_)) {
             return (false, 0);
-        };
-        let mut may_place = self.slots[s].role == Role::Mod;
-        let mut max_stack = CONTAINER_MAX;
-        let index = self.slots[s].index;
-        native_menu_slot_rules(t.id, index, stack, &mut may_place, &mut max_stack);
-        (may_place, max_stack.clamp(1, CONTAINER_MAX))
+        }
+        (self.slots[s].role == Role::Mod, CONTAINER_MAX)
     }
 
     /// `Slot.getMaxStackSize(stack)`.
@@ -1582,7 +1555,7 @@ impl Menu {
             // The lectern's bookAccess holds one.
             Role::Plain if self.kind == Kind::Lectern && self.slots[s].container == MAIN => 1,
             Role::Fuel if Self::is_bucket(stack) => return 1,
-            Role::Mod | Role::ModResult => self.mod_slot(s, stack).1,
+            Role::Mod | Role::ModResult => self.mod_slot(s).1,
             // `Container.getMaxStackSize` is vanilla's 99, which no data pack's
             // item reaches; a native mod's item may, and its own size is the cap.
             _ => u32::MAX,
@@ -2133,7 +2106,7 @@ impl Menu {
                 // never aims at its result.
                 let refuses = match self.slots[dest].role {
                     Role::Hidden => true,
-                    Role::ModResult => !self.mod_slot(dest, stack).0,
+                    Role::ModResult => !self.mod_slot(dest).0,
                     _ => false,
                 };
                 let max = match self.slot(dest) {
@@ -3616,24 +3589,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn installed_slot_rules_change_mod_menu_placement() {
-        let installed =
-            crate::native_client_hooks::install(crate::native_client_hooks::NativeClientHooks {
-                menu_slot_rules: |menu, slot, _, may_place, max_stack| {
-                    if menu == "test:rules" && slot == 0 {
-                        *may_place = false;
-                        *max_stack = 7;
-                    }
-                },
-                living_heal: |_, _, _| {},
-                living_breathe: |_, _, _, _, _| {},
-                living_drown: |_, _, _, _, _, _| {},
-                living_fall: |_, _, _, _, _| {},
-                living_jump: |_, _| {},
-                ingredient: |_, _, _| {},
-                ingredient_test: |_, _, _, _| {},
-            });
-        assert!(installed.is_ok());
+    fn a_mod_menu_type_takes_items_in_its_container_slots() {
         let kind = Kind::Mod(Box::leak(Box::new(crate::containers::ModMenuType {
             id: "test:rules",
             slots: 1,
@@ -3641,8 +3597,7 @@ pub(crate) mod tests {
             results: vec![],
         })));
         let menu = Menu::new(kind);
-        let stack = ItemStack::new("minecraft:stone", 1);
-        assert_eq!(menu.mod_slot(0, &stack), (false, 7));
+        assert_eq!(menu.mod_slot(0), (true, CONTAINER_MAX));
     }
 
     /// A cancelled `AnvilCraftEvent.Pre` refuses the take: the result sits in

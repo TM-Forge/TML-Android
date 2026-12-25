@@ -3,7 +3,6 @@
 //! every connection state, shared by the TML client and (later) server.
 // `deny`, not `forbid`: crypto/blocks.rs allows the ARMv8 AES intrinsics, nothing else.
 #![deny(unsafe_code)]
-pub mod attachment_sync;
 pub mod buf;
 pub mod chunk;
 pub mod connection;
@@ -13,10 +12,7 @@ pub mod frame;
 pub mod hash_ops;
 pub mod ids;
 pub mod item;
-pub mod mod_list;
-pub mod mod_net;
 pub mod packets;
-pub mod quiet;
 pub mod registry;
 mod resolver;
 pub use resolver::{server_redirect, set_name_servers};

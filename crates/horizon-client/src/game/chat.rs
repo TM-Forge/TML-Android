@@ -62,7 +62,6 @@ impl Game<'_> {
         base: Option<&horizon_client::command::Dispatcher>,
     ) -> horizon_client::command::Dispatcher {
         let mut names = Vec::new();
-        self.native_commands(&mut names);
         // The window answers this one itself, as it does a client mod's.
         names.push(horizon_client::ram_limit::COMMAND);
         let base = match base {

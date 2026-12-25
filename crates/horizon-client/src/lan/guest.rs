@@ -9,7 +9,6 @@ use crate::{
 };
 use horizon_core::geometry::{Aabb, Vec3};
 use horizon_protocol::{
-    attachment_sync,
     item::Stack,
     packets::{
         configuration::{ClientInformation, CustomPayload},
@@ -495,25 +494,6 @@ impl Guest {
     }
     pub fn send(&self, packet: &play::Clientbound) {
         self.sender.send(packet.encode());
-    }
-    /// Whether the guest is placed and on a TML client (the only one that
-    /// reads synced attachments).
-    pub fn reads_attachment_sync(&self) -> bool {
-        self.placed && self.brand == "horizon"
-    }
-    /// A holder's synced attachments, if the guest reads them; a message too big
-    /// for one payload is not sent.
-    pub fn send_attachment_sync(&self, message: &attachment_sync::Message) {
-        if !self.reads_attachment_sync() {
-            return;
-        }
-        match attachment_sync::encode(message) {
-            Ok(data) => self.send(&play::Clientbound::CustomPayload(CustomPayload {
-                channel: attachment_sync::CHANNEL.into(),
-                data,
-            })),
-            Err(e) => log::debug!("TML: attachment sync not sent: {e}"),
-        }
     }
     /// `Entity.stopRiding`: out of the vehicle it rode.
     pub fn stop_riding(&mut self) {

@@ -19,8 +19,7 @@ const TABS: [&str; 3] = [
 /// Difficulty ids, in the cycle button's order.
 pub const DIFFICULTIES: [&str; 4] = ["peaceful", "easy", "normal", "hard"];
 
-/// WorldCreationUiState beyond the name and seed. Kept as JSON when the game starts again to
-/// create the world with other content mods (world_content.rs `request_create`).
+/// WorldCreationUiState beyond the name and seed.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct WorldOptions {
@@ -49,9 +48,6 @@ pub struct WorldOptions {
     /// The folder of packs for the new world (vanilla's `mcworld-`
     /// temporary folder), made when Data Packs first opens.
     pub pack_dir: Option<std::path::PathBuf>,
-    /// TML: the content mods adding blocks or items the world plays with; none chosen, the
-    /// ones running now (world_content.rs).
-    pub mods: Option<std::collections::BTreeSet<String>>,
 }
 
 /// The rules by name as their text, set back through [`GameRules::set_string`].
@@ -96,7 +92,6 @@ impl Default for WorldOptions {
             rules: crate::gamerules::GameRules::default(),
             data_packs: vec!["vanilla".into()],
             pack_dir: None,
-            mods: None,
         }
     }
 }

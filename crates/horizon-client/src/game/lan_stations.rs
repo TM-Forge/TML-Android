@@ -502,35 +502,6 @@ impl Game<'_> {
         window: i32,
         id: i32,
     ) {
-        // A mod container's menu: its mod's buttons (`native_menu_button`),
-        // as handleContainerButtonClick checks them: the open menu, not a
-        // spectator, still valid.
-        if let Some(g) = host.hub.guest(conn)
-            && let Some(menu) = g.menu.as_ref().filter(|m| m.window == window)
-            && let Some(pos) = menu.pos
-            && self.mod_menu_at(pos).is_some()
-        {
-            if !g.spectator() && menu.slots.still_valid(&self.world, g, menu.pos) {
-                // The clicking player's cursor stack (`clickMenuButton`'s
-                // other half). Single player's own player is a guest of
-                // its own host too (`lan.rs:165`), so this one path covers
-                // both single player and a LAN guest.
-                let mut carried = g.carried.clone();
-                // As that player: `native_acting_player`, `native_acting_id`
-                // and `native_give_stack` answer for the one who pressed.
-                self.as_guest(host, conn, |game| {
-                    game.mod_menu_button(pos, id, &mut carried)
-                });
-                if host.hub.guest(conn).is_some_and(|g| g.carried != carried) {
-                    let net = host.hub.stack(&carried);
-                    if let Some(g) = host.hub.guest_mut(conn) {
-                        g.carried = carried;
-                        g.send(&C::SetCursorItem(play::SetCursorItem { item: net }));
-                    }
-                }
-            }
-            return;
-        }
         // LecternMenu's page buttons and Take Book.
         if self.lan_lectern_op(host, conn, window, |menu, env| {
             menu.button(env, id);

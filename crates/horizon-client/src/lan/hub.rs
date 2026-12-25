@@ -184,51 +184,9 @@ pub enum HostEvent {
     Error(String),
 }
 
-/// The criteria `CriteriaTriggers.TICK` granted one player.
-pub struct TickGrants {
-    pub player: u128,
-    pub name: String,
-    pub grants: Vec<super::advancements::CriterionGrant>,
-}
-
-/// What one player started and stopped tracking, in order, for the game to
-/// tell the mods.
-pub struct TrackingBatch {
-    pub player: u128,
-    pub name: String,
-    pub events: Vec<super::entity::TrackEvent>,
-}
-
-/// Moves a guest's tracking events into `out`, one batch.
-fn take_tracking(g: &mut Guest, out: &mut Vec<TrackingBatch>) {
-    let events = g.tracker.take_events();
-    if !events.is_empty() {
-        out.push(TrackingBatch {
-            player: g.uuid,
-            name: g.name.clone(),
-            events,
-        });
-    }
-}
-
 pub struct Hub {
-    /// Clicks on and closings of native mods' menus, for the game.
-    pub native_menu_events: Vec<super::menu::NativeMenuEvent>,
-    /// Kicks waiting for the game thread to notify native mods.
+    /// Kicks waiting for the game thread to notify.
     pending_kicks: Vec<HostEvent>,
-    /// The entities players started and stopped tracking, collected by
-    /// `collect_tracking`, for the game to tell the mods.
-    pub native_tracking: Vec<TrackingBatch>,
-    /// Criteria `CriteriaTriggers.TICK` granted to players, for the game to
-    /// tell the mods.
-    pub native_advancement_grants: Vec<TickGrants>,
-    /// Whether any native mod is loaded: `Input` and `Sneak` events only exist for them, so
-    /// the hub queues none otherwise. The game sets it before each poll.
-    pub mods_loaded: bool,
-    /// Players a native mod hid (`native_hide_player`), by UUID, on or off:
-    /// only players of at least that permission level see them, in the
-    /// player list, the world and their joining and leaving.
-    pub hidden: crate::fast_hash::FxHashMap<u128, u8>,
     pub lan: Lan,
     pub config: HubConfig,
     pub encoder: ChunkEncoder,
@@ -303,9 +261,6 @@ pub struct Hub {
     pub synced: Vec<(i32, i32)>,
     /// What one tick of entity tracking sends each guest, kept between ticks.
     entity_out: Vec<Vec<Vec<u8>>>,
-    /// Server mods' commands, a root in the commands report's format, sent
-    /// after vanilla's; the key the game last set them for.
-    mod_commands: (serde_json::Value, Option<u64>),
 }
 
 fn string(s: &str) -> Tag {
@@ -580,13 +535,7 @@ impl Hub {
             joined: Default::default(),
             synced: Vec::new(),
             entity_out: Vec::new(),
-            mod_commands: (serde_json::Value::Null, None),
-            native_menu_events: Vec::new(),
             pending_kicks: Vec::new(),
-            native_tracking: Vec::new(),
-            native_advancement_grants: Vec::new(),
-            mods_loaded: false,
-            hidden: Default::default(),
             teams: Vec::new(),
             nicknames: std::collections::HashMap::new(),
         }
@@ -861,72 +810,6 @@ impl Hub {
         }
     }
 
-    /// Whether a player of `permission` sees the player `uuid`: not one a
-    /// native mod hid from players below a higher level.
-    pub fn sees(&self, permission: u8, uuid: u128) -> bool {
-        self.hidden
-            .get(&uuid)
-            .is_none_or(|&level| permission >= level)
-    }
-
-    /// The player lists after `hidden` or a permission changed: each placed
-    /// player loses the players hidden from it (ClientboundPlayerInfoRemove)
-    /// and gets back those it sees again (an ADD_PLAYER entry). A change
-    /// checks the client's entity pairs again, so the tracker follows too.
-    /// Nothing runs while nobody is hidden.
-    fn sync_hidden(&mut self) {
-        if self.hidden.is_empty() && self.guests.iter().all(|g| g.tab_hidden.is_empty()) {
-            return;
-        }
-        let candidates: Vec<usize> = (0..self.guests.len())
-            .filter(|&j| {
-                let u = self.guests[j].uuid;
-                self.guests[j].placed
-                    && (self.hidden.contains_key(&u)
-                        || self.guests.iter().any(|g| g.tab_hidden.contains(&u)))
-            })
-            .collect();
-        for i in 0..self.guests.len() {
-            if !self.guests[i].placed {
-                continue;
-            }
-            for &j in &candidates {
-                let (viewer, other) = (&self.guests[i], &self.guests[j]);
-                if i == j {
-                    continue;
-                }
-                let hide = !self.sees(viewer.permission, other.uuid);
-                if hide == viewer.tab_hidden.contains(&other.uuid) {
-                    continue;
-                }
-                let packet = if hide {
-                    C::PlayerInfoRemove(play::PlayerInfoRemove {
-                        uuids: vec![other.uuid],
-                    })
-                } else {
-                    C::PlayerInfoUpdate(play::PlayerInfoUpdate {
-                        actions: Self::INFO_ACTIONS,
-                        entries: vec![self.player_info(
-                            other.uuid,
-                            &other.name,
-                            other.game_mode,
-                            other.latency.load(Ordering::Relaxed),
-                        )],
-                    })
-                };
-                let uuid = other.uuid;
-                let viewer = &mut self.guests[i];
-                viewer.send(&packet);
-                if hide {
-                    viewer.tab_hidden.insert(uuid);
-                } else {
-                    viewer.tab_hidden.remove(&uuid);
-                }
-                viewer.moved = true;
-            }
-        }
-    }
-
     fn player_info(&self, uuid: u128, name: &str, mode: i32, latency: i32) -> play::PlayerInfo {
         let guest = self.guests.iter().find(|g| g.uuid == uuid);
         play::PlayerInfo {
@@ -1057,8 +940,7 @@ impl Hub {
         self.send_permission_level(i);
         self.send_initial_recipe_book(i);
         // PlayerList.placeNewPlayer broadcasts the join line before
-        // players.add: the others read it, the newcomer doesn't (nor those
-        // a native mod hides it from).
+        // players.add: the others read it, the newcomer doesn't.
         let joined = C::SystemChat(play::SystemChat {
             content: gray_names(
                 "multiplayer.player.joined",
@@ -1068,9 +950,7 @@ impl Hub {
         })
         .encode();
         for g in self.guests.iter().filter(|g| g.placed && g.conn != conn) {
-            if self.sees(g.permission, uuid) {
-                g.sender.send(joined.clone());
-            }
+            g.sender.send(joined.clone());
         }
         self.guests[i].placed = true;
         self.resend_teleport(i, None);
@@ -1080,24 +960,19 @@ impl Hub {
             icon: self.lan.shared.config.favicon.clone(),
         }));
         // The player list: everyone already here, then the newcomer to all.
-        let mut entries = Vec::new();
-        // Players a native mod hid from the newcomer stay out of its list,
-        // and a hidden newcomer out of theirs.
-        let permission = self.guests[i].permission;
-        let mut hidden = Vec::new();
-        for o in self.guests.iter().filter(|o| o.conn != conn && o.placed) {
-            if !self.sees(permission, o.uuid) {
-                hidden.push(o.uuid);
-                continue;
-            }
-            entries.push(self.player_info(
-                o.uuid,
-                &o.name,
-                o.game_mode,
-                o.latency.load(Ordering::Relaxed),
-            ));
-        }
-        self.guests[i].tab_hidden.extend(hidden);
+        let entries: Vec<_> = self
+            .guests
+            .iter()
+            .filter(|o| o.conn != conn && o.placed)
+            .map(|o| {
+                self.player_info(
+                    o.uuid,
+                    &o.name,
+                    o.game_mode,
+                    o.latency.load(Ordering::Relaxed),
+                )
+            })
+            .collect();
         self.guests[i].send(&C::PlayerInfoUpdate(play::PlayerInfoUpdate {
             actions: Self::INFO_ACTIONS,
             entries,
@@ -1107,13 +982,8 @@ impl Hub {
             entries: vec![self.player_info(uuid, &name, mode, 0)],
         })
         .encode();
-        let level = self.hidden.get(&uuid).copied();
         for g in self.guests.iter_mut().filter(|g| g.placed) {
-            if level.is_some_and(|l| g.permission < l) {
-                g.tab_hidden.insert(uuid);
-            } else {
-                g.sender.send(newcomer.clone());
-            }
+            g.sender.send(newcomer.clone());
         }
         self.send_level_info(i, ctx, true);
         // ServerLevel.addNewPlayer: the chunk tracking starts at the player.
@@ -1297,42 +1167,10 @@ impl Hub {
         self.sync.commands.as_ref().is_some_and(|t| t.has(name))
     }
 
-    /// The key [`Hub::set_mod_commands`] last had: the game compares it
-    /// with its server mods' each tick.
-    pub fn mod_commands_key(&self) -> Option<u64> {
-        self.mod_commands.1
-    }
-    /// Server mods' commands changed: every player gets their tree again.
-    pub fn set_mod_commands(&mut self, key: u64, commands: serde_json::Value) {
-        let resend = self.mod_commands.0 != commands;
-        self.mod_commands = (commands, Some(key));
-        if resend {
-            for i in 0..self.guests.len() {
-                if self.guests[i].placed {
-                    self.send_commands(i);
-                }
-            }
-        }
-    }
-
     /// Commands.sendCommands: the command tree for this player.
     fn send_commands(&self, i: usize) {
         let g = &self.guests[i];
-        let mut packet = self.commands_packet(g.permission);
-        // What the mods took out is not in the tree the client gets.
-        if !g.hidden_commands.is_empty() {
-            let hidden: Vec<i32> = packet
-                .nodes
-                .iter()
-                .enumerate()
-                .filter(|(_, n)| n.kind == 1 && g.hidden_commands.contains(&n.name))
-                .map(|(i, _)| i as i32)
-                .collect();
-            let root = packet.root as usize;
-            if let Some(root) = packet.nodes.get_mut(root) {
-                root.children.retain(|c| !hidden.contains(c));
-            }
-        }
+        let packet = self.commands_packet(g.permission);
         g.send(&C::Commands(packet));
     }
 
@@ -1345,7 +1183,6 @@ impl Hub {
                     permission,
                     dedicated,
                     &self.sync.builtin,
-                    &self.mod_commands.0,
                     &self.sync.features,
                 )
             }
@@ -1690,7 +1527,6 @@ impl Hub {
             }
         }
         self.sync_containers(ctx.world);
-        self.sync_hidden();
         self.track_entities(ctx);
         for i in 0..self.guests.len() {
             if self.here(&self.guests[i]) {
@@ -1726,27 +1562,8 @@ impl Hub {
         }
     }
 
-    /// The starts and stops of tracking the guests had since the last call
-    /// are kept in `native_tracking`.
-    pub fn collect_tracking(&mut self) {
-        for g in &mut self.guests {
-            take_tracking(g, &mut self.native_tracking);
-        }
-    }
-
     fn remove_guest(&mut self, i: usize, reason: &str) -> Guest {
         let mut g = self.guests.remove(i);
-        if let Some(m) = g
-            .menu
-            .as_ref()
-            .filter(|m| m.slots == super::menu::Slots::Native)
-        {
-            self.native_menu_events
-                .push(super::menu::NativeMenuEvent::Closed {
-                    uuid: g.uuid,
-                    window: m.window,
-                });
-        }
         if g.left_reason.is_empty() {
             g.left_reason = reason.to_owned();
         }
@@ -1758,7 +1575,6 @@ impl Hub {
         }
         // `PlayerList.remove`: the entities it tracked stop (`removePairing`).
         g.tracker.clear();
-        take_tracking(&mut g, &mut self.native_tracking);
         self.broadcast(&C::PlayerInfoRemove(play::PlayerInfoRemove {
             uuids: vec![g.uuid],
         }));
@@ -1774,9 +1590,6 @@ impl Hub {
         })
         .encode();
         for o in self.guests.iter_mut().filter(|o| o.placed) {
-            if o.tab_hidden.remove(&g.uuid) {
-                continue;
-            }
             o.sender.send(left.clone());
         }
         g
@@ -2253,7 +2066,6 @@ impl Hub {
                     Some(entity) => self.encoder.update_tag((x, y, z), entity),
                     None => world.chunks.get(&(x >> 4, z >> 4)).and_then(|c| {
                         super::chunks::pot_tag(c, (x, y, z))
-                            .or_else(|| super::chunks::machine_tag(c, (x, y, z)))
                     }),
                 };
                 let Some(tag) = tag else {
@@ -2411,7 +2223,6 @@ impl Hub {
             leash: None,
             spectator: false,
             watching: false,
-            hidden: None,
         }
     }
 
@@ -2496,7 +2307,6 @@ impl Hub {
                 );
                 state.spectator = g.spectator();
                 state.watching = g.watching;
-                state.hidden = self.hidden.get(&g.uuid).copied();
                 stuck_meta(&mut state, g.stuck);
                 shoulder_meta(&mut state, g.shoulders);
                 state
@@ -2628,11 +2438,6 @@ impl Hub {
                     g.send(&raw(ids::RECIPE_BOOK_ADD, add));
                 }
                 g.send(&raw(ids::UPDATE_ADVANCEMENTS, first.update_advancements));
-                self.native_advancement_grants.push(TickGrants {
-                    player: g.uuid,
-                    name: g.name.clone(),
-                    grants: first.granted,
-                });
                 g.advancements_visible = sync.advancements.visibility(&g.advancements);
                 g.advancements_changed.clear();
             } else {
@@ -2796,11 +2601,6 @@ impl Hub {
             ) {
                 g.send(&raw(ids::RECIPE_BOOK_ADD, add));
             }
-            self.native_advancement_grants.push(TickGrants {
-                player: g.uuid,
-                name: g.name.clone(),
-                grants: granted,
-            });
         }
         // broadcastAll(ClientboundUpdateTagsPacket).
         self.broadcast(&C::UpdateTags(sync.tags.clone()));
@@ -3105,20 +2905,9 @@ impl Hub {
                     let g = &mut self.guests[i];
                     g.input = p.flags;
                     if g.client_loaded() {
-                        // The events only tell the mods: nothing is queued with none loaded.
-                        let listening = self.mods_loaded;
-                        if listening {
-                            events.push(HostEvent::Input {
-                                conn,
-                                flags: i32::from(p.flags),
-                            });
-                        }
                         let sneaking = p.flags & 32 != 0;
                         if g.sneaking != sneaking {
                             g.sneaking = sneaking;
-                            if listening {
-                                events.push(HostEvent::Sneak { conn, sneaking });
-                            }
                         }
                     }
                     // handlePlayerInput only records keys and updates crouching.

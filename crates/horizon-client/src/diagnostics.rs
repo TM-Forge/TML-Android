@@ -4,8 +4,6 @@
 //! No signal handlers: Android owns native tombstones and low-memory exits.
 #[cfg(target_os = "android")]
 mod exit_reports;
-#[path = "native_tombstone.rs"]
-mod native_tombstone;
 #[cfg(target_os = "android")]
 pub fn collect_exits(home: &Path) {
     exit_reports::collect(home);
@@ -368,11 +366,7 @@ pub(crate) fn export_from(home: &Path, player: &Path) -> Result<PathBuf, String>
                     || data.iter().any(|b| *b < 32 && !matches!(b, 9 | 10 | 13)));
             let text = if binary_trace {
                 omitted.push(json!({"file":name,"reason":"binary system trace: original retained privately on device"}));
-                let Some(summary) = native_tombstone::summarize(&data) else {
-                    continue;
-                };
-                name.push_str("-summary.txt");
-                redact(&summary)
+                continue;
             } else {
                 redact(&String::from_utf8_lossy(&data))
             };

@@ -438,7 +438,6 @@ impl Game<'_> {
         }
         let id = mob.id;
         self.mobs.push(mob);
-        self.native_mobs_joined(self.mobs.len() - 1, false);
         if !self.mobs.iter().any(|m| m.id == id) {
             return None;
         }
@@ -640,7 +639,6 @@ impl Game<'_> {
             }
         }
         self.mobs.push(mob);
-        self.native_mobs_joined(self.mobs.len() - 1, false);
         let transformed_kind = self
             .mobs
             .last()
@@ -1390,9 +1388,9 @@ impl Game<'_> {
             Some(conn) if self.lan_acting != Some(conn) => {
                 Some(self.lan.as_ref()?.hub.guest(conn)?.uuid)
             }
-            Some(_) => Some(self.native_acting_id()),
+            Some(_) => Some(self.acting_player_id()),
             None if self.lan_acting.is_none() && self.player.is_some() => {
-                Some(self.native_acting_id())
+                Some(self.acting_player_id())
             }
             None => None,
         }
@@ -1474,11 +1472,8 @@ impl Game<'_> {
             mob_drops: self.ui.rules.bool("mob_drops"),
             world_seed: self.level.seed,
         };
-        // LootContextParams.ORIGIN of a death: the mob's position.
-        let place = self.loot_place_at([m.position.x, m.position.y, m.position.z], None);
-        let (items, skulls) = horizon_world::loot::with_native_loot_place(place, || {
-            drops::die(m, &death, &mut self.rand_sequences, &mut self.world.random)
-        });
+        let (items, skulls) =
+            drops::die(m, &death, &mut self.rand_sequences, &mut self.world.random);
         if skulls && let Some(Who::Mob(id)) = m.last_damage.and_then(|(d, _)| d.attacker) {
             // Creeper.droppedSkulls: one head per charged explosion.
             self.combat.charged_exploders.retain(|c| *c != id);
@@ -2311,7 +2306,6 @@ impl Game<'_> {
                     self.next_entity += 1;
                     m.id = self.next_entity;
                     self.mobs.push(*m);
-                    self.native_mobs_joined(self.mobs.len() - 1, false);
                 }
                 MobEvent::SpawnKind { kind, at, setup } => {
                     if let Some(id) = self.spawn_mob(&kind, at, setup.persistent) {
@@ -2437,7 +2431,7 @@ impl Game<'_> {
                         .mobs
                         .iter()
                         .find(|m| m.id == mob)
-                        .map(super::native_hooks::mob_kind)
+                        .map(super::mob_kind)
                         .unwrap_or_default();
                     let air = self.world.air;
                     let at = BlockPos::new(pos[0], pos[1], pos[2]);
@@ -2561,7 +2555,7 @@ impl Game<'_> {
                             &mut self.world.random,
                             Some((&mut self.rand_sequences, self.level.seed)),
                         );
-                        self.native_block_drops(pos, old, &mut drops);
+                        drops.retain(|stack| stack.count > 0 && &*stack.item != "minecraft:air");
                         for d in drops {
                             self.pop_resource(pos, d);
                         }
@@ -5209,7 +5203,7 @@ impl Game<'_> {
         let mut drops: Vec<(String, u32)> = Vec::new();
         // The shearing table rolled, for the mods (none for a mooshroom).
         let mut drops_table = String::new();
-        let mob = (m.id, super::native_hooks::mob_kind(m));
+        let mob = (m.id, super::mob_kind(m));
         // `Sheep.shear`'s drops add a spread on top of the ItemEntity's own
         // motion; `MushroomCow.shear`'s do not.
         let mut wool = false;
@@ -5821,7 +5815,7 @@ impl Game<'_> {
             .map(|(item, count)| ItemStack::new(&item, count))
             .collect();
         if !drops.is_empty() {
-            self.native_use_drops(&mut drops);
+            drops.retain(|stack| stack.count > 0 && &*stack.item != "minecraft:air");
         }
         for stack in drops {
             for _ in 0..stack.count {
@@ -5875,13 +5869,13 @@ impl Game<'_> {
             _ => return false,
         };
         let at = m.position;
-        let mob = (m.id, super::native_hooks::mob_kind(m));
+        let mob = (m.id, super::mob_kind(m));
         let tool = self.held().cloned();
         self.audio.play(sound, Some([at.x, at.y, at.z]), 1.0, 1.0);
         self.mobs[index].extra.sheared = true;
         let mut stacks = self.sequence_loot(table, table, tool.as_ref());
         let origin = [at.x, at.y, at.z];
-        self.native_use_drops(&mut stacks);
+        stacks.retain(|stack| stack.count > 0 && &*stack.item != "minecraft:air");
         for stack in stacks {
             self.spawn_at_location(at, height, stack);
         }
@@ -5906,8 +5900,8 @@ impl Game<'_> {
         let tool = self.held().cloned();
         let table = "minecraft:brush/armadillo";
         let mut stacks = self.sequence_loot(table, table, tool.as_ref());
-        let kind = super::native_hooks::mob_kind(&self.mobs[index]);
-        self.native_use_drops(&mut stacks);
+        let kind = super::mob_kind(&self.mobs[index]);
+        stacks.retain(|stack| stack.count > 0 && &*stack.item != "minecraft:air");
         for d in stacks {
             self.spawn_at_location(at, 0.0, d);
         }
@@ -6050,7 +6044,6 @@ impl Game<'_> {
             horizon_client::mobs::finalize::spawn_egg_offspring(child, species, variant, color);
         }
         if species == Species::Piglin {
-            self.native_mobs_joined(self.mobs.len() - 1, false);
         }
         // `Mob.checkAndHandleImportantInteractions` then calls
         // `onOffspringSpawnedFromEgg`: `Fox`'s makes the baby trust the player

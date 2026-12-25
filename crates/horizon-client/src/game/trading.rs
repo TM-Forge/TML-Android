@@ -472,7 +472,7 @@ impl Game<'_> {
         for offer in offers {
             self.award_custom_stat("traded_with_villager", 1);
             let merchant = mob.and_then(|id| self.mobs.iter().find(|m| m.id == id));
-            let kind = merchant.map(super::native_hooks::mob_kind);
+            let kind = merchant.map(super::mob_kind);
             let villager = merchant.map(|m| self.mob_entity(m));
             if let Some(villager) = villager {
                 self.trigger_trade(&villager, &offer.result);

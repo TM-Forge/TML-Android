@@ -628,7 +628,9 @@ impl Game<'_> {
     ) -> Result<()> {
         let result = self.run_integrated_inner(launch, flags, tasks, ready, opening);
         if let Err(error) = &result {
-            self.native_players_leaving();
+            if let Some(host) = self.lan.as_mut() {
+                host.players_told_left = true;
+            }
         }
         result
     }
@@ -831,7 +833,9 @@ impl Game<'_> {
     /// then the world is saved.
     fn stop_integrated(&mut self) -> Result<()> {
         // MinecraftServer.stopServer's start: everyone is still here.
-        self.native_players_leaving();
+        if let Some(host) = self.lan.as_mut() {
+            host.players_told_left = true;
+        }
         // IntegratedServer.stopServer: teardownPublishedState.
         if let Some(s) = self.serving.take() {
             s.flags.published.store(0, Ordering::Relaxed);

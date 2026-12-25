@@ -61,9 +61,6 @@ impl StartupMenu {
                 cookies: None,
                 lan: false,
             })
-        } else if let Some(entry) = super::world_content::next_entry() {
-            // Started again for a world's own mods.
-            Some(entry)
         } else {
             options
                 .world

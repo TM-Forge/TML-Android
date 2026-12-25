@@ -205,7 +205,6 @@ mod moving_pistons;
 mod music;
 mod names;
 mod narrator;
-mod native_hooks;
 mod natural_spawning;
 mod nautili;
 mod net_harness;
@@ -316,7 +315,6 @@ mod wandering_trader;
 mod win;
 mod wind;
 mod wither;
-mod world_content;
 mod world_loading;
 mod zombie_reinforcements;
 mod zombie_villagers;
@@ -382,7 +380,6 @@ use horizon_world::{
     registry::BlockStateId,
 };
 pub use maps::{NativeMapDecoration, NativeMapInfo};
-pub use native_hooks::{NativeClock, NativeShake};
 use std::{
     cell::RefCell,
     collections::{HashMap, HashSet},
@@ -770,9 +767,6 @@ enum Screen {
     Win,
     /// DebugOptionsScreen, F3+F6 (game/debug_options.rs).
     DebugOptions,
-    /// A screen of a native mod's own (`native_mod_screen_open`): it draws and
-    /// takes its input through the screen hooks.
-    Mod,
 }
 impl Screen {
     /// The id native mods see for this screen (`NativeScreenView.id`, the
@@ -799,7 +793,6 @@ impl Screen {
             Screen::DialogWarning => "dialog_warning",
             Screen::Win => "win",
             Screen::DebugOptions => "debug_options",
-            Screen::Mod => "mod",
         }
     }
 }
@@ -1667,13 +1660,8 @@ impl LevelAccess for GameLevel<'_> {
             event => self.events.push(event),
         }
     }
-    fn has_mod_block_entity(&self, pos: BlockPos) -> bool {
-        // Asked on every block change: no lookup until a mod block entity exists.
-        self.world.block_entities.has_mods()
-            && matches!(
-                self.world.block_entities.get(&(pos.x, pos.y, pos.z)),
-                Some(BlockEntity::Mod(_))
-            )
+    fn has_mod_block_entity(&self, _pos: BlockPos) -> bool {
+        false
     }
     fn remove_block_entity(&mut self, pos: BlockPos, old: BlockStateId, side_effects: bool) -> u8 {
         self.remove_entity(pos, old, side_effects)
@@ -2345,7 +2333,6 @@ struct Game<'a> {
     /// `horizon-ctl gpu-passes`: time TML's own passes on the GPU with F3 shut.
     gpu_passes: bool,
     screen: Screen,
-    observed_screen: Option<native_hooks::ObservedScreen>,
     window: Option<Arc<Window>>,
     renderer: Option<Renderer>,
     /// Avoid an endless rebuild loop if the new device is lost as well.
@@ -2750,10 +2737,6 @@ struct Game<'a> {
     bee_stinger_model: Option<horizon_client::mobs::Part>,
     tnts: Vec<tnt::PrimedTnt>,
     hoppers: HashMap<(i32, i32, i32), machines::HopperState>,
-    /// The screen of a mod block's menu open on this client (`native_screen`).
-    mod_screen: Option<native_hooks::OpenNativeScreen>,
-    /// The players with each mod container open, by level (`tick_mod_container_viewers`).
-    mod_container_viewers: HashMap<(&'static str, (i32, i32, i32)), u32>,
     /// Where item entities are, while the block entities tick (hoppers).
     item_columns: Option<machines::ItemColumns>,
     creative_screen: Creative,
@@ -2788,9 +2771,6 @@ struct Game<'a> {
     /// What the creative window drawn last found under the cursor, for the tooltips over it all.
     creative_hovered: Option<(ItemStack, bool)>,
     creative_effect_tip: Option<[(String, u32); 2]>,
-    /// A new world's folder, until its level.dat is there to keep its content mods beside
-    /// (world_content.rs).
-    content_record: Option<String>,
     /// TML's extras (minimap, auto-reconnect): `game/extras.rs`.
     extras: extras::ExtrasState,
     /// The server's `ClientboundUpdateRecipesPacket` sets, once it sent any: a
@@ -2798,8 +2778,6 @@ struct Game<'a> {
     /// (the furnace, smithing and stonecutter slots accept these). None on a
     /// single-player world and until the first packet.
     server_recipes: Option<horizon_client::stations::ServerPropertySets>,
-    /// The mod whose own screen is open (`Screen::Mod`).
-    native_mod_screen: Option<String>,
     /// Meshed sections waiting for an upload budget (TML settings).
     pending_uploads: Vec<((i32, i32, i32), horizon_client::mesher::SectionMesh)>,
     /// This frame's view frustum, for culling entities and block entities.
@@ -3811,31 +3789,6 @@ impl Game<'_> {
             None => spill::saved_entity(&self.world, pos),
         }
     }
-    /// Where a loot roll at `origin` happens, for a mod's own loot kinds:
-    /// the block entity it may copy from, and this level as
-    /// `LootContext.getLevel` gives it (`Level.isRaining`: rain above 0.2;
-    /// `isThundering`: thunder above 0.9; neither where `canHaveWeather` is
-    /// false: a level with a ceiling or no sky light, or the End).
-    fn loot_place_at(
-        &self,
-        origin: [f64; 3],
-        block_entity: Option<horizon_world::nbt::Tag>,
-    ) -> horizon_world::loot::NativeLootPlace {
-        let (rain, thunder) = self.world.weather.levels(1.0);
-        // Level.canHaveWeather: the Nether has a ceiling, the End is the End.
-        let weather = self.dim == Dim::Overworld;
-        horizon_world::loot::NativeLootPlace {
-            origin: Some(origin),
-            block_entity,
-            level: Some(horizon_world::loot::NativeLootLevel {
-                dimension: self.dim.id().to_owned(),
-                game_time: self.world.game_time,
-                day_time: self.world.day_time,
-                raining: weather && rain > 0.2,
-                thundering: weather && thunder > 0.9,
-            }),
-        }
-    }
     /// `Block.getDrops` for a block a player breaks: the block's loot table
     /// with the player as `this`, drawing from its server random sequence
     /// (`LootContext.Builder.create`), else the level random. The roll's
@@ -3849,26 +3802,21 @@ impl Game<'_> {
     ) -> Vec<ItemStack> {
         let registry = self.pack.assets.registry;
         let dynamic = self.pending.dynamic(pos);
-        let place = self.loot_place_at(pos.map(|v| f64::from(v) + 0.5), block_entity);
-        let mut drops =
-            horizon_world::loot::with_native_loot_place(place, || {
-                match world_items!(self).block_loot_sequence(registry, state) {
-                    Some(sequence) => {
-                        let random = self.rand_sequences.get(&sequence, self.level.seed);
-                        world_items!(self)
-                            .block_drops_by_player(registry, state, held, &dynamic, random)
-                    }
-                    None => world_items!(self).block_drops_by_player(
-                        registry,
-                        state,
-                        held,
-                        &dynamic,
-                        &mut self.world.random,
-                    ),
-                }
-            });
-        let player = self.native_acting_id();
-        self.native_block_drops(pos, state, &mut drops);
+        let mut drops = match world_items!(self).block_loot_sequence(registry, state) {
+            Some(sequence) => {
+                let random = self.rand_sequences.get(&sequence, self.level.seed);
+                world_items!(self).block_drops_by_player(registry, state, held, &dynamic, random)
+            }
+            None => world_items!(self).block_drops_by_player(
+                registry,
+                state,
+                held,
+                &dynamic,
+                &mut self.world.random,
+            ),
+        };
+        let player = self.acting_player_id();
+        drops.retain(|stack| stack.count > 0 && &*stack.item != "minecraft:air");
         drops
     }
     /// Block.popResource
@@ -3910,7 +3858,7 @@ impl Game<'_> {
         // Player.drop: the drop statistics.
         self.award_stat("dropped", &thrown.item, thrown.count as i32);
         self.award_custom_stat("drop", 1);
-        let player = self.native_acting_id();
+        let player = self.acting_player_id();
         self.throw_from_eyes(thrown, eye, true);
     }
     /// `Player.createItemStackToDrop`: an item entity thrown from the eyes
@@ -4112,11 +4060,6 @@ impl Game<'_> {
                 && b.max_position().z > min[2];
             // ItemEntity.playerTouch: no pickup delay, and the target (if any) is this player.
             if touching && item.pickup_delay == 0 && item.target.is_none_or(|t| t == own) {
-                if self.native_pickup_refused(&item.stack) {
-                    item.pickup_delay = 10;
-                    kept.push(item);
-                    continue;
-                }
                 let before = item.stack.count;
                 let kind = item.stack.item.clone();
                 let thrower = item.thrower;
@@ -5420,9 +5363,6 @@ impl Game<'_> {
             if first {
                 self.container_edge_sound(key, true);
             }
-        } else if self.open_mod_menu(key) {
-            // A mod block's container (`native_block_entity_container`).
-            self.container = Some(key);
         } else if self.open_station(pos, &name) {
             // Workstation menus: game/stations.rs.
         } else {
@@ -7170,7 +7110,6 @@ impl Game<'_> {
         // the activated item counts down.
         self.boss_overlay.tick_darken(running);
         self.tick_item_activation();
-        self.native_inventory_ticks();
         if running {
             self.world.game_time += 1;
             if self.ui.rules.bool("advance_weather") {
@@ -7289,7 +7228,6 @@ impl Game<'_> {
         if running {
             horizon_client::spans::time("tick_mobs", || self.tick_mobs())?;
             horizon_client::spans::time("recheck_golem_openers", || self.recheck_golem_openers());
-            self.tick_mod_container_viewers();
             horizon_client::spans::time("tick_experience", || self.tick_experience());
             horizon_client::spans::time("entity_portals", || {
                 self.find_entity_portals();
@@ -8029,7 +7967,6 @@ impl Game<'_> {
             self.draw_win_screen(&mut batch);
             // The early return skips the match below: the hook still sees the
             // screen, after its own drawing.
-            self.fire_screen_render_post(&mut batch);
             return batch;
         }
         if self.screen == Screen::Options {
@@ -8038,7 +7975,6 @@ impl Game<'_> {
                 self.update_remote_skins();
             }
             self.draw_options(&mut batch);
-            self.fire_screen_render_post(&mut batch);
             self.draw_split_hud(&mut batch, true);
             return batch;
         }
@@ -8074,7 +8010,6 @@ impl Game<'_> {
             // ScreenEvent.Render.Post over the title's own screens: a mod draws
             // over them here (a pack browser over Create New World, say), and the
             // toasts still come after, as over any screen.
-            self.fire_title_screen_render_post(&mut batch);
             self.draw_toasts(&mut batch, false);
             self.draw_tutorial_toasts(&mut batch, false);
             self.draw_pack_toasts(&mut batch, false);
@@ -8173,7 +8108,6 @@ impl Game<'_> {
             self.gui_layer("minecraft:boss_overlay", &mut batch, |g, batch| {
                 g.draw_boss_bars(batch);
             });
-            self.draw_extras(&mut batch);
         }
         if show_hud {
             // Hud.nextContextualInfoState: the jump bar, the experience bar or
@@ -8377,7 +8311,6 @@ impl Game<'_> {
             Screen::Dead => self.draw_death_screen(&mut batch),
             Screen::Stats => self.draw_stats(&mut batch),
             Screen::Advancements => self.draw_advancements(&mut batch),
-            Screen::Mod => {}
             Screen::WorldOptions => self.draw_world_options(&mut batch),
             Screen::Social => self.draw_social_screen(&mut batch),
             Screen::ServerLinks => self.draw_server_links(&mut batch),
@@ -8399,7 +8332,6 @@ impl Game<'_> {
         // tooltips, so a native mod draws over it here. Never `Playing`: the
         // prompts, books and sign editors drawn over gameplay keep it, draw
         // after this point and so over what a mod drew.
-        self.fire_screen_render_post(&mut batch);
         self.draw_saving_indicator(&mut batch);
         // ToastManager.extractRenderState: F1 hides the toasts too.
         self.draw_toasts(&mut batch, !show_hud);
@@ -8412,35 +8344,6 @@ impl Game<'_> {
             self.draw_book(&mut batch);
         }
         batch
-    }
-    /// `native_screen_render_post` (`ScreenEvent.Render.Post`) for the open
-    /// screen, once a frame; the Win and Options screens call this on their
-    /// own path. Reads `self.screen`, the one `hud_layers` drew. Not while
-    /// playing with no screen, nor while the server pack prompt hides the
-    /// open screen (`hud_layers` draws `Playing` then). Client only,
-    /// read-only: what a mod draws is its own.
-    fn fire_screen_render_post(&self, batch: &mut HudBatch) {
-        let screen = self.screen;
-        if screen == Screen::Playing || self.server_packs.prompt.is_some() || self.book.is_some() {
-            return;
-        }
-        // slot_count mirrors slots() without allocating; keep them in step.
-        debug_assert_eq!(self.slot_count(), self.slots().len());
-        let view = self.screen_view(batch, screen);
-    }
-    /// `native_screen_render_post` (`ScreenEvent.Render.Post`) for the title's
-    /// own screen (`title`, `world_select`, `world_create`, `multiplayer`…),
-    /// once a frame, after it has drawn and before the toasts. Not when a
-    /// screen of the game's own is over the title (Options draws and fires
-    /// its own), nor while a dialog, a prompt or a connect or load hides it.
-    /// Client only, read-only: what a mod draws is its own.
-    fn fire_title_screen_render_post(&self, batch: &mut HudBatch) {
-        if self.screen != Screen::Playing || self.screen_over_playing() || self.remote_loading() {
-            return;
-        }
-        let Some(view) = self.title_screen_view(batch) else {
-            return;
-        };
     }
     /// `CreativeModeInventoryScreen.hasPermissions` (`canUseGameMasterBlocks`
     /// and the Operator Items Tab option) given to `tryRefreshInvalidatedTabs`,
@@ -8461,7 +8364,7 @@ impl Game<'_> {
         if self.screen == Screen::Creative {
             return Self::creative_origin(batch);
         }
-        let width = self.native_screen_width().unwrap_or(176.0);
+        let width = 176.0;
         let (x, y) = batch.centered_origin(width, self.screen_height());
         (x + self.recipe_book_shift(batch.width), y)
     }
@@ -8485,10 +8388,6 @@ impl Game<'_> {
             return v;
         }
         let mut v: Vec<usize> = (0..36).collect();
-        if let Some(shown) = self.native_screen_slots() {
-            v.extend(shown);
-            return v;
-        }
         match self.container_kind() {
             Some(BlockEntity::Chest(_)) => v.extend((0..self.container_size()).map(|i| 300 + i)),
             Some(BlockEntity::Furnace(_)) => v.extend(300..303),
@@ -8514,7 +8413,6 @@ impl Game<'_> {
                 | BlockEntity::ChiseledBookshelf(_)
                 | BlockEntity::Brushable(_)
                 | BlockEntity::Shelf(_)
-                | BlockEntity::Mod(_)
                 | BlockEntity::PotentSulfur(_)
                 | BlockEntity::StructureBlock(_)
                 | BlockEntity::JigsawBlock(_)
@@ -8551,9 +8449,6 @@ impl Game<'_> {
             return n;
         }
         let inventory = 36;
-        if let Some(shown) = self.native_screen_slot_count() {
-            return inventory + shown;
-        }
         let container = match self.container_kind() {
             Some(BlockEntity::Chest(_)) => self.container_size(),
             Some(BlockEntity::Furnace(_)) => 3,
@@ -8579,7 +8474,6 @@ impl Game<'_> {
                 | BlockEntity::ChiseledBookshelf(_)
                 | BlockEntity::Brushable(_)
                 | BlockEntity::Shelf(_)
-                | BlockEntity::Mod(_)
                 | BlockEntity::PotentSulfur(_)
                 | BlockEntity::StructureBlock(_)
                 | BlockEntity::JigsawBlock(_)
@@ -8606,9 +8500,7 @@ impl Game<'_> {
         }
         if let Some(p) = self
             .station_slot_position(i)
-            .or_else(|| {
-                Self::stock_machine_slot(self.machine_slot_position(i), self.native_screen_shown())
-            })
+            .or_else(|| self.machine_slot_position(i))
             .or_else(|| self.crafter_slot_position(i))
             .or_else(|| self.mount_slot_position(i))
         {
@@ -8618,12 +8510,11 @@ impl Game<'_> {
         // ContainerScreen (3 rows) shifts the player inventory down by one pixel.
         // ChestMenu: the inventory sits `18 * (rows - 3) + 1` lower than the
         // 3-row layout of the other menus.
-        let shift = match (self.chest_rows(), self.native_screen_inventory_y()) {
-            (_, Some(y)) => y - 84.0,
-            (Some(rows), None) => 1.0 + (rows as f32 - 3.0) * 18.0,
-            (None, None) => 0.0,
+        let shift = match self.chest_rows() {
+            Some(rows) => 1.0 + (rows as f32 - 3.0) * 18.0,
+            None => 0.0,
         };
-        let inventory_x = self.native_screen_inventory_x().unwrap_or(8.0);
+        let inventory_x = 8.0;
         match i {
             0..9 => (inventory_x + i as f32 * 18.0, 142.0 + shift),
             9..36 => (
@@ -8633,7 +8524,6 @@ impl Game<'_> {
             500..504 => (8.0, 8.0 + (i - 500) as f32 * 18.0),
             // InventoryMenu: the shield slot.
             504 => (77.0, 62.0),
-            300..500 if let Some(p) = self.native_screen_slot(i - 300) => p,
             300..500 => match self.container_kind() {
                 Some(BlockEntity::Furnace(_)) => {
                     [(56.0, 17.0), (56.0, 53.0), (116.0, 35.0)][(i - 300).min(2)]
@@ -8661,17 +8551,6 @@ impl Game<'_> {
             }
         }
     }
-    /// The stock hopper/dispenser slot layout, unless a mod screen is shown for
-    /// that menu: a mod screen places its own container slots
-    /// (`native_screen_slot`) and the player's inventory (`native_screen_inventory_y`),
-    /// and this layout answers first in `slot_position`, which kept a mod's screen
-    /// on a hopper or a dispenser on the stock grid (#5141). The rest of those
-    /// menus is already the mod's: `draw_native_screen` owns the background and
-    /// `screen_height` its height.
-    fn stock_machine_slot(stock: Option<(f32, f32)>, mod_screen_shown: bool) -> Option<(f32, f32)> {
-        if mod_screen_shown { None } else { stock }
-    }
-
     fn slot_at(&self, batch: &HudBatch, x: f32, y: f32) -> Option<usize> {
         if self.book_covers_menu(batch.width) {
             return None;
@@ -8847,7 +8726,6 @@ impl Game<'_> {
                 .container
                 .and_then(|k| self.world.block_entities.get(&k))
             {
-                Some(_) if self.draw_native_screen(batch, ox, oy) => {}
                 Some(BlockEntity::Chest(_)) if self.draw_machine_screen(batch, ox, oy) => {}
                 Some(BlockEntity::Chest(_)) => self.draw_chest_screen(batch, ox, oy),
                 Some(BlockEntity::Furnace(f)) => {
@@ -8935,7 +8813,6 @@ impl Game<'_> {
                     | BlockEntity::ChiseledBookshelf(_)
                     | BlockEntity::Brushable(_)
                     | BlockEntity::Shelf(_)
-                    | BlockEntity::Mod(_)
                     | BlockEntity::PotentSulfur(_)
                     | BlockEntity::StructureBlock(_)
                     | BlockEntity::JigsawBlock(_)
@@ -8977,7 +8854,6 @@ impl Game<'_> {
         };
         self.draw_carried(batch);
         self.draw_slot_tooltip(batch);
-        self.draw_native_screen_tooltip(batch);
         if let Some(lines) = effect_tip {
             self.draw_tooltip_lines(batch, &lines, self.cursor.0, self.cursor.1);
         }
@@ -9813,10 +9689,6 @@ impl Game<'_> {
         if !right && self.sort_press() {
             return;
         }
-        if self.native_screen_press(right) {
-            self.inv_clicks.skip_release();
-            return;
-        }
         // AbstractRecipeBookScreen lets the book handle its buttons before
         // AbstractContainerScreen starts a drag or chooses an outside slot.
         // Toggling it can move the inventory under the pointer before release.
@@ -10049,7 +9921,7 @@ impl Game<'_> {
             let (shift, width) = match self.station.as_ref().map(|s| s.kind) {
                 Some(stations::Kind::Merchant) => (-50.0, 276),
                 Some(stations::Kind::Beacon) => (beacon::SHIFT, 230),
-                _ => (0.0, self.native_screen_width().map_or(176, |w| w as i32)),
+                _ => (0.0, 176),
             };
             (shift, width, self.screen_height() as i32)
         };
@@ -10338,7 +10210,7 @@ impl Game<'_> {
                 crafted += 1;
                 // `ResultSlot.onTake`: the recipe and the stack taken
                 // (native_item_crafted).
-                let player = self.native_acting_id();
+                let player = self.acting_player_id();
                 self.award_stat("crafted", &made.0, made.1 as i32);
                 self.award_crafted(&[(format!("minecraft:{recipe}"), ingredients)]);
                 if !shift || crafted >= 64 {
@@ -11307,7 +11179,6 @@ impl Game<'_> {
         };
         let landed = self.hurt_by_player(index, amount, source);
         if landed && old_health > 0.0 && !self.mobs[index].alive() {
-            self.native_kill_event(index);
         }
         if landed {
             let victim = self.mob_entity(&self.mobs[index]);
@@ -11639,90 +11510,6 @@ impl Game<'_> {
             && title.open_recover(folder)
         {
             return Ok(());
-        }
-        // A world plays with the mods it was made with (world_content.rs): another set starts the
-        // game again with it; a new world takes the set running now.
-        if create.is_none() {
-            match world_content::entry(folder) {
-                // The next start the player makes loads this set: no restart to come back.
-                world_content::Entry::Open => world_content::remember_running(),
-                world_content::Entry::Restart(set) => {
-                    log::info!(
-                        "TML: {folder} plays with mods {set:?}, not the {:?} running: starting again",
-                        world_content::running()
-                    );
-                    world_content::request_restart(folder, &set)?;
-                    world_content::restart();
-                    return Ok(());
-                }
-                world_content::Entry::Missing(missing) => {
-                    // Not opened (a save would turn their blocks into air): the title says why.
-                    let message = format!(
-                        "This world plays with {}, which did not load. Put it back in the mods \
-                         folder or turn it on in Options > Mods, then open the world again.",
-                        world_content::names(&missing)
-                    );
-                    log::warn!("TML: {folder}: {message}");
-                    let saves = std::env::current_dir()?.join("saves");
-                    let title = self
-                        .title
-                        .get_or_insert_with(|| Title::new(saves, &self.options.resources));
-                    title.mode = horizon_client::title::Mode::Error {
-                        message,
-                        alert: None,
-                        return_to: Box::new(horizon_client::title::Mode::Main),
-                    };
-                    return Ok(());
-                }
-            }
-        } else {
-            // Made with other mods than the ones running: the game starts again with them and
-            // creates it then (once: a second time they did not load, and the title says so).
-            let running = world_content::running();
-            let chosen = create
-                .and_then(|o| o.mods.as_ref())
-                .filter(|chosen| **chosen != running);
-            let again = world_content::next_start().is_some_and(|n| n.world == folder);
-            let missing: std::collections::BTreeSet<String> = chosen
-                .map(|chosen| chosen.difference(&running).cloned().collect())
-                .unwrap_or_default();
-            if let Some(chosen) = chosen
-                && (!again || !missing.is_empty())
-            {
-                if !again {
-                    log::info!(
-                        "TML: {folder} is made with mods {chosen:?}, not the {running:?} \
-                         running: starting again"
-                    );
-                    let created = world_content::Created {
-                        name: name.unwrap_or(folder).to_owned(),
-                        seed,
-                        creative,
-                        options: create.cloned().unwrap_or_default(),
-                    };
-                    world_content::request_create(folder, chosen, &created)?;
-                    world_content::restart();
-                    return Ok(());
-                }
-                let message = format!(
-                    "This world was to be made with {}, which did not load. Look at it in \
-                     Options > Mods, then create the world again.",
-                    world_content::names(&missing)
-                );
-                log::warn!("TML: {folder}: {message}");
-                let saves = std::env::current_dir()?.join("saves");
-                let title = self
-                    .title
-                    .get_or_insert_with(|| Title::new(saves, &self.options.resources));
-                title.mode = horizon_client::title::Mode::Error {
-                    message,
-                    alert: None,
-                    return_to: Box::new(horizon_client::title::Mode::Main),
-                };
-                return Ok(());
-            }
-            self.content_record = Some(folder.to_owned());
-            world_content::remember_running();
         }
         world_loading::world_data_used();
         if self.defer_world_entry(PendingWorldEntry::Local {
@@ -13556,7 +13343,7 @@ impl Game<'_> {
             let to_world = if pose == [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0] {
                 to_world
             } else {
-                to_world * native_hooks::hand_pose_matrix(pose)
+                to_world * hand_pose_matrix(pose)
             };
             // The main hand on its arm, the off hand on the other one.
             let left = self.settings.main_hand_left != (hand == Hand::Off);
@@ -16020,7 +15807,6 @@ impl Game<'_> {
                 Screen::Chat => self.close_chat(chat::ChatExit::Intentional),
                 Screen::Win => self.close_win_screen()?,
                 Screen::DebugOptions => self.close_debug_options(),
-                Screen::Mod => self.close_mod_screen(),
             },
             // `checkHotbarKeyPressed`: the keys the controls bind to the off
             // hand and the hotbar slots, so a rebound key swaps instead of
@@ -16478,7 +16264,7 @@ impl Game<'_> {
         self.streaming.extra.truncate(areas);
         self.spawn_fresh_chunks();
         // Before the unloaded chunks' block entities are written and dropped.
-        self.native_chunks_changed(&unloaded);
+        let _ = std::mem::take(&mut self.world.loaded_chunks);
         if let Some(lod) = &mut self.lod {
             self.lod_observe
                 .extend(uploads.iter().map(|(key, _)| (key.0, key.2)));
@@ -17127,45 +16913,14 @@ impl Game<'_> {
             event: key_event, ..
         } = &mut event
             && key_event.state == ElementState::Pressed
+            && self.renderer.is_some()
+            && !self.screen_over_playing()
+            && !self.remote_loading()
+            && (self.screen != Screen::Playing || self.title.is_some())
+            && self.screen != Screen::Options
+            && !control::title_owns_text(&self.screen, self.title.is_some())
         {
-            if self.screen_hooks_open()
-                && self.screen != Screen::Options
-                && !control::title_owns_text(&self.screen, self.title.is_some())
-            {
-                typed = key_event.text.take().map(|text| text.to_string());
-            }
-            let canceled = match key_event.physical_key {
-                PhysicalKey::Code(key) => self.screen_key_pressed(key, key_event.repeat),
-                PhysicalKey::Unidentified(_) => false,
-            };
-            if self.screen == Screen::Options && self.screen_hooks_open() {
-                // The hook after the key's own, then the text the key path
-                // types in place (its own routing keeps it).
-                if let Some(text) = key_event.text.as_deref() {
-                    let left = self.screen_text_typed(text);
-                    if left.as_deref() != Some(text) {
-                        key_event.text = left.map(Into::into);
-                    }
-                }
-            }
-            if canceled {
-                // charTyped is a separate callback: the characters still
-                // reach the text box, without the key's own effects. Options'
-                // characters already passed the hook in place.
-                if let Some(text) = typed.as_deref() {
-                    self.screen_chars_typed(Some(text));
-                } else if self.screen == Screen::Options
-                    && let Some(text) = key_event.text.as_deref()
-                    && self.types_text()
-                {
-                    let text: String = text.chars().filter(|c| !c.is_control()).collect();
-                    if !text.is_empty() {
-                        // Err only says no box of the screen takes it.
-                        let _ = self.type_chars_into_screen(&text);
-                    }
-                }
-                return;
-            }
+            typed = key_event.text.take().map(|text| text.to_string());
         }
         // Screen.keyPressed: Tab, the arrows and Enter move and press the
         // menu's focus, unless the focused widget or the screen keeps them.
@@ -17178,44 +16933,14 @@ impl Game<'_> {
         {
             // The keyboard's focus took the key; its characters are a separate
             // callback and still come (`KeyboardHandler.charTyped`).
-            self.screen_chars_typed(typed.as_deref());
+            self.type_typed_chars(typed.as_deref());
             return;
         }
         let result: Result<()> = (|| {
             if let WindowEvent::MouseInput { state, button, .. } = &event
                 && !self.pad_synthetic_input()
             {
-                self.track_drag_button(*button, *state == ElementState::Pressed);
-            }
-            if let WindowEvent::KeyboardInput { event, .. } = &event
-                && event.state == ElementState::Released
-                && let PhysicalKey::Code(key) = event.physical_key
-                && self.screen_key_released(key)
-            {
-                // Screen cancellation must not leave a held keyboard mapping down.
-                self.keys.remove(&key);
-                self.mapped_key_event(key, false, false)?;
-                return Ok(());
-            }
-            // ScreenEvent.MouseButtonPressed.Pre / MouseButtonReleased.Pre:
-            // the open screen hears of the press before anything reads it, and
-            // a cancelled one goes no further — no hotbar key, no slot, no
-            // button, no sort, no drag. First in the event, so none of the
-            // arms below (which hold the container hotkey and the sort and
-            // header buttons too) see it. A click the pad or the keyboard's
-            // focus made up is not the mouse: it fires nothing.
-            if let WindowEvent::MouseInput { state, button, .. } = &event
-                && !self.pad_synthetic_input()
-                && let Some(screen) = self.screen_view_now()
-            {
-                let (button, modifiers) = (glfw_button(*button), glfw_modifiers(self.modifiers));
-                let mut canceled = false;
-                if *state == ElementState::Pressed {
-                } else {
-                }
-                if canceled {
-                    return Ok(());
-                }
+                self.drag_button = (*state == ElementState::Pressed).then_some(*button);
             }
             self.key_focus_mouse_press(&event);
             match event {
@@ -17286,11 +17011,7 @@ impl Game<'_> {
                 WindowEvent::CursorMoved { position, .. } => {
                     if let Some(r) = &self.renderer {
                         let b = HudBatch::new([r.config.width, r.config.height]);
-                        let previous = self.cursor;
                         self.cursor = (position.x as f32 / b.scale, position.y as f32 / b.scale);
-                        if self.screen_mouse_dragged(previous) {
-                            return Ok(());
-                        }
                         if self.dialog_open() {
                             self.dialog_drag();
                         }
@@ -17350,21 +17071,6 @@ impl Game<'_> {
                         }) * wheel_sensitivity
                     };
                     let d = scaled(raw_y) as f32;
-                    // ScreenEvent.MouseScrolled.Pre: the open screen hears of
-                    // the wheel before anything scrolls, and a cancelled turn
-                    // scrolls nothing — no bundle, no list, slider or
-                    // scrollbar. The hotbar below reads the wheel only while
-                    // playing, which the gate excludes. A wheel the pad or the
-                    // keyboard's focus made up is not the mouse: it fires
-                    // nothing.
-                    if !self.pad_synthetic_input()
-                        && let Some(screen) = self.screen_view_now()
-                    {
-                        let mut canceled = false;
-                        if canceled {
-                            return Ok(());
-                        }
-                    }
                     if self.dialog_open() {
                         self.dialog_scroll(d);
                     } else if self.code_of_conduct.is_some() {
@@ -17387,7 +17093,6 @@ impl Game<'_> {
                         && !self.screen_over_playing()
                         && self.sleeping.is_none()
                         && self.player.is_some()
-                        && !self.native_wheel_event(d)
                         && let Some((wheel, (horizontal_steps, vertical_steps))) = self
                             .mouse
                             .on_scroll(raw_x, raw_y, discrete, wheel_sensitivity)
@@ -17896,7 +17601,6 @@ impl Game<'_> {
                         && !matches!(event.physical_key, PhysicalKey::Code(KeyCode::Escape)) =>
                 {
                     if let PhysicalKey::Code(key) = event.physical_key {
-                        self.native_key_event(key, true, event.repeat);
                     }
                     if let PhysicalKey::Code(key) = event.physical_key {
                         self.pause_key(key)?;
@@ -17906,7 +17610,6 @@ impl Game<'_> {
                     if self.screen == Screen::Dead && event.state == ElementState::Pressed =>
                 {
                     if let PhysicalKey::Code(key) = event.physical_key {
-                        self.native_key_event(key, true, event.repeat);
                     }
                     if let PhysicalKey::Code(key) = event.physical_key {
                         self.death_key(key)?;
@@ -18007,7 +17710,6 @@ impl Game<'_> {
                     let PhysicalKey::Code(key) = event.physical_key else {
                         return Ok(());
                     };
-                    self.native_key_event(key, event.state == ElementState::Pressed, event.repeat);
                     // Screen.keyPressed sees the physical key, repeats included.
                     if event.state == ElementState::Pressed
                         && self.screen == Screen::Inventory
@@ -18307,7 +18009,7 @@ impl Game<'_> {
         // ScreenEvent.CharacterTyped.Pre: GLFW's char callback comes after its
         // key callback, so a key's characters reach the screen the key left
         // open, after the key's own effects (`KeyboardHandler.charTyped`).
-        self.screen_chars_typed(typed.as_deref());
+        self.type_typed_chars(typed.as_deref());
         if let Err(e) = result {
             self.error = Some(e);
             self.exit_on_error(event_loop);
@@ -18378,11 +18080,6 @@ impl Game<'_> {
         self.android_input_frame(event_loop);
         self.touch_frame(event_loop);
         self.poll_imports();
-        if let Some(folder) = &self.content_record
-            && world_content::record(folder, &world_content::running())
-        {
-            self.content_record = None;
-        }
         #[cfg(target_os = "android")]
         {
             self.poll_files_offer();
@@ -18607,8 +18304,7 @@ impl<'a> Game<'a> {
             debug: false,
             gpu_passes: false,
             screen: Screen::Playing,
-            observed_screen: None,
-            window: None,
+                    window: None,
             renderer: None,
             last_device_recovery: None,
             entity_vertices: Vec::new(),
@@ -18849,8 +18545,6 @@ impl<'a> Game<'a> {
             bee_stinger_model: prepared.bee_stinger_model,
             tnts: Vec::new(),
             hoppers: HashMap::new(),
-            mod_screen: None,
-            mod_container_viewers: HashMap::new(),
             item_columns: None,
             creative_screen: prepared.creative_screen,
             control: None,
@@ -18882,10 +18576,8 @@ impl<'a> Game<'a> {
             bedrock_held: false,
             creative_hovered: None,
             creative_effect_tip: None,
-            content_record: None,
             extras: Default::default(),
             server_recipes: None,
-            native_mod_screen: None,
             sky_darken_memo: Default::default(),
             water_plane_memo: Default::default(),
             water_plane_scan: Default::default(),
@@ -19391,7 +19083,6 @@ impl Game<'_> {
                         if let Some(host) = self.lan.as_mut() {
                             host.hub.reload_resources(sync);
                         }
-                        self.run_native_advancement_grants();
                     }
                     Err(e) => {
                         log::warn!("TML: the players are not sent the reloaded data: {e}")
@@ -20536,9 +20227,6 @@ fn start_game<'a>(
                 title.start_onboarding();
             }
             game.title = Some(title);
-            // Started again for a world's own mods (the start without a loading screen: the
-            // menu's takes it in startup_menu.rs).
-            game.pending_entry = world_content::next_entry();
         }
     }
     if std::env::var_os("HORIZON_COMMAND_SCRIPT").is_some()
@@ -21805,6 +21493,62 @@ fn reset_world_progress(adv: &mut advancements::AdvState, stats: &mut stats::Sta
     *stats = Default::default();
 }
 
+
+impl Game<'_> {
+    /// The acting player as its UUID ints: the guest whose turn it is, else the host.
+    pub(super) fn acting_player_id(&mut self) -> u128 {
+        horizon_client::lan::playerdata::ints_uuid(self.acting_player_uuid())
+    }
+    /// Draws one HUD layer.
+    fn gui_layer<R>(
+        &mut self,
+        _layer: &str,
+        batch: &mut HudBatch,
+        draw: impl FnOnce(&mut Self, &mut HudBatch) -> R,
+    ) -> Option<R> {
+        Some(draw(self, batch))
+    }
+    /// `EntityBlock.newBlockEntity` of block `name`.
+    pub(super) fn new_block_entity(&mut self, name: &str) -> Option<BlockEntity> {
+        BlockEntity::for_block(name)
+    }
+    /// Types the characters a key carried once the screen has acted on the key.
+    fn type_typed_chars(&mut self, text: Option<&str>) {
+        let Some(text) = text else { return };
+        let text: String = text.chars().filter(|c| !c.is_control()).collect();
+        if text.is_empty() || !self.types_text() {
+            return;
+        }
+        let _ = self.type_chars_into_screen(&text);
+    }
+}
+
+/// A mob's kind as `minecraft:zombie`.
+pub(super) fn mob_kind(mob: &horizon_client::mobs::Mob) -> String {
+    ["minecraft:", mob.kind.id.trim_start_matches("minecraft:")].concat()
+}
+
+/// The first-person hand's pose matrix, each out-of-range or non-finite
+/// component replaced by its identity.
+pub(super) fn hand_pose_matrix(values: [f32; 7]) -> glam::Mat4 {
+    let valid = |value: f32, min: f32, max: f32, default: f32| {
+        if value.is_finite() && (min..=max).contains(&value) {
+            value
+        } else {
+            default
+        }
+    };
+    let [x, y, z, pitch, yaw, roll, scale] = values;
+    glam::Mat4::from_translation(glam::Vec3::new(
+        valid(x, -16.0, 16.0, 0.0),
+        valid(y, -16.0, 16.0, 0.0),
+        valid(z, -16.0, 16.0, 0.0),
+    )) * glam::Mat4::from_rotation_x(valid(pitch, -3600.0, 3600.0, 0.0).to_radians())
+        * glam::Mat4::from_rotation_y(valid(yaw, -3600.0, 3600.0, 0.0).to_radians())
+        * glam::Mat4::from_rotation_z(valid(roll, -3600.0, 3600.0, 0.0).to_radians())
+        * glam::Mat4::from_scale(glam::Vec3::splat(valid(scale, 0.01, 100.0, 1.0)))
+}
+
 #[cfg(test)]
 mod startup_cpu_tests {
     use super::*;
@@ -22159,23 +21903,6 @@ mod tests {
         assert!(!named_mob_pickable(true, 17, None, Some(17)));
         // Another mob being ridden or watched does not block this one.
         assert!(named_mob_pickable(true, 17, Some(23), Some(29)));
-    }
-
-    /// A mod screen on a hopper or dispenser menu owns its slots: the stock
-    /// grid stands back so `slot_position` reaches the mod's own slots
-    /// (`native_screen_slot`) and its `inventory_y` (#5141). Without a mod
-    /// screen the stock layout answers exactly as before, which is what keeps
-    /// this invisible to players who run no native mods.
-    #[test]
-    fn a_mod_screen_on_a_machine_menu_takes_the_stock_layout_out() {
-        let stock = Some((8.0, 109.0));
-        // A mod screen is open: the stock grid does not answer.
-        assert_eq!(Game::stock_machine_slot(stock, true), None);
-        // No mod screen: the hopper and dispenser layouts are untouched.
-        assert_eq!(Game::stock_machine_slot(stock, false), stock);
-        // Other menus have no stock layout to stand back from.
-        assert_eq!(Game::stock_machine_slot(None, true), None);
-        assert_eq!(Game::stock_machine_slot(None, false), None);
     }
 
     /// A falling block is drawn moved by its column's model offset, as

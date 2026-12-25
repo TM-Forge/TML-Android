@@ -481,16 +481,6 @@ impl GameLevel<'_> {
         self.world.forget_block_entity_source(key);
         let name = self.facts.get(old).name.clone();
         let kind = match &entity {
-            // BaseContainerBlockEntity.preRemoveSideEffects: Containers.dropContents.
-            Some(BlockEntity::Mod(m))
-                if !m.items.is_empty()
-                    && self.world.block_entities.mod_container(old.0).is_some() =>
-            {
-                PreRemove::Contents {
-                    slots: m.items.len(),
-                    furnace: false,
-                }
-            }
             _ => removal::pre_remove(&name),
         };
         let mut neighbour_updates = 0;
@@ -711,7 +701,7 @@ impl Game<'_> {
         let tool = self.held().cloned();
         retell_runs(&mut spill.spawns, &used, |used, origin, drops| {
             let block = Some((used.pos, used.state));
-            self.native_use_drops(drops);
+            drops.retain(|stack| stack.count > 0 && &*stack.item != "minecraft:air");
         });
         for s in spill.spawns {
             let motion = s.motion.unwrap_or_else(new_item_motion);

@@ -95,7 +95,6 @@ struct Entries {
 }
 
 pub struct SyncData {
-    pub content_identity: Option<[u8; 32]>,
     pub builtin: Builtin,
     /// Entry names per synchronized registry (for id lookups).
     pub dynamic: Dynamic,
@@ -215,7 +214,6 @@ impl SyncData {
                 BTreeMap::new(),
                 HashMap::new(),
             ),
-            content_identity: None,
         }
     }
     pub fn load(
@@ -300,20 +298,7 @@ impl SyncData {
         let mut tags = Self::load_tags(&root, &builtin, &dynamic);
         Self::merge_dialog_tags(&mut tags, &root, overlay, &builtin, &dynamic);
         drop(tags_step);
-        let content_identity = if resources.join(crate::content_identity::MARKER).exists()
-            || horizon_protocol::item::custom::entries().next().is_some()
-        {
-            Some(
-                startup::time("sync.content_identity", || {
-                    crate::content_identity::identity(resources)
-                })
-                .map_err(|error| error.to_string())?,
-            )
-        } else {
-            None
-        };
         let mut sync = Self {
-            content_identity,
             builtin,
             dynamic,
             registries,

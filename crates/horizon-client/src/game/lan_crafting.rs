@@ -159,7 +159,7 @@ impl Game<'_> {
         if !item_crafted.is_empty() {
             let conn = host.hub.guests[gi].conn;
             self.as_guest(host, conn, |g| {
-                let player = g.native_acting_id();
+                let player = g.acting_player_id();
                 for (recipe, stack) in &item_crafted {
                 }
             });
@@ -241,12 +241,12 @@ impl Game<'_> {
         let Some(gi) = host.hub.guests.iter().position(|g| g.conn == conn) else {
             return false;
         };
-        let Some((pos, mod_type, hidden)) = host.hub.guests[gi]
+        let Some(pos) = host.hub.guests[gi]
             .menu
             .as_ref()
             .filter(|m| p.container != 0 && m.window == p.container)
             .and_then(|m| match m.slots {
-                Slots::Block(pos) => Some((pos, m.mod_type, m.hidden.clone())),
+                Slots::Block(pos) => Some(pos),
                 _ => None,
             })
         else {
@@ -263,15 +263,6 @@ impl Game<'_> {
             }
             Some(BlockEntity::Brewing(b)) => (Kind::Brewing, b.items.to_vec()),
             Some(BlockEntity::Crafter(c)) => (Kind::CrafterBlock, c.items.to_vec()),
-            // A content mod's menu type, with its slots' rules.
-            Some(BlockEntity::Mod(m)) => match mod_type {
-                Some(t) => {
-                    let mut items = m.items.clone();
-                    items.resize(t.slots, None);
-                    (Kind::Mod(t), items)
-                }
-                None => return false,
-            },
             _ => return false,
         };
         let furnace = matches!(kind, Kind::Furnace(_));
@@ -295,9 +286,6 @@ impl Game<'_> {
             .take()
             .filter(|(window, m)| *window == p.container && m.kind() == kind)
             .map_or_else(|| Box::new(Menu::new(kind)), |(_, m)| m);
-        for &slot in &hidden {
-            menu.hide_slot(slot);
-        }
         let changed = self.guest_menu_op(host, gi, &mut menu, |menu, env| {
             for (k, s) in items.iter().enumerate() {
                 menu.set_slot(env, k, s.clone());
@@ -329,16 +317,6 @@ impl Game<'_> {
             Some(BlockEntity::Brewing(b)) => {
                 for k in 0..5 {
                     b.items[k] = menu.slot(k).cloned();
-                }
-            }
-            // The mod's items past its menu's slots stay as they were.
-            Some(BlockEntity::Mod(m)) => {
-                let n = items.len();
-                if m.items.len() < n {
-                    m.items.resize(n, None);
-                }
-                for (k, slot) in m.items.iter_mut().take(n).enumerate() {
-                    *slot = menu.slot(k).cloned();
                 }
             }
             // CrafterBlockEntity.setItem: filling a disabled slot enables it.

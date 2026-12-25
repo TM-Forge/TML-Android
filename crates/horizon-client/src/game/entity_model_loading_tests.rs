@@ -255,11 +255,6 @@ fn content_mods_equipment_loads_under_its_namespace() {
             .equipment_layers
             .contains_key("gems:ruby")
     );
-    fs::write(
-        root.0.join(horizon_items::content_namespaces::MARKER),
-        br#"["gems"]"#,
-    )
-    .unwrap();
     let assets = ArmorStandAssets::load(&root.0, None);
     assert_eq!(
         assets.equipment_layers["gems:ruby"]["humanoid_leggings"],

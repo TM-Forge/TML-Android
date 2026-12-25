@@ -45,7 +45,7 @@ impl Game<'_> {
         let table = "minecraft:carve/pumpkin";
         let mut drops = self.sequence_loot(table, table, Some(shears));
         let origin = pos.map(|c| f64::from(c) + 0.5);
-        self.native_use_drops(&mut drops);
+        drops.retain(|stack| stack.count > 0 && &*stack.item != "minecraft:air");
         for seeds in drops {
             let at = [
                 f64::from(pos[0]) + 0.5 + dx * 0.65,

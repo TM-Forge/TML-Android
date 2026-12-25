@@ -1346,23 +1346,9 @@ impl Recipes {
         // `mod_loaded` asks which mods are loaded, not which namespaces
         // they own: a mod that also owns a namespace doesn't make that
         // namespace another mod.
-        let mods: Vec<String> = {
-            let mut mods = horizon_items::content_namespaces::mod_ids(root);
-            if !mods.iter().any(|m| m == "minecraft") {
-                mods.push("minecraft".to_owned());
-            }
-            mods
-        };
+        let mods: Vec<String> = vec!["minecraft".to_owned()];
         for file in &crate::json_folder::read(&root.join("data/minecraft/recipe"))?.files {
             sources.push((file.name.clone(), file.bytes()?.to_vec()));
-        }
-        for namespace in horizon_items::content_namespaces::namespaces(root) {
-            let dir = root.join(format!("data/{namespace}/recipe"));
-            if dir.is_dir() {
-                for file in &crate::json_folder::read(&dir)?.files {
-                    sources.push((format!("{namespace}:{}", file.name), file.bytes()?.to_vec()));
-                }
-            }
         }
         // The world's packs' recipes over the game's own: the top pack's
         // file for each id replaces it (`SimpleJsonResourceReloadListener`
@@ -1905,12 +1891,6 @@ mod tests {
             std::env::temp_dir().join(format!("horizon-neo-ingredient-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(root.join("data/minecraft/recipe")).unwrap();
-        fs::create_dir_all(root.join("data/mymod/recipe")).unwrap();
-        fs::write(
-            root.join(horizon_items::content_namespaces::MARKER),
-            br#"["mymod"]"#,
-        )
-        .unwrap();
         let recipe = r##"{
             "type": "minecraft:crafting_shapeless",
             "ingredients": [
@@ -1922,11 +1902,11 @@ mod tests {
             ],
             "result": {"id": "minecraft:stick", "count": 4}
         }"##;
-        fs::write(root.join("data/mymod/recipe/treated.json"), recipe).unwrap();
+        fs::write(root.join("data/minecraft/recipe/treated.json"), recipe).unwrap();
         let items = Items::for_tests(HashMap::new());
         let recipes = Recipes::load(&root, &items, &PackOverlay::NONE).unwrap();
         assert_eq!(recipes.crafting.len(), 1);
-        assert_eq!(recipes.crafting[0].0, "mymod:treated");
+        assert_eq!(recipes.crafting[0].0, "treated");
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -2112,42 +2092,25 @@ mod tests {
             std::env::temp_dir().join(format!("horizon-custom-recipes-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(root.join("data/minecraft/recipe")).unwrap();
-        fs::create_dir_all(root.join("data/mymod/recipe")).unwrap();
-        fs::write(
-            root.join(horizon_items::content_namespaces::MARKER),
-            br#"["mymod"]"#,
-        )
-        .unwrap();
         let file =
             |kind: &str, tag: &str| format!(r#"{{"type":"{kind}","tag":"{tag}"}}"#).into_bytes();
-        fs::write(
-            root.join("data/mymod/recipe/a.json"),
-            file("mymod:crusher", "a"),
-        )
-        .unwrap();
-        fs::write(
-            root.join("data/mymod/recipe/b.json"),
-            file("mymod:crusher", "b"),
-        )
-        .unwrap();
-        fs::write(
-            root.join("data/mymod/recipe/c.json"),
-            file("mymod:mixer", "c"),
-        )
-        .unwrap();
-        fs::create_dir_all(root.join("data/mymod/recipe/deep/er")).unwrap();
-        fs::write(
-            root.join("data/mymod/recipe/deep/er/d.json"),
-            file("mymod:mixer", "d"),
-        )
-        .unwrap();
         fs::write(
             root.join("data/minecraft/recipe/later.json"),
             file("minecraft:from_a_later_version", "x"),
         )
         .unwrap();
+        // Mod recipe types arrive through the pack files.
+        let packs = [
+            ("recipe/mymod:a".to_owned(), vec![file("mymod:crusher", "a")]),
+            ("recipe/mymod:b".to_owned(), vec![file("mymod:crusher", "b")]),
+            ("recipe/mymod:c".to_owned(), vec![file("mymod:mixer", "c")]),
+            (
+                "recipe/mymod:deep/er/d".to_owned(),
+                vec![file("mymod:mixer", "d")],
+            ),
+        ];
         let items = Items::for_tests(HashMap::new());
-        let recipes = Recipes::load(&root, &items, &PackOverlay::NONE).unwrap();
+        let recipes = Recipes::load(&root, &items, &PackOverlay { files: &packs }).unwrap();
         let ids = |kind: &str| -> Vec<String> {
             recipes.custom[kind].iter().map(|r| r.id.clone()).collect()
         };
@@ -2159,9 +2122,15 @@ mod tests {
         assert!(!recipes.meta.keys().any(|k| k.starts_with("mymod:")));
         // A pack replaces `mymod:b`, and adds `pack:d` and a `minecraft:p` of its own type.
         let packs = [
+            ("recipe/mymod:a".to_owned(), vec![file("mymod:crusher", "a")]),
             (
                 "recipe/mymod:b".to_owned(),
                 vec![file("mymod:crusher", "pack-b")],
+            ),
+            ("recipe/mymod:c".to_owned(), vec![file("mymod:mixer", "c")]),
+            (
+                "recipe/mymod:deep/er/d".to_owned(),
+                vec![file("mymod:mixer", "d")],
             ),
             ("recipe/pack:d".to_owned(), vec![file("mymod:crusher", "d")]),
             (
@@ -2216,65 +2185,6 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
     }
 
-    /// A recipe whose `neoforge:conditions` hold loads, one whose don't is
-    /// silently absent, from the root's own files and a pack's alike.
-    #[test]
-    fn load_conditions_gate_recipes() {
-        let root = std::env::temp_dir().join(format!("horizon-conditions-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&root);
-        fs::create_dir_all(root.join("data/minecraft/recipe")).unwrap();
-        fs::write(
-            root.join(horizon_items::content_namespaces::MARKER),
-            br#"["mymod"]"#,
-        )
-        .unwrap();
-        fs::write(
-            root.join(horizon_items::content_namespaces::MOD_IDS_MARKER),
-            br#"["mymod"]"#,
-        )
-        .unwrap();
-        let file = |conditions: &str, tag: &str| {
-            format!(
-                r#"{{"type":"mymod:crusher","tag":"{tag}","neoforge:conditions":{conditions}}}"#
-            )
-            .into_bytes()
-        };
-        // `mymod` is in the root, `ic2` is not.
-        fs::write(
-            root.join("data/minecraft/recipe/yes.json"),
-            file(r#"[{"type":"neoforge:mod_loaded","modid":"mymod"}]"#, "yes"),
-        )
-        .unwrap();
-        fs::write(
-            root.join("data/minecraft/recipe/no.json"),
-            file(r#"[{"type":"neoforge:mod_loaded","modid":"ic2"}]"#, "no"),
-        )
-        .unwrap();
-        fs::write(
-            root.join("data/minecraft/recipe/inverted.json"),
-            file(
-                r#"[{"type":"neoforge:not","value":{"type":"neoforge:mod_loaded","modid":"ic2"}}]"#,
-                "inverted",
-            ),
-        )
-        .unwrap();
-        let items = Items::for_tests(HashMap::new());
-        let recipes = Recipes::load(&root, &items, &PackOverlay::NONE).unwrap();
-        let ids = &recipes.custom["mymod:crusher"];
-        assert_eq!(
-            ids.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(),
-            ["minecraft:inverted", "minecraft:yes"]
-        );
-        // A pack's gated file answers the same gate.
-        let packs = [(
-            "recipe/minecraft:pack_yes".to_owned(),
-            vec![file(r#"[{"type":"neoforge:true"}]"#, "pack_yes")],
-        )];
-        let recipes = Recipes::load(&root, &items, &PackOverlay { files: &packs }).unwrap();
-        let ids = &recipes.custom["mymod:crusher"];
-        assert!(ids.iter().any(|r| r.id == "minecraft:pack_yes"));
-        let _ = fs::remove_dir_all(&root);
-    }
     /// A pack's recipe filter removes a recipe and swaps a mod recipe's input
     /// in the loaded tables, after the packs are merged.
     #[test]

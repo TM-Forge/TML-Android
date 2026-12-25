@@ -959,11 +959,7 @@ fn login_and_configure(
         && (shared.config.horizon_clients_only
             || horizon_protocol::item::custom::entries().next().is_some())
     {
-        let text = if shared.config.horizon_clients_only {
-            super::HORIZON_CLIENTS_ONLY_REASON
-        } else {
-            crate::content_identity::MISMATCH
-        };
+        let text = super::HORIZON_CLIENTS_ONLY_REASON;
         let reason = horizon_world::nbt::Tag::String(horizon_world::nbt::JavaString::from(text));
         let _ = send(c, cfg::Clientbound::Disconnect(cfg::Disconnect { reason }));
         if let Some(log) = &shared.config.log {
@@ -983,44 +979,6 @@ fn login_and_configure(
                 data: crate::lod_net::Offer::new(shared.config.lod_distance).encode(),
             }),
         )?;
-    }
-    if brand == "horizon"
-        && let Some(hash) = sync.content_identity
-    {
-        send(
-            c,
-            cfg::Clientbound::CustomPayload(cfg::CustomPayload {
-                channel: crate::content_identity::CHANNEL.into(),
-                data: hash.to_vec(),
-            }),
-        )?;
-        send(c, cfg::Clientbound::Ping(cfg::Ping { id: 0 }))?;
-        let mut content_match = false;
-        loop {
-            let (id, payload) = c.recv().map_err(e)?;
-            match decode_config(id, &payload).map_err(e)? {
-                cfg::Serverbound::CustomPayload(p)
-                    if p.channel == crate::content_identity::CHANNEL =>
-                {
-                    content_match = p.data == hash;
-                }
-                cfg::Serverbound::Pong(p) if p.id == 0 => break,
-                cfg::Serverbound::ClientInformation(i) => info = i,
-                _ => {}
-            }
-        }
-        if !content_match {
-            let reason = horizon_world::nbt::Tag::String(horizon_world::nbt::JavaString::from(
-                crate::content_identity::MISMATCH,
-            ));
-            let _ = send(c, cfg::Clientbound::Disconnect(cfg::Disconnect { reason }));
-            lost(
-                shared,
-                &format!("{name} ({})", uuid_string(uuid)),
-                crate::content_identity::MISMATCH,
-            );
-            return Ok(None);
-        }
     }
     for packet in sync.registry_packets(known_pack, &shared.config.levels) {
         send(c, cfg::Clientbound::RegistryData(packet))?;

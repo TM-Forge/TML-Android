@@ -2743,20 +2743,6 @@ impl Game<'_> {
     /// packet's type, loads the tag (`loadWithComponents`); an empty tag
     /// changes nothing.
     pub(super) fn remote_block_entity_data(&mut self, pos: [i32; 3], kind: i32, tag: &Tag) {
-        // TML: a content mod's machine. Its tag is kept as the chunk keeps the
-        // block entities it does not model, for the window to draw what the machine holds.
-        if kind == horizon_client::lan::chunks::MACHINE_ENTITY_TYPE {
-            if let Tag::Compound(fields) = tag
-                && !fields.is_empty()
-            {
-                let mut full = fields.clone();
-                for (k, v) in ["x", "y", "z"].into_iter().zip(pos) {
-                    full.insert(k.into(), Tag::Int(v));
-                }
-                super::spill::put_saved_entity(&mut self.world, pos, Tag::Compound(full));
-            }
-            return;
-        }
         let key = (pos[0], pos[1], pos[2]);
         let Some(name) = self
             .remote
@@ -2785,16 +2771,6 @@ impl Game<'_> {
         let Tag::Compound(fields) = tag else {
             return;
         };
-        // A mod block entity's type is named after its block:
-        // its update tag merges into what the client keeps of it (`handleUpdateTag`).
-        // Nothing is drawn from it yet, so its section stays as it is.
-        let block = self.world.block(pos[0], pos[1], pos[2]);
-        if let Some(BlockEntity::Mod(m)) = self.world.block_entities.get_mut(&key) {
-            if *self.res.facts().get(block).name == *name {
-                m.merge_update_tag(fields);
-            }
-            return;
-        }
         let Some(entity) = self.world.block_entities.get(&key) else {
             return;
         };
@@ -2892,15 +2868,13 @@ impl Game<'_> {
         state: BlockStateId,
     ) {
         let name = self.res.facts().get(state).name.clone();
-        // LevelChunk.setBlockState: another block's block entity goes, even
-        // one of the same type (a mod's blocks may share one).
-        let other_block = previous.is_some_and(|p| self.res.facts().get(p).name != name);
-        // A mod block's is the mod's own (`native_block_entity`), as on the server.
         match self.new_block_entity(&name) {
             Some(entity) => {
-                let same = self.world.block_entities.get(&pos).is_some_and(|e| {
-                    e.id() == entity.id() && !(other_block && matches!(e, BlockEntity::Mod(_)))
-                });
+                let same = self
+                    .world
+                    .block_entities
+                    .get(&pos)
+                    .is_some_and(|e| e.id() == entity.id());
                 if !same {
                     if previous.is_some() {
                         self.forget_block_entity_attachments(pos);
@@ -3409,12 +3383,8 @@ impl Game<'_> {
                     _ => None,
                 }
             }
-            // A content mod's menu type: its container, then the inventory.
             // A workstation: its inputs, its result, then the inventory.
             m => {
-                if let Some(t) = horizon_client::containers::mod_menu_type(m) {
-                    return slots(t.slots);
-                }
                 let kind = Self::remote_station_kind(m)?;
                 let inputs = kind.inputs();
                 let own = inputs + usize::from(kind.has_result());
@@ -4921,7 +4891,6 @@ impl Game<'_> {
             C::ContainerSetData(p) if self.remote_station_open(p.container) => {
                 self.remote_station_data(usize::try_from(p.id).unwrap_or(usize::MAX), p.value);
             }
-            C::ContainerSetData(p) if self.native_screen_data(p.container, p.id, p.value) => {}
             C::ContainerSetData(p) => {
                 let v = i32::from(p.value);
                 match self
@@ -7964,14 +7933,6 @@ impl Game<'_> {
         if self.hands_busy() {
             return;
         }
-        // InputEvent.InteractionKeyMappingTriggered for the main hand: a cancel
-        // ends the whole click, the off hand gets no turn.
-        if let Some(swing) = self.native_interaction(1, Hand::Main) {
-            if swing {
-                self.swing_hand(Hand::Main, SwingAnimation::DEFAULT);
-            }
-            return;
-        }
         // Resolve the crosshair once. A passing entity interaction keeps
         // that target and may only fall back to using the item itself.
         let entity = self.remote_use_targets_entity();
@@ -9014,13 +8975,7 @@ impl Game<'_> {
             self.heights.item_used(Hand::Main);
             return;
         }
-        // The off hand's turn: the event again, then the entity or the block.
-        if let Some(swing) = self.native_interaction(1, Hand::Off) {
-            if swing {
-                self.swing_hand(Hand::Off, SwingAnimation::DEFAULT);
-            }
-            return;
-        }
+        // The off hand's turn: the entity or the block.
         let off_target = if self.remote_use_targets_entity() {
             self.remote_use_entity(Hand::Off)
         } else {
@@ -9326,15 +9281,6 @@ impl Game<'_> {
         if spear.is_some() && self.cannot_attack_with_item(self.hand_strength.ticker, 0) {
             return false;
         }
-        // InputEvent.InteractionKeyMappingTriggered, after the checks that stop
-        // an attack: a cancel ends it there, swinging unless the mod said not to.
-        if let Some(swing) = self.native_interaction(0, Hand::Main) {
-            if swing {
-                let animation = spear.map_or(SwingAnimation::DEFAULT, |k| k.attack_animation());
-                self.swing_hand(Hand::Main, animation);
-            }
-            return false;
-        }
         // A spear jabs (`MultiPlayerGameMode.piercingAttack`): the server
         // stabs, this client swings, plays the sound and starts its charge
         // again.
@@ -9480,19 +9426,7 @@ impl Game<'_> {
         {
             let state = self.world.block(hit.pos[0], hit.pos[1], hit.pos[2]);
             let air = self.res.facts().is_air(state);
-            // InputEvent.InteractionKeyMappingTriggered, before the dig goes on:
-            // a cancel digs nothing and swings unless the mod said not to.
-            let canceled = if air {
-                None
-            } else {
-                self.native_interaction(0, Hand::Main)
-            };
-            if let Some(swing) = canceled {
-                if swing {
-                    self.swing_arm();
-                    self.send(S::Punch(Empty));
-                }
-            } else if self.remote_break_restricted() {
+            if self.remote_break_restricted() {
                 // continueDestroyBlock returned false: no swing.
             } else if !air {
                 self.remote_mining(false);
@@ -10072,7 +10006,6 @@ impl Game<'_> {
             self.remote_open_merchant(p.container, title, menu_title(&p.title));
             return;
         }
-        let mod_type = horizon_client::containers::mod_menu_type(&menu);
         let entity = match menu.as_str() {
             "minecraft:crafting" => None,
             "minecraft:furnace" | "minecraft:blast_furnace" | "minecraft:smoker" => {
@@ -10109,15 +10042,6 @@ impl Game<'_> {
                     .unwrap_or(3);
                 Some(BlockEntity::Chest(vec![None; rows * 9]))
             }
-            // A content mod's menu type: its container's slots, which its
-            // mod's screen places.
-            _ if mod_type.is_some() => Some(BlockEntity::Mod(Box::new(
-                horizon_client::containers::ModBlockEntityFields {
-                    items: vec![None; mod_type.map_or(0, |t| t.slots)],
-                    ..Default::default()
-                }
-                .into(),
-            ))),
             _ => {
                 // Unsupported menu: tell the server we closed it.
                 self.send(S::ContainerClose(play::ContainerClose {
@@ -10152,21 +10076,6 @@ impl Game<'_> {
             let key = target.filter(holds).unwrap_or((i32::MIN, 0, 0));
             self.world.block_entities.insert(key, entity);
             self.container = Some(key);
-            self.open_native_screen(key, target, p.container, &menu);
-            // A mod menu type shows through its mod's screen only: without one
-            // (`MenuScreens.create` finds no screen) the window closes again.
-            if self.mod_screen.is_none() && mod_type.is_some() {
-                self.world.block_entities.remove(&key);
-                self.container = None;
-                if let Some(r) = self.remote.as_mut() {
-                    r.menu = None;
-                    r.menu_title = None;
-                }
-                self.send(S::ContainerClose(play::ContainerClose {
-                    container: p.container,
-                }));
-                return;
-            }
         }
         self.screen = Screen::Inventory;
         self.capture(false);
@@ -11020,18 +10929,12 @@ impl horizon_client::interaction_input::InteractionWorld for RemoteInputWorld<'_
         // for (`handlePickItemFromEntity`), else the block.
         if let Some(entity) = self.0.pick_entity_hit() {
             if let Some(id) = entity {
-                if self.0.native_interaction(2, Hand::Main).is_some() {
-                    return;
-                }
                 self.0.send(S::PickItemFromEntity(play::PickItemFromEntity {
                     id,
                     include_data: self.0.has_control_down(),
                 }));
             }
         } else if let Some(hit) = self.0.pick() {
-            if self.0.native_interaction(2, Hand::Main).is_some() {
-                return;
-            }
             self.0.send(S::PickItemFromBlock(play::PickItemFromBlock {
                 pos: hit.pos,
                 include_data: self.0.has_control_down(),

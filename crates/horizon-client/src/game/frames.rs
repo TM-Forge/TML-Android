@@ -387,7 +387,7 @@ impl Game<'_> {
         }
         if by_player && !drops.is_empty() {
             let tool = self.held().cloned();
-            self.native_use_drops(&mut drops);
+            drops.retain(|stack| stack.count > 0 && &*stack.item != "minecraft:air");
         }
         for stack in drops {
             self.spawn_item(stack, at, [0.0; 3], 10);

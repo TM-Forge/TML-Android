@@ -557,7 +557,7 @@ impl Game<'_> {
             ) as u32;
             let vanilla_repair = to_repair_xp;
             if self.serving.is_some() || self.options.dedicated.is_some() {
-                let player = self.native_acting_id();
+                let player = self.acting_player_id();
             }
             // A hook can re-enter experience granting or replace the slot. Only
             // repair the same eligible stack, using its current damage.

@@ -53,7 +53,6 @@ fn state(id: u32, kind: &str, position: [f64; 3], yaw: f32, on_ground: bool) -> 
         leash: None,
         spectator: false,
         watching: false,
-        hidden: None,
     }
 }
 
@@ -95,28 +94,6 @@ fn stand_poses(a: &horizon_client::entities::ArmorStand) -> Vec<(u8, i32, Value)
 }
 
 impl Game<'_> {
-    /// The entities players started and stopped tracking since the last
-    /// tick, told to the mods in order with the hub back in `self.lan` and
-    /// no player's state swapped in (`ServerEntity.addPairing` and
-    /// `removePairing`).
-    pub(super) fn run_native_tracking(&mut self) {
-        let batches = match self.lan.as_mut() {
-            Some(host) => std::mem::take(&mut host.hub.native_tracking),
-            None => return,
-        };
-        if self.remote.is_some() || self.options.execution_role.is_client() {
-            return;
-        }
-        for batch in batches {
-            for e in batch.events {
-                let (id, kind) = (e.entity as u32, &*e.tracked.kind);
-                if e.start {
-                } else {
-                }
-            }
-        }
-    }
-
     /// Who rides what (`Entity.getPassengers`): the players in their vehicles and
     /// mobs on mobs.
     pub(super) fn lan_riding(&self, guests: &[(u32, i32)], riding: &mut Riding) {

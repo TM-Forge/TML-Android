@@ -351,7 +351,6 @@ pub(super) fn spawn_loader(
     let (sender, receiver) = std::sync::mpsc::channel();
     let settings = settings.clone();
     let vanilla_root = vanilla_root.to_path_buf();
-    let dev_mods = options.dev_mods.clone();
     let world = launch_world(options).map(str::to_owned);
     let progress = progress.clone();
     let handle = std::thread::Builder::new()
@@ -363,24 +362,6 @@ pub(super) fn spawn_loader(
                     pack_error = Some(error.to_string());
                     vanilla_root.clone()
                 });
-            // A content build takes a while (about 40 s on a phone for Create): the menu bundle
-            // goes first, so the loading screen can say what it waits for.
-            let registries = super::world_content::next_start().map(|next| &next.content);
-            let mut menu_sent = false;
-            let root = mods::content_root(
-                &root,
-                &settings.mods.enabled,
-                &dev_mods,
-                registries,
-                &mut |note| {
-                    progress.note(Some(note.text()));
-                    if !std::mem::replace(&mut menu_sent, true)
-                        && let Ok(ui) = UiResources::load(&root, &vanilla_root)
-                    {
-                        let _ = sender.send(LoaderMsg::Ui(ui, root.clone()));
-                    }
-                },
-            );
             progress.note(None);
             let result = load_resources(
                 root,
@@ -755,19 +736,12 @@ impl Loading {
                     let _ = std::fs::create_dir_all(&dir);
                     packs::open_folder(&dir);
                 }
-                Event::OpenModFolder => {
-                    let dir = Game::game_dir().join(horizon_client::mod_list::DIR);
-                    let _ = std::fs::create_dir_all(&dir);
-                    packs::open_folder(&dir);
-                }
                 Event::ButtonClick => {
                     if let Some(audio) = &mut self.audio {
                         audio.play_button_click();
                     }
                 }
                 Event::TouchLayout => self.open_menu_touch_editor(),
-                // Before the game starts the mods are listed as it starts (`start_mods`).
-                Event::ListMods => {}
                 Event::OpenCustomButtons => {
                     self.settings.custom_buttons = super::touch::saved_custom_buttons();
                 }
@@ -800,13 +774,7 @@ impl Loading {
                         self.menu.win = Some((screen, Instant::now()));
                     }
                 }
-                // Mods' settings pages open only in a running game.
-                Event::NativeSettings(_)
-                | Event::NativeButton(..)
-                | Event::OpenCatalog(_)
-                | Event::NativeGame(_) => {}
-                // Saved by `Changed`; the game reads the native mods' set as it starts.
-                Event::ModToggled(_) => {}
+                Event::OpenCatalog(_) => {}
                 // Options.createSoundSliderOptionInstance: the preview plays without a level,
                 // once the menu's sound output is up.
                 Event::Volume(source, volume) => {

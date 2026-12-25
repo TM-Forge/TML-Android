@@ -652,8 +652,6 @@ impl super::Game<'_> {
                     "Restart the game to use them".into(),
                 ),
                 Some(Kind::ResourcePack) => self.refresh_pack_lists(),
-                // The Mods page lists it at once; a mod with code runs as soon as it is turned on.
-                Some(Kind::Mod | Kind::NativeMod) => self.start_mods(),
                 // A skin is worn at once (Skin Customization's Choose a File...).
                 Some(Kind::Skin) => {
                     if let Some(path) = self.imports.skin.take() {

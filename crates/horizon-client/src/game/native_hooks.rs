@@ -908,7 +908,6 @@ use horizon_client::{
     lan::menu::Slots,
     merchant::MerchantOffer,
     mobs::{Damage, Who},
-    mod_list::{self, Installed, NativePage},
     music::{Music, MusicLayer},
     particles::{ParticleOptions, ParticleType},
     text::Text,
@@ -7701,11 +7700,11 @@ impl Game<'_> {
     pub(super) fn native_carried_stack(&mut self, slot: i32) -> Option<&mut ItemStack> {
         self.native_carried_slot(slot)?.as_mut()
     }
-    /// Whether the player left mod `mod_id` on in Options > Mods. A mod
-    /// turned off does nothing (check this first in each hook) until the
-    /// launcher's next build leaves it out.
+    /// Whether mod `mod_id` runs in this game: TML turns no mod off, so any
+    /// mod the game carries runs (check this first in each hook).
     pub(super) fn native_on(&self, mod_id: &str) -> bool {
-        !self.settings.mods.disabled.contains(mod_id)
+        let _ = mod_id;
+        true
     }
     /// Sets a block in the current authoritative level through `Level.setBlock`.
     /// Returns false for another dimension, an invalid state, or no change.
@@ -8396,17 +8395,11 @@ impl Game<'_> {
         };
         Some((down, label))
     }
-    /// The key the player chose for a mod's key `name`, else `default`
-    /// (`key.keyboard.z`), as the WebAssembly mods' keys were kept
-    /// (`key.<mod id>.<name>` in `horizon-mods.txt`).
+    /// A mod's key `name`: its default (`key.keyboard.z`), as TML keeps no
+    /// mod's key of its own (`horizon-mods.txt` is not written).
     pub(super) fn native_mod_key(&self, mod_id: &str, name: &str, default: &str) -> String {
-        let chosen = self
-            .settings
-            .mods
-            .keys
-            .get(mod_id)
-            .and_then(|k| k.get(name));
-        chosen.map_or(default, String::as_str).to_owned()
+        let _ = (mod_id, name);
+        default.to_owned()
     }
     /// A line in chat from the client.
     pub(super) fn native_chat(&mut self, text: &str) {
@@ -8430,7 +8423,7 @@ impl Game<'_> {
     /// where the WebAssembly mod of the same id kept its storage, so a
     /// player's settings carry over. Not created here.
     pub(super) fn native_data_dir(&self, mod_id: &str) -> PathBuf {
-        let mods = Self::game_dir().join(mod_list::DIR);
+        let mods = Self::game_dir().join("horizon-mods");
         mods.join(".horizon-mod-data").join(mod_id)
     }
     /// The folder mod `mod_id`'s post-build step wrote into when the launcher built the game
@@ -9280,55 +9273,6 @@ impl Game<'_> {
             .map(|l| (horizon_client::text::Text::literal(l), u32::MAX))
             .collect();
         self.draw_tooltip_lines(batch, &lines, self.cursor.0, self.cursor.1);
-    }
-    /// Options > Mods' rows for the native mods, after the others.
-    pub(super) fn list_native_mods(&mut self) {
-        let mut mods = Vec::new();
-        self.native_mods(&mut mods);
-        // A WebAssembly mod of the same id: the native row stands for it,
-        // and alone toggles its `mod.<id>` line.
-        self.settings
-            .mods
-            .installed
-            .retain(|row| row.native.is_none() && !mods.iter().any(|m| m.id == row.id));
-        for m in mods {
-            let mut buttons = Vec::new();
-            self.native_settings(&m.id, &mut buttons);
-            let page = NativePage {
-                keys: m.keys,
-                buttons,
-            };
-            self.settings.mods.installed.push(Installed {
-                id: m.id,
-                title: m.title,
-                description: m.description,
-                problem: None,
-                dev: false,
-                native: Some(page),
-            });
-        }
-    }
-    /// A click on button `button` of native mod `i`'s page (its index in
-    /// Options > Mods), and the page's labels after it.
-    pub(super) fn native_settings_event(&mut self, i: usize, button: usize) {
-        let Some(id) = self.settings.mods.installed.get(i).map(|m| m.id.clone()) else {
-            return;
-        };
-        self.native_settings_click(&id, button);
-        self.native_settings_refresh(i);
-    }
-    /// Native mod `i`'s page opened: its labels asked again, so that they
-    /// follow the language (and the mod's state) since the list was made.
-    pub(super) fn native_settings_refresh(&mut self, i: usize) {
-        let Some(id) = self.settings.mods.installed.get(i).map(|m| m.id.clone()) else {
-            return;
-        };
-        let mut buttons = Vec::new();
-        self.native_settings(&id, &mut buttons);
-        let row = self.settings.mods.installed.get_mut(i);
-        if let Some(page) = row.and_then(|m| m.native.as_mut()) {
-            page.buttons = buttons;
-        }
     }
     /// A key event for `native_key`.
     pub(super) fn native_key_event(&mut self, key: KeyCode, pressed: bool, repeat: bool) {

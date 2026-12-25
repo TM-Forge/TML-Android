@@ -1434,9 +1434,6 @@ fn graphics_api_tooltip(s: &Settings) -> Text {
     Text::literal(lines.join("\n"))
 }
 
-/// `selected_key` while a native mod's key waits (`selected_native_key`).
-const NATIVE_KEY: &str = "horizon.nativeModKey";
-
 /// Which long list a custom button's page opened.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CustomPick {
@@ -1658,9 +1655,6 @@ pub enum Page {
     Language,
     Font,
     Packs,
-    Mods,
-    /// A native mod's settings page: its index in `mods.installed`.
-    NativeMod(usize),
     /// The player's own touch buttons (`Settings::custom_buttons`), and what one of them does.
     CustomButtons,
     CustomButton(u32),
@@ -1720,7 +1714,6 @@ enum Act {
     PadKey(&'static str),
     ResetPadKey(&'static str),
     ResetPadKeys,
-    ToggleMod(usize),
     /// The Custom Buttons page, a new button there, one to change or take away, a control or a
     /// keyboard key for it, and its icon.
     CustomButtons,
@@ -1731,23 +1724,12 @@ enum Act {
     CustomToggle(u32),
     CustomKey(u32, &'static str),
     CustomInput(u32, &'static str),
-    /// A native mod's key (the mod's index in the installed list, the key's in its page) as the
-    /// button's keyboard key: the key the player has set for it now.
-    CustomModKey(u32, usize, usize),
     CustomIcon(u32, Option<&'static str>),
     /// Its own image, and what the drawing page does to the canvas.
     CustomDraw(u32),
     CanvasClear,
     CanvasPlate,
     CanvasImport(u32),
-    /// The installed native mod's settings page.
-    ModSettings(usize),
-    /// A native mod's key (mod, key) waits for a key; a button of its page.
-    NativeKey(usize, usize),
-    NativeButton(usize, usize),
-    /// A button of the Mods page's game with native mods.
-    NativeGame(crate::mod_list::NativeGameAct),
-    OpenModFolder,
     OpenCatalog(CatalogShelf),
     /// The creative screen with the inventory beside it, or as the game draws it.
     BedrockInventory,
@@ -1882,21 +1864,8 @@ pub enum Event {
     OpenPackFolder,
     /// Data Packs' Open Pack Folder: create the folder if needed and open it.
     OpenDataPackFolder(std::path::PathBuf),
-    OpenModFolder,
     /// Android: a page's Catalog button (game/mod_catalog.rs).
     OpenCatalog(CatalogShelf),
-    /// The Mods page opened: the native mods folder read again, for a mod copied in meanwhile.
-    ListMods,
-    /// Installed mod `.0` was turned on or off (after `Changed`, which saved it).
-    ModToggled(usize),
-    /// Android: a button of the Mods page's game with native mods (`ModList::native_game`).
-    NativeGame(crate::mod_list::NativeGameAct),
-    /// Native mod `.0`'s page opened: the game asks the mod for its labels
-    /// again (they were made with the list, maybe in another language).
-    NativeSettings(usize),
-    /// Button `.1` of native mod `.0`'s page was pressed: the game tells the
-    /// mod and refreshes the page.
-    NativeButton(usize, usize),
     /// Close the options and edit the touch controls' layout over the world.
     TouchLayout,
     /// The Custom Buttons page opened: `Settings::custom_buttons` takes what the layout has.
@@ -2141,11 +2110,8 @@ pub struct OptionsUi {
     slider_value: Option<(Opt, f32, Instant)>,
     /// The pointer's last y while a scrollbar is held.
     pub(crate) scrollbar_drag_y: Option<f32>,
-    /// Key Binds: the mapping waiting for a key ([`NATIVE_KEY`]: a native
-    /// mod's, `selected_native_key`).
+    /// Key Binds: the mapping waiting for a key.
     pub selected_key: Option<&'static str>,
-    /// The native mod's key waiting: (mod, key) in `mods.installed`.
-    selected_native_key: Option<(usize, usize)>,
     /// Controller Binds: the action waiting for a pad button.
     pub selected_pad_action: Option<&'static str>,
     /// The glyphs the binds list shows (the setting, else the pad's family).
@@ -2291,7 +2257,6 @@ impl Default for OptionsUi {
             slider_value: None,
             scrollbar_drag_y: None,
             selected_key: None,
-            selected_native_key: None,
             selected_pad_action: None,
             pad_style: GlyphStyle::Xbox,
             languages: Vec::new(),
@@ -2343,61 +2308,6 @@ impl Default for OptionsUi {
             skin: SkinPage::default(),
         }
     }
-}
-/// The longest line of a Mods page note, in characters: about a button's width.
-const NOTE_CHARS: usize = 52;
-
-/// `text` in lines of at most `max` characters, broken between words.
-fn wrap_words(text: &str, max: usize) -> Vec<String> {
-    let mut lines = Vec::new();
-    let mut line = String::new();
-    for word in text.split_whitespace() {
-        if !line.is_empty() && line.chars().count() + 1 + word.chars().count() > max {
-            lines.push(std::mem::take(&mut line));
-        }
-        if !line.is_empty() {
-            line.push(' ');
-        }
-        line.push_str(word);
-    }
-    if !line.is_empty() {
-        lines.push(line);
-    }
-    lines
-}
-
-/// Android: the Mods page's game with native mods (`ModList::native_game`): its lines, cut to the
-/// list's width, its buttons two to a row, and a gap before the mods.
-fn native_game_rows(s: &Settings) -> Vec<Row> {
-    let Some(game) = &s.mods.native_game else {
-        return Vec::new();
-    };
-    let mut rows = Vec::new();
-    for (text, warning) in &game.lines {
-        for line in wrap_words(text, NOTE_CHARS) {
-            rows.push(if *warning {
-                Row::Warning(line)
-            } else {
-                Row::Note(line)
-            });
-        }
-    }
-    let widget = |(label, act): &(String, crate::mod_list::NativeGameAct), w: f32| {
-        button(
-            0.0,
-            0.0,
-            w,
-            Text::literal(label.clone()),
-            Act::NativeGame(*act),
-        )
-    };
-    for pair in game.buttons.chunks(2) {
-        rows.push(match pair {
-            [a, b] => Row::Buttons(widget(a, 150.0), Some(widget(b, 150.0))),
-            _ => Row::Buttons(widget(&pair[0], 310.0), None),
-        });
-    }
-    rows
 }
 
 fn button(x: f32, y: f32, w: f32, label: Text, act: Act) -> Widget {
@@ -2455,7 +2365,6 @@ fn horizon_page_tooltip(page: Page) -> Option<&'static str> {
         Page::Controller => "horizon.pages.controller.tooltip",
         Page::Agent => "horizon.pages.agent.tooltip",
         Page::SplitProfiles => "horizon.pages.split_profiles.tooltip",
-        Page::Mods => "horizon.pages.mods.tooltip",
         Page::SplitSetup => "horizon.pages.split_setup.tooltip",
         Page::Music => "horizon.pages.music.tooltip",
         _ => return None,
@@ -2535,17 +2444,6 @@ fn tooltip_text(s: &Settings, wd: &Widget) -> Option<Text> {
     }
     match act {
         Act::Cycle(opt) if !opt.available() => Some(tr("horizon.options.unavailable")),
-        Act::ToggleMod(i) => match s.mods.installed.get(*i) {
-            Some(installed) => {
-                let description = match installed.problem.as_deref() {
-                    Some(crate::mod_list::NOT_BUILT) => lang::get(crate::mod_list::NOT_BUILT_TIP),
-                    Some(problem) => problem.to_owned(),
-                    None => installed.description.clone(),
-                };
-                Some(Text::literal(format!("{}\n{description}", installed.title)))
-            }
-            None => tip,
-        },
         Act::Key(name) => {
             let conflicts = s.keys.conflicts(name);
             if conflicts.is_empty() {
@@ -3156,8 +3054,6 @@ impl OptionsUi {
             Page::Language => "options.language.title",
             Page::Font => "options.font.title",
             Page::Packs => "resourcePack.title",
-            Page::Mods => "horizon.pages.mods",
-            Page::NativeMod(_) => "Mod Settings",
             Page::CustomButtons
             | Page::CustomButton(_)
             | Page::CustomPick(..)
@@ -3222,43 +3118,6 @@ impl OptionsUi {
             }
         }
         filtered
-    }
-
-    /// A native mod's page: its name, its keys as Key Binds rows (the
-    /// player's choice, else the default), then its buttons.
-    fn native_rows(&self, s: &Settings, i: usize) -> Vec<Row> {
-        let Some(m) = s.mods.installed.get(i) else {
-            return Vec::new();
-        };
-        let mut rows = vec![Row::Note(m.title.clone())];
-        let Some(page) = &m.native else {
-            return rows;
-        };
-        let chosen = s.mods.keys.get(&m.id);
-        for (k, [name, label, default]) in page.keys.iter().enumerate() {
-            let key = chosen.and_then(|c| c.get(name)).unwrap_or(default);
-            let mut message = keybinds::display_name(key);
-            if self.selected_native_key == Some((i, k)) {
-                message = Text::literal("> ")
-                    .append(message.with_color(text::WHITE))
-                    .append(" <")
-                    .with_color(text::YELLOW);
-            }
-            let caption = button(0.0, 0.0, 150.0, Text::literal(label.clone()), Act::None);
-            let change = button(0.0, 0.0, 150.0, message, Act::NativeKey(i, k));
-            rows.push(Row::Buttons(inactive(caption), Some(change)));
-        }
-        for (b, label) in page.buttons.iter().enumerate() {
-            let widget = button(
-                0.0,
-                0.0,
-                310.0,
-                Text::literal(label.clone()),
-                Act::NativeButton(i, b),
-            );
-            rows.push(Row::Buttons(widget, None));
-        }
-        rows
     }
 
     fn list_rows(&self, s: &Settings) -> Vec<Row> {
@@ -3932,71 +3791,6 @@ impl OptionsUi {
                 rows
             }
             Page::Font => pairs(&[Opt::ForceUnicode, Opt::JapaneseGlyphs]),
-            Page::Mods => {
-                // Android: which game runs, above the mods.
-                let mut rows = native_game_rows(s);
-                if s.mods.installed.is_empty() {
-                    rows.push(Row::Header("horizon.mods.empty"));
-                    return rows;
-                }
-                let mods = s.mods.installed.iter().enumerate().map(|(i, installed)| {
-                    let on = s.mods.is_on(i);
-                    let not_built =
-                        installed.problem.as_deref() == Some(crate::mod_list::NOT_BUILT);
-                    // Android: a native mod is chosen for the next build (the page's top Compile),
-                    // so its row is a box ticked or not; one chosen and not in this game says so
-                    // beside it.
-                    let compiled_here = not_built && installed.native.is_some();
-                    let chosen_box = installed.native.is_some() && !installed.id.is_empty();
-                    let mut label = if chosen_box {
-                        let tick = if on { '\u{2611}' } else { '\u{2610}' };
-                        Text::literal(format!("{tick} {}", installed.title))
-                    } else {
-                        Text::literal(format!("{}: ", installed.title)).append(on_off(on))
-                    };
-                    if not_built {
-                        if !compiled_here {
-                            label = label.append(tr("horizon.mods.not_built"));
-                        }
-                    } else if installed.problem.is_some() {
-                        label = label.append(tr("horizon.mods.stopped"));
-                    } else if installed.dev {
-                        label = label.append(tr("horizon.mods.dev"));
-                    }
-                    let dead = installed.dev || installed.id.is_empty();
-                    // Beside it: a warning, as Java's, for a native mod chosen and not in this
-                    // game (nothing to press: Compile is the page's), Settings for one in it that
-                    // has settings.
-                    let side = if compiled_here {
-                        on.then(|| {
-                            let warning = Text::literal(format!(
-                                "\u{a7}e\u{26a0} {}",
-                                lang::get("starling.mods.native.not_compiled")
-                            ));
-                            inactive(button(0.0, 0.0, 150.0, warning, Act::NativeButton(i, 0)))
-                        })
-                    } else {
-                        installed
-                            .native
-                            .as_ref()
-                            .is_some_and(|page| !page.keys.is_empty() || !page.buttons.is_empty())
-                            .then(|| {
-                                let settings = tr("horizon.mods.settings");
-                                button(0.0, 0.0, 150.0, settings, Act::ModSettings(i))
-                            })
-                    };
-                    if let Some(side) = side {
-                        let toggle = button(0.0, 0.0, 150.0, label, Act::ToggleMod(i));
-                        Row::Buttons(if dead { inactive(toggle) } else { toggle }, Some(side))
-                    } else {
-                        let widget = button(0.0, 0.0, 310.0, label, Act::ToggleMod(i));
-                        Row::Buttons(if dead { inactive(widget) } else { widget }, None)
-                    }
-                });
-                rows.extend(mods);
-                rows
-            }
-            Page::NativeMod(i) => self.native_rows(s, i),
             Page::CustomButtons => {
                 let mut rows = vec![
                     Row::Buttons(
@@ -4138,19 +3932,6 @@ impl OptionsUi {
                         )
                     })
                     .collect();
-                // The keys native mods register, after the game's own.
-                for (i, m) in s.mods.installed.iter().enumerate() {
-                    let Some(page) = &m.native else {
-                        continue;
-                    };
-                    for (k, [_, label, _]) in page.keys.iter().enumerate() {
-                        let label = Text::literal(format!("{}: {label}", m.title));
-                        rows.push(Row::Buttons(
-                            button(0.0, 0.0, 310.0, label, Act::CustomModKey(id, i, k)),
-                            None,
-                        ));
-                    }
-                }
                 rows
             }
             Page::CustomPick(id, CustomPick::Keyboard) => keybinds::keyboard_keys()
@@ -4897,7 +4678,6 @@ impl OptionsUi {
                 content = y + self.scroll - top + 2.0;
                 out[list_start..].iter_mut().for_each(|w| w.list = true);
                 let folder = match page {
-                    Page::Mods => Some(("horizon.mods.open_folder", Act::OpenModFolder)),
                     Page::Skin if self.skin_page => Some(("Open Skin Folder", Act::OpenSkinFolder)),
                     _ => None,
                 };
@@ -5702,9 +5482,6 @@ impl OptionsUi {
                     events.push(Event::ButtonClick);
                     match act {
                         Act::Push(p) => {
-                            if p == Page::Mods {
-                                events.push(Event::ListMods);
-                            }
                             if p == Page::Music {
                                 events.push(Event::ListMusicTracks);
                             }
@@ -5767,23 +5544,6 @@ impl OptionsUi {
                             s.controller.reset_bindings();
                             events.push(Event::Changed);
                         }
-                        Act::ToggleMod(i) => {
-                            s.mods.toggle(i);
-                            events.push(Event::Changed);
-                            events.push(Event::ModToggled(i));
-                        }
-                        Act::ModSettings(i) => {
-                            events.push(Event::ButtonClick);
-                            self.push(Page::NativeMod(i));
-                            events.push(Event::NativeSettings(i));
-                        }
-                        Act::NativeKey(i, k) => {
-                            self.selected_key = Some(NATIVE_KEY);
-                            self.selected_native_key = Some((i, k));
-                        }
-                        Act::NativeButton(i, b) => events.push(Event::NativeButton(i, b)),
-                        Act::NativeGame(act) => events.push(Event::NativeGame(act)),
-                        Act::OpenModFolder => events.push(Event::OpenModFolder),
                         Act::OpenCatalog(shelf) => events.push(Event::OpenCatalog(shelf)),
                         Act::CustomButtons => {
                             self.push(Page::CustomButtons);
@@ -5826,21 +5586,6 @@ impl OptionsUi {
                         Act::CustomInput(id, name) => {
                             if let Some(b) = s.custom_buttons.iter_mut().find(|b| b.id == id) {
                                 b.action = crate::settings::CustomAction::Input(name.to_owned());
-                            }
-                            self.custom_send.set_value("");
-                            self.custom_send.focused = false;
-                            events.extend(self.back(s));
-                        }
-                        Act::CustomModKey(id, i, k) => {
-                            let key = s.mods.installed.get(i).and_then(|m| {
-                                let [name, _, default] = m.native.as_ref()?.keys.get(k)?;
-                                let chosen = s.mods.keys.get(&m.id).and_then(|c| c.get(name));
-                                Some(chosen.unwrap_or(default).clone())
-                            });
-                            if let Some(key) = key
-                                && let Some(b) = s.custom_buttons.iter_mut().find(|b| b.id == id)
-                            {
-                                b.action = crate::settings::CustomAction::Input(key);
                             }
                             self.custom_send.set_value("");
                             self.custom_send.focused = false;
@@ -6542,18 +6287,6 @@ impl OptionsUi {
             s.keypad.set(name, value);
             return vec![Event::Changed];
         }
-        if name == NATIVE_KEY {
-            let (i, k) = self.selected_native_key.take().unwrap_or_default();
-            let Some(m) = s.mods.installed.get(i) else {
-                return Vec::new();
-            };
-            let Some([key, ..]) = m.native.as_ref().and_then(|p| p.keys.get(k)) else {
-                return Vec::new();
-            };
-            let keys = s.mods.keys.entry(m.id.clone()).or_default();
-            keys.insert(key.clone(), value);
-            return vec![Event::Changed];
-        }
         if !s.extras.set_key(name, value.clone()) && !s.horizon.set_key(name, value.clone()) {
             s.keys.set(name, &value);
         }
@@ -6907,9 +6640,6 @@ impl OptionsUi {
                             self.focus = None;
                             self.focus_from_keyboard = false;
                             self.can_change_value = false;
-                            if p == Page::Mods {
-                                events.push(Event::ListMods);
-                            }
                             if p == Page::Music {
                                 events.push(Event::ListMusicTracks);
                             }
@@ -6977,25 +6707,6 @@ impl OptionsUi {
                             s.controller.reset_bindings();
                             events.push(Event::Changed);
                         }
-                        Act::ToggleMod(i) => {
-                            s.mods.toggle(i);
-                            events.push(Event::Changed);
-                            events.push(Event::ModToggled(i));
-                        }
-                        Act::ModSettings(i) => {
-                            self.focus = None;
-                            self.focus_from_keyboard = false;
-                            self.can_change_value = false;
-                            self.push(Page::NativeMod(i));
-                            events.push(Event::NativeSettings(i));
-                        }
-                        Act::NativeKey(i, k) => {
-                            self.selected_key = Some(NATIVE_KEY);
-                            self.selected_native_key = Some((i, k));
-                        }
-                        Act::NativeButton(i, b) => events.push(Event::NativeButton(i, b)),
-                        Act::NativeGame(act) => events.push(Event::NativeGame(act)),
-                        Act::OpenModFolder => events.push(Event::OpenModFolder),
                         Act::OpenCatalog(shelf) => events.push(Event::OpenCatalog(shelf)),
                         Act::Credits => events.push(Event::Credits),
                         Act::CopyAgentDetails => events.push(Event::CopyAgentDetails),
@@ -7092,7 +6803,6 @@ impl OptionsUi {
                         | Act::CustomDelete(_)
                         | Act::CustomKey(..)
                         | Act::CustomInput(..)
-                        | Act::CustomModKey(..)
                         | Act::CustomIcon(..)
                         | Act::CustomDraw(_)
                         | Act::CustomToggle(_)
@@ -7452,374 +7162,31 @@ mod tests {
     }
 
     #[test]
-    fn classic_mods_page_toggles_mods_and_keeps_dev_and_invalid_entries_inactive() {
-        let atlas = atlas();
-        let mut s = Settings::default();
-        let mut ui = OptionsUi::default();
-        let size = (480.0, 240.0);
-        // TML opens Mods from the game menu, not the options screen's main page.
-        assert!(!ui.layout(&s, size.0, size.1).0.iter().any(|w| {
-            matches!(
-                w.kind,
-                WKind::Button {
-                    act: Act::Push(Page::Mods),
-                    ..
-                }
-            )
-        }));
-        ui.show(Page::Mods);
-        let empty = ui.layout(&s, size.0, size.1).0;
-        assert!(empty.iter().any(|w| {
-            matches!(&w.kind, WKind::Text { text, .. } if text.plain() == "horizon.mods.empty")
-        }));
-        // The empty page points at the bundled key; the English line behind it
-        // is what a player reads, so both halves are checked here.
-        let en = crate::lang::Language::load(&[], "en_us");
-        assert!(
-            en.get("horizon.mods.empty")
-                .is_some_and(|line| line.contains(".hmod"))
-        );
-        let open_folder = empty
-            .iter()
-            .find(|w| {
-                matches!(
-                    &w.kind,
-                    WKind::Button {
-                        act: Act::OpenModFolder,
-                        ..
-                    }
-                )
-            })
-            .expect("Mods page has an Open Mod Folder button");
-        assert_eq!(
-            ui.click(
-                &mut s,
-                &atlas,
-                open_folder.x + 1.0,
-                open_folder.y + 1.0,
-                size,
-                [480, 240],
-                false,
-                false,
-            ),
-            vec![Event::ButtonClick, Event::OpenModFolder]
-        );
-        for (id, dev) in [("normal", false), ("dev", true), ("", false)] {
-            s.mods.installed.push(crate::mod_list::Installed {
-                id: id.into(),
-                title: id.into(),
-                description: "May show HUD panels.".into(),
-                problem: id.is_empty().then(|| "Invalid package".into()),
-                dev,
-                native: None,
-            });
-        }
-        let (widgets, ..) = ui.layout(&s, size.0, size.1);
-        let rows: Vec<_> = widgets
-            .iter()
-            .filter(|w| {
-                matches!(
-                    w.kind,
-                    WKind::Button {
-                        act: Act::ToggleMod(_),
-                        ..
-                    }
-                )
-            })
-            .collect();
-        assert_eq!(rows.len(), 3);
-        for (i, row) in rows.iter().enumerate() {
-            let events = ui.click(
-                &mut s,
-                &atlas,
-                row.x + 1.0,
-                row.y + 1.0,
-                size,
-                [480, 240],
-                false,
-                false,
-            );
-            if i == 0 {
-                assert!(events.contains(&Event::Changed));
-                assert!(events.contains(&Event::ButtonClick));
-            } else {
-                assert!(events.is_empty());
-            }
-        }
-        assert!(s.mods.is_on(0));
-        assert!(s.mods.is_on(1));
-        assert!(!s.mods.is_on(2));
-        assert_eq!(s.mods.serialize(), "mod.normal:true\n");
-        let row = rows[0];
-        ui.click(
-            &mut s,
-            &atlas,
-            row.x + 1.0,
-            row.y + 1.0,
-            size,
-            [480, 240],
-            false,
-            false,
-        );
-        assert!(!s.mods.is_on(0));
-        assert!(!ui.back(&mut s).contains(&Event::Close));
-        assert_eq!(ui.page(), Page::Main);
-    }
-
-    #[test]
-    fn opening_a_native_mods_page_asks_the_game_for_its_labels_again() {
-        let atlas = atlas();
-        let mut s = Settings::default();
-        let mut ui = OptionsUi::default();
-        let size = (480.0, 240.0);
-        s.mods.installed.push(crate::mod_list::Installed {
-            id: "native".into(),
-            title: "Native 1.0".into(),
-            description: String::new(),
-            problem: None,
-            dev: false,
-            native: Some(crate::mod_list::NativePage {
-                buttons: vec!["Setting".into()],
-                ..Default::default()
-            }),
-        });
-        ui.show(Page::Mods);
-        let (widgets, ..) = ui.layout(&s, size.0, size.1);
-        let settings = widgets
-            .iter()
-            .find(|w| {
-                matches!(
-                    w.kind,
-                    WKind::Button {
-                        act: Act::ModSettings(0),
-                        ..
-                    }
-                )
-            })
-            .expect("a native mod's row has a Settings button");
-        let events = ui.click(
-            &mut s,
-            &atlas,
-            settings.x + 1.0,
-            settings.y + 1.0,
-            size,
-            [480, 240],
-            false,
-            false,
-        );
-        // Its labels were made with the list, maybe in another language.
-        assert_eq!(events.last(), Some(&Event::NativeSettings(0)));
-        assert_eq!(ui.page(), Page::NativeMod(0));
-    }
-
-    #[test]
-    fn native_mod_without_settings_has_only_a_full_width_toggle() {
-        let atlas = atlas();
-        let mut s = Settings::default();
-        let mut ui = OptionsUi::default();
-        s.mods.installed.push(crate::mod_list::Installed {
-            id: "no_settings".into(),
-            title: "Native 1.0".into(),
-            description: String::new(),
-            problem: None,
-            dev: false,
-            native: Some(crate::mod_list::NativePage::default()),
-        });
-        ui.show(Page::Mods);
-        let (widgets, ..) = ui.layout(&s, 480.0, 240.0);
-        assert!(!widgets.iter().any(|w| matches!(
-            w.kind,
-            WKind::Button {
-                act: Act::ModSettings(_),
-                ..
-            }
-        )));
-        let toggle = widgets
-            .iter()
-            .find(|w| {
-                matches!(
-                    w.kind,
-                    WKind::Button {
-                        act: Act::ToggleMod(0),
-                        ..
-                    }
-                )
-            })
-            .unwrap();
-        assert_eq!(toggle.w, 310.0);
-        let events = ui.click(
-            &mut s,
-            &atlas,
-            toggle.x + 1.0,
-            toggle.y + 1.0,
-            (480.0, 240.0),
-            [480, 240],
-            false,
-            false,
-        );
-        assert!(events.contains(&Event::Changed));
-        // The game hears which: a native mod changes the next start's build.
-        assert!(events.contains(&Event::ModToggled(0)));
-        assert!(!s.mods.is_on(0));
-        assert!(s.mods.disabled.contains("no_settings"));
-    }
-
-    #[test]
-    fn the_mods_page_says_which_game_runs_above_the_mods_and_its_buttons_act() {
-        use crate::mod_list::{NativeGame, NativeGameAct};
-        let atlas = atlas();
-        let mut s = Settings::default();
-        let mut ui = OptionsUi::default();
-        let size = (480.0, 400.0);
-        let now = "Now: TML 0.8.0 from the APK, without native mods.";
-        let old = "The build with Wrench was made for an earlier install of TML, so it no \
-                   longer loads. Compile again.";
-        s.mods.native_game = Some(NativeGame {
-            lines: vec![(now.into(), false), (old.into(), true)],
-            buttons: vec![
-                ("Compile".into(), NativeGameAct::Compile),
-                ("Use GitHub (slower)".into(), NativeGameAct::CompileOnGithub),
-                (
-                    "Play without native mods".into(),
-                    NativeGameAct::PlayWithout,
-                ),
-            ],
-        });
-        s.mods.installed.push(crate::mod_list::Installed {
-            id: "wrench".into(),
-            title: "Wrench 0.1.0".into(),
-            description: String::new(),
-            problem: Some(crate::mod_list::NOT_BUILT.into()),
-            dev: false,
-            native: Some(crate::mod_list::NativePage::default()),
-        });
-        ui.show(Page::Mods);
-        let (widgets, ..) = ui.layout(&s, size.0, size.1);
-        // Each line in pieces that fit a button's width, red for the build that no longer loads.
-        let lines = |color: u32| -> Vec<String> {
-            widgets
-                .iter()
-                .filter_map(|w| match &w.kind {
-                    WKind::Text { text, color: c, .. } if *c == color => Some(text.plain()),
-                    _ => None,
-                })
-                .filter(|line| !line.is_empty())
-                .collect()
-        };
-        let grey = lines(0xFFA0A0A0);
-        let red = lines(rgba(255, 85, 85, 255));
-        // The first line fits one row; the warning wraps over several.
-        assert!(!grey.is_empty() && red.len() > 1, "{grey:?} {red:?}");
-        for line in wrap_words(old, NOTE_CHARS) {
-            assert!(
-                line.chars().count() <= NOTE_CHARS && red.contains(&line),
-                "{line}"
-            );
-        }
-        assert!(grey.join(" ").contains(now), "{grey:?}");
-        let old_words = old.split_whitespace().collect::<Vec<_>>().join(" ");
-        assert!(red.join(" ").contains(&old_words), "{red:?}");
-        let shown = |act: NativeGameAct| {
-            widgets
-                .iter()
-                .find(
-                    |w| matches!(w.kind, WKind::Button { act: Act::NativeGame(a), .. } if a == act),
-                )
-                .unwrap_or_else(|| panic!("{act:?}'s button"))
-        };
-        // Two to a row; the one left over takes the row.
-        assert_eq!(shown(NativeGameAct::Compile).w, 150.0);
-        assert_eq!(shown(NativeGameAct::CompileOnGithub).w, 150.0);
-        let without = shown(NativeGameAct::PlayWithout);
-        assert_eq!(without.w, 310.0);
-        let (x, y) = (without.x + 1.0, without.y + 1.0);
-        let events = ui.click(&mut s, &atlas, x, y, size, [480, 400], false, false);
-        assert_eq!(
-            events.last(),
-            Some(&Event::NativeGame(NativeGameAct::PlayWithout))
-        );
-        // Above the mods. The mod is chosen and not in this game: its row is a ticked box, without
-        // "(Not built)" after it, and beside it a warning that presses nothing (Compile is the
-        // page's, at the top).
-        // The row's toggle (where, how wide, its label) and the button beside it, if any.
-        let row = |widgets: &[Widget]| {
-            let toggle = widgets
-                .iter()
-                .find_map(|w| match &w.kind {
-                    WKind::Button {
-                        label,
-                        act: Act::ToggleMod(0),
-                        ..
-                    } => Some(([w.x, w.y, w.w], label.plain())),
-                    _ => None,
-                })
-                .expect("the mod's row");
-            let side = widgets.iter().find_map(|w| match &w.kind {
-                WKind::Button {
-                    act: Act::NativeButton(0, 0),
-                    ..
-                } => Some([w.x, w.y, w.w]),
-                _ => None,
-            });
-            (toggle, side)
-        };
-        let ((toggle, label), warning) = row(&widgets);
-        assert!(toggle[1] > without.y);
-        assert!(label.starts_with('\u{2611}'), "{label}");
-        assert!(
-            !label.contains(&tr("horizon.mods.not_built").plain()),
-            "{label}"
-        );
-        let warning = warning.expect("the warning beside the row");
-        assert_eq!(
-            (toggle[2], warning[2], warning[1]),
-            (150.0, 150.0, toggle[1])
-        );
-        let (x, y) = (warning[0] + 1.0, warning[1] + 1.0);
-        let events = ui.click(&mut s, &atlas, x, y, size, [480, 400], false, false);
-        assert!(!events.contains(&Event::NativeButton(0, 0)), "{events:?}");
-        // Not chosen, it has nothing to compile: the row is the box alone.
-        let (x, y) = (toggle[0] + 1.0, toggle[1] + 1.0);
-        ui.click(&mut s, &atlas, x, y, size, [480, 400], false, false);
-        assert!(!s.mods.is_on(0));
-        let (widgets, ..) = ui.layout(&s, size.0, size.1);
-        let ((toggle, label), warning) = row(&widgets);
-        assert!(label.starts_with('\u{2610}'), "{label}");
-        assert!(warning.is_none());
-        assert_eq!(toggle[2], 310.0);
-    }
-
-    #[test]
     fn a_tapped_row_keeps_no_tooltip_once_the_finger_lifts() {
         let atlas = atlas();
         let mut s = Settings::default();
         let size = (480.0, 400.0);
-        s.mods.installed.push(crate::mod_list::Installed {
-            id: "zoom".into(),
-            title: "Zoom 2.0.0".into(),
-            description: "Zooms in.".into(),
-            problem: None,
-            dev: false,
-            native: Some(crate::mod_list::NativePage::default()),
-        });
         let mut tapped = OptionsUi::default();
-        tapped.show(Page::Mods);
+        tapped.show(Page::Chat);
         let mut never = OptionsUi::default();
-        never.show(Page::Mods);
+        never.show(Page::Chat);
         let (widgets, ..) = tapped.layout(&s, size.0, size.1);
-        let toggle = widgets
+        // A stored option TML does not read yet: its row is on the page, says why
+        // it is off limits, and changes nothing when tapped.
+        let row = widgets
             .iter()
             .find(|w| {
                 matches!(
                     w.kind,
                     WKind::Button {
-                        act: Act::ToggleMod(0),
+                        act: Act::Cycle(Opt::HideMatchedNames),
+                        active: false,
                         ..
                     }
                 )
             })
-            .expect("the mod's row");
-        let (x, y) = (toggle.x + 1.0, toggle.y + 1.0);
+            .expect("an unavailable option's row");
+        let (x, y) = (row.x + 1.0, row.y + 1.0);
         tapped.click(&mut s, &atlas, x, y, size, [480, 400], false, false);
         // The finger went away (the game draws with no pointer then).
         let away = (-10_000.0, -10_000.0);
@@ -7838,57 +7205,6 @@ mod tests {
             bytemuck::cast_slice::<_, u8>(&after),
             bytemuck::cast_slice::<_, u8>(&plain)
         );
-    }
-
-    #[test]
-    fn a_native_mods_key_shows_and_keeps_the_key_pressed() {
-        // #3539: Zoom's key set to R showed another key.
-        let atlas = atlas();
-        let mut s = Settings::default();
-        let mut ui = OptionsUi::default();
-        let size = (480.0, 240.0);
-        s.mods.installed.push(crate::mod_list::Installed {
-            id: "zoom".into(),
-            title: "Zoom 2.0.0".into(),
-            description: String::new(),
-            problem: None,
-            dev: false,
-            native: Some(crate::mod_list::NativePage {
-                keys: vec![["zoom".into(), "Zoom key".into(), "key.keyboard.z".into()]],
-                buttons: Vec::new(),
-            }),
-        });
-        ui.show(Page::NativeMod(0));
-        let key_label = |ui: &mut OptionsUi, s: &Settings| {
-            let (widgets, ..) = ui.layout(s, size.0, size.1);
-            widgets.into_iter().find_map(|w| match w.kind {
-                WKind::Button {
-                    label,
-                    act: Act::NativeKey(0, 0),
-                    ..
-                } => Some((label.plain(), w.x, w.y)),
-                _ => None,
-            })
-        };
-        let (label, x, y) = key_label(&mut ui, &s).expect("the key's row");
-        assert_eq!(label, "Z");
-        ui.click(
-            &mut s,
-            &atlas,
-            x + 1.0,
-            y + 1.0,
-            size,
-            [480, 240],
-            false,
-            false,
-        );
-        assert_eq!(
-            ui.key(&mut s, &atlas, winit::keyboard::KeyCode::KeyR, Some("r")),
-            vec![Event::Changed]
-        );
-        assert_eq!(key_label(&mut ui, &s).unwrap().0, "R");
-        let saved = crate::mod_list::ModList::parse(&s.mods.serialize());
-        assert_eq!(saved.keys_of("zoom"), vec![("zoom", "key.keyboard.r")]);
     }
 
     fn mode(width: i32, rate: f32) -> crate::window::VideoMode {
@@ -9905,28 +9221,6 @@ mod tests {
     }
 
     #[test]
-    fn the_mods_page_opens_the_catalog_on_its_own_shelf() {
-        let _atlas = atlas();
-        let s = Settings::default();
-        for size in PHONE_GUI {
-            for page in [Page::Mods] {
-                let mut ui = OptionsUi {
-                    catalog_buttons: true,
-                    ..OptionsUi::default()
-                };
-                ui.show(page);
-                let (widgets, ..) = ui.layout(&s, size.0, size.1);
-                let footer: Vec<&Widget> = widgets
-                    .iter()
-                    .filter(|w| !w.list && matches!(w.kind, WKind::Button { .. }))
-                    .collect();
-                assert_eq!(footer.len(), 2, "{page:?} at {size:?}");
-                assert!(!footer.iter().any(|w| matches!(&w.kind, WKind::Button { act: Act::OpenCatalog(_), .. })));
-            }
-        }
-    }
-
-    #[test]
     fn the_resource_packs_page_opens_the_catalog_on_its_shelf() {
         let _atlas = atlas();
         let s = Settings::default();
@@ -9947,7 +9241,7 @@ mod tests {
         let mut s = Settings::default();
         let size = (800.0, 360.0);
         let mut ui = OptionsUi::default();
-        for page in [Page::Mods] {
+        for page in [Page::Packs] {
             ui.show(page);
             let (widgets, ..) = ui.layout(&s, size.0, size.1);
             assert!(!widgets.iter().any(|w| matches!(
@@ -9994,8 +9288,9 @@ mod tests {
         assert_eq!(events, Vec::new());
     }
 
-    /// The catalog installs with Options open: from the Mods page there was no reading the folder
-    /// again, as `pack_infos` is read when Options opens and the watcher runs on this page only.
+    /// A pack installed with Options open: while another page is up there was no reading the
+    /// folder again, as `pack_infos` is read when Options opens and the watcher runs on the
+    /// resource packs page only.
     #[test]
     fn a_pack_installed_with_options_open_is_on_the_resource_packs_page() {
         let atlas = atlas();
@@ -10003,7 +9298,7 @@ mod tests {
             pack_infos: vec![pack_info("file/old")],
             ..OptionsUi::default()
         };
-        ui.show(Page::Mods);
+        ui.show(Page::Video);
         ui.update_pack_infos(vec![pack_info("file/old"), pack_info("file/new")]);
         ui.show(Page::Packs);
         let listed = &ui.packs(&atlas, (800.0, 360.0)).model.unselected;

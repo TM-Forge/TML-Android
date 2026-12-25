@@ -369,18 +369,18 @@ mod tests {
         for key in en.map().keys() {
             assert!(ru.get(key).is_some(), "{key} has no ru_ru value");
         }
-        assert_eq!(en.get("horizon.pages.mods"), Some("Mods"));
-        assert_eq!(ru.get("horizon.pages.mods"), Some("Моды"));
+        assert_eq!(en.get("horizon.pages.extras"), Some("TML Extras"));
+        assert_eq!(ru.get("horizon.pages.extras"), Some("Дополнения TML"));
         let zh = Language::load(&[&empty], "zh_cn");
         assert_eq!(zh.get("horizon.options.controller"), Some("手柄"));
-        assert_eq!(zh.get("horizon.pages.mods"), Some("模组"));
+        assert_eq!(zh.get("horizon.pages.extras"), Some("TML 附加功能"));
         assert_eq!(zh.get("Preset"), Some("预设"));
         assert_eq!(zh.get("%s chunks"), Some("%s 个区块"));
         // Not every bundle is complete: the en_us layer is in every map, so a
-        // missing key falls back to English (`horizon.mods.not_built` is not
-        // in ru_ru either).
+        // missing key falls back to English (`horizon.pages.music` is not in
+        // ru_ru either).
         assert_eq!(zh.get("LOD Distance"), Some("LOD 距离"));
-        assert_eq!(ru.get("horizon.mods.not_built"), Some(" (Not built)"));
+        assert_eq!(ru.get("horizon.pages.music"), Some("Music"));
         let pl = Language::load(&[&empty], "pl_pl");
         assert_eq!(pl.get("horizon.options.controller"), Some("Kontroler"));
         assert_eq!(pl.get("horizon.options.vibration"), Some("Wibracje"));

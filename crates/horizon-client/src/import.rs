@@ -20,9 +20,6 @@ pub enum Kind {
     /// A pack with `data/` and no `assets/`: for `datapacks/`, chosen when a world is created.
     DataPack,
     World,
-    Mod,
-    /// A native mod (`horizon-native.json`): for `horizon-native-mods/`, compiled from there.
-    NativeMod,
     /// A folder horizon-prepare made (`horizon-resources.json`), zipped.
     Resources,
     /// Bedrock Edition content (.mcpack, .mcaddon, .mcworld, .mctemplate).
@@ -66,18 +63,6 @@ pub fn classify(path: &Path) -> (Kind, String) {
     let found = |marker: &str| marker_prefix(&names, marker);
     if let Some(prefix) = found("horizon-resources.json") {
         return (Kind::Resources, prefix);
-    }
-    if names
-        .iter()
-        .any(|n| n == "horizon-native.json")
-    {
-        return (Kind::NativeMod, String::new());
-    }
-    if let Some(prefix) = found("horizon-mod.toml") {
-        return (Kind::Mod, prefix);
-    }
-    if ext == "hmod" {
-        return (Kind::Mod, String::new());
     }
     if let Some(prefix) = found("level.dat") {
         return (Kind::World, prefix);
@@ -188,9 +173,6 @@ pub fn install(path: &Path, name: &str, places: &Places) -> Result<Installed, St
                 .map_err(fail)?;
             format!("World \"{title}\" added to Singleplayer")
         }
-        Kind::Mod | Kind::NativeMod => {
-            return Err(format!("{name} is a mod; TML does not run mods"));
-        }
         Kind::Resources => {
             install_resources(path, &prefix, &places.resources)?;
             "Minecraft resources imported".to_owned()
@@ -208,13 +190,13 @@ pub fn install(path: &Path, name: &str, places: &Places) -> Result<Installed, St
         }
         Kind::Bedrock => {
             return Err(format!(
-                "{name} is Bedrock Edition content: this game plays Java Edition packs, worlds and mods"
+                "{name} is Bedrock Edition content: this game plays Java Edition packs and worlds"
             ));
         }
         Kind::Unknown => {
             return Err(format!(
-                "the game does not know what {name} is: it takes resource packs, shader packs, \
-                 worlds and mods as .zip or .starling, and skins as .png"
+                "the game does not know what {name} is: it takes resource packs, shader packs \
+                 and worlds as .zip or .starling, and skins as .png"
             ));
         }
     };
@@ -495,12 +477,6 @@ mod tests {
                 &[("26.3/horizon-resources.json", b"{}")],
                 Kind::Resources,
                 "26.3/",
-            ),
-            (
-                "m.zip",
-                &[("horizon-mod.toml", b""), ("mod.wasm", b"")],
-                Kind::Mod,
-                "",
             ),
             ("notes.zip", &[("readme.txt", b"")], Kind::Unknown, ""),
         ];

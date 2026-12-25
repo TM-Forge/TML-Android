@@ -57,10 +57,6 @@ impl RecipeFilters {
     /// with the world's packs' files over them.
     pub fn load(root: &Path, overlay: &PackOverlay) -> Self {
         let mut files: std::collections::BTreeMap<String, Vec<u8>> = Default::default();
-        for ns in crate::content_namespaces::namespaces(root) {
-            let dir = root.join("data").join(&ns).join("recipe_filter");
-            read_dir(&dir, &format!("{ns}:"), &mut files);
-        }
         for (id, versions) in overlay.kind("recipe_filter") {
             files.insert(id.to_owned(), PackOverlay::top(versions).to_vec());
         }
@@ -339,36 +335,5 @@ mod tests {
         ]}));
         assert!(f.is_empty());
         assert!(RecipeFilters::parse([("t:f".to_owned(), b"{nope".to_vec())].into()).is_empty());
-    }
-
-    #[test]
-    fn packs_replace_a_mods_file_and_files_apply_in_id_order() {
-        let root =
-            std::env::temp_dir().join(format!("horizon-recipe-filters-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let dir = root.join("data/mymod/recipe_filter");
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(
-            root.join(crate::content_namespaces::MARKER),
-            json!(["mymod"]).to_string(),
-        )
-        .unwrap();
-        let remove_sticks = json!({"filters": [{"id": "minecraft:stick", "remove": true}]});
-        std::fs::write(dir.join("a.json"), remove_sticks.to_string()).unwrap();
-        let swap = json!({"filters": [{"replace_output": {"from": "minecraft:stone", "to": "minecraft:dirt"}}]});
-        std::fs::write(dir.join("b.json"), swap.to_string()).unwrap();
-        let mut stone = json!({"type": "minecraft:smelting", "ingredient": "minecraft:cobblestone", "result": {"id": "minecraft:stone"}});
-        let f = RecipeFilters::load(&root, &PackOverlay::NONE);
-        assert!(!f.apply("minecraft:stick", &mut json!({})));
-        assert!(f.apply("minecraft:stone", &mut stone));
-        assert_eq!(stone["result"]["id"], "minecraft:dirt");
-        // A pack's file of the same id replaces the mod's: sticks stay.
-        let files = vec![(
-            "recipe_filter/mymod:a".to_owned(),
-            vec![json!({"filters": []}).to_string().into_bytes()],
-        )];
-        let f = RecipeFilters::load(&root, &PackOverlay { files: &files });
-        assert!(f.apply("minecraft:stick", &mut json!({})));
-        let _ = std::fs::remove_dir_all(&root);
     }
 }

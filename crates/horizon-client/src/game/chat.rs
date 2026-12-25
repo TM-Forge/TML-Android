@@ -35,21 +35,23 @@ use winit::{
     keyboard::{KeyCode, PhysicalKey},
 };
 
-/// `base` with the commands native mods own (`native_commands`) added: each a
-/// literal that takes the rest of the line as it was typed, run by
-/// `native_command` (`Dispatcher::with_mod_commands`), so the chat box colours
-/// and completes them as it does the game's own.
-pub(super) fn with_native_commands(
+/// `base` with the window's own `/ramlimit` command added: a literal that
+/// takes the rest of the line as it was typed, so the chat box colours and
+/// completes it as it does the game's own.
+pub(super) fn with_ram_limit(
     base: &horizon_client::command::Dispatcher,
-    names: &[&str],
 ) -> horizon_client::command::Dispatcher {
-    // A name the tree already has keeps that command (colour, completion).
-    base.with_mod_commands(
-        names
-            .iter()
-            .copied()
-            .filter(|name| base.find(name).is_none()),
-    )
+    use horizon_client::command::ArgType;
+    let name = horizon_client::ram_limit::COMMAND;
+    if base.find(name).is_some() {
+        return base.clone();
+    }
+    let mut d = base.clone();
+    let command = d.literal(0, name);
+    d.executes(command, name);
+    let args = d.argument(command, "args", ArgType::Greedy);
+    d.executes(args, name);
+    d
 }
 
 impl Game<'_> {
@@ -61,14 +63,11 @@ impl Game<'_> {
         &mut self,
         base: Option<&horizon_client::command::Dispatcher>,
     ) -> horizon_client::command::Dispatcher {
-        let mut names = Vec::new();
-        // The window answers this one itself, as it does a client mod's.
-        names.push(horizon_client::ram_limit::COMMAND);
         let base = match base {
             Some(tree) => tree,
             None => horizon_client::command::vanilla::game_dispatcher(),
         };
-        with_native_commands(base, &names)
+        with_ram_limit(base)
     }
 }
 
@@ -992,19 +991,11 @@ impl Game<'_> {
         // On a server (single player's own included) the server runs it,
         // unless a client mod owns the command.
         if self.remote.is_some() {
-            if let Some(command) = message.strip_prefix('/')
-                && self.client_mod_command(command)
-            {
-                return;
-            }
             self.send_chat(&message);
             return;
         }
         if let Some(command) = message.strip_prefix('/') {
-            // A native mod's command first.
-            if !self.client_mod_command(command) {
-                self.run_command(command);
-            }
+            self.run_command(command);
         } else {
             let line = Text::translate(
                 "chat.type.text",
@@ -1199,9 +1190,6 @@ impl Game<'_> {
     /// commands take it.
     pub(super) fn click_command(&mut self, command: &str) {
         let command = command.strip_prefix('/').unwrap_or(command);
-        if self.client_mod_command(command) {
-            return;
-        }
         if self.remote.is_some() {
             self.send_unattended_command(command);
         } else {
@@ -1725,45 +1713,9 @@ mod tests {
         let reg = Registries::default();
         let vanilla = horizon_client::command::vanilla::game_dispatcher();
         assert!(vanilla.find(horizon_client::ram_limit::COMMAND).is_none());
-        let tree = with_native_commands(vanilla, &[horizon_client::ram_limit::COMMAND]);
+        let tree = with_ram_limit(vanilla);
         for typed in ["ramlimit", "ramlimit 2048", "ramlimit off"] {
             assert!(tree.parse(typed, &reg).executable().is_ok(), "{typed}");
         }
-    }
-
-    /// A native mod's command is in the tree the chat box uses (#456): known
-    /// rather than red, and offered as it types. With no mod claiming one the
-    /// tree is the game's own, as it was before the mods were asked.
-    #[test]
-    fn native_mod_commands_join_the_chat_tree() {
-        let reg = Registries::default();
-        let vanilla = horizon_client::command::vanilla::game_dispatcher();
-        let plain = with_native_commands(vanilla, &[]);
-        assert_eq!(plain.nodes.len(), vanilla.nodes.len());
-        assert!(plain.find("flyspeed").is_none());
-        let tree = with_native_commands(vanilla, &["flyspeed"]);
-        assert!(tree.find("flyspeed").is_some());
-        // The rest of the line goes to the mod, as `native_command` gets it.
-        let parse = tree.parse("flyspeed 4", &reg);
-        assert_eq!(
-            parse.executable().unwrap().1,
-            horizon_client::command::MOD_COMMAND
-        );
-        let parse = tree.parse("fly", &reg);
-        let offered: Vec<String> = tree
-            .client_suggestions(&parse, 3, &reg)
-            .1
-            .into_iter()
-            .map(|s| s.text)
-            .collect();
-        assert!(offered.contains(&"flyspeed".to_owned()), "{offered:?}");
-        // A name the game has keeps that command: the chat still knows it.
-        let shared = with_native_commands(vanilla, &["help"]);
-        assert!(shared.find("help").is_some());
-        assert_eq!(
-            shared.parse("help", &reg).executable().map(|e| e.1),
-            vanilla.parse("help", &reg).executable().map(|e| e.1)
-        );
-        assert_eq!(shared.nodes.len(), vanilla.nodes.len());
     }
 }

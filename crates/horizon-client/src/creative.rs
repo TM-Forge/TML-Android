@@ -121,10 +121,6 @@ impl Names {
                 .unwrap_or_default()
         };
         let mut map = read("minecraft");
-        // Content mods' names (docs/modpacks.md); none in a vanilla root.
-        for namespace in horizon_items::content_namespaces::namespaces(root) {
-            map.extend(read(&namespace));
-        }
         Self { map }
     }
     pub fn item(&self, id: &str) -> String {

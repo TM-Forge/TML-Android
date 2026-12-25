@@ -2410,7 +2410,6 @@ fn world_options_survive_the_restart_as_json() {
         world_type: crate::save::WorldPreset::Flat,
         flat_settings: Some(FlatSettings::default()),
         data_packs: vec!["vanilla".into(), "file/zipped.zip".into()],
-        mods: Some(["create".to_owned()].into()),
         ..WorldOptions::default()
     };
     assert!(options.rules.set_string("keep_inventory", "true"));
@@ -2420,7 +2419,6 @@ fn world_options_survive_the_restart_as_json() {
     assert_eq!(back, options);
     // An older file without the newer fields reads as their defaults.
     let old: WorldOptions = serde_json::from_str(r#"{"hardcore":true}"#).unwrap();
-    assert_eq!(old.mods, None);
 }
 
 #[test]

@@ -917,8 +917,6 @@ impl Game<'_> {
         if self.debug_key(key, action) {
             return;
         }
-        self.native_key_event(key, down, false);
-        self.native_key_event(key, down, false);
         if self.screen == Screen::Options {
             if down {
                 let _ = self.options_key(key, None);

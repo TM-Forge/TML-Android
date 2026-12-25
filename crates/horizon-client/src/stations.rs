@@ -519,17 +519,10 @@ impl StationRecipes {
     pub fn load(root: &Path, items: &Items, overlay: &PackOverlay) -> Self {
         // Vanilla's recipes, then the content mods' (docs/modpacks.md).
         let mut files = Vec::new();
-        let namespaces = std::iter::once("minecraft".to_owned())
-            .chain(horizon_items::content_namespaces::namespaces(root));
+        let namespaces = std::iter::once("minecraft".to_owned());
         // NeoForge's load conditions: a file whose don't hold is silently
         // absent (`mod_loaded` asks which mods' data is in this root).
-        let mods: Vec<String> = {
-            let mut mods = horizon_items::content_namespaces::mod_ids(root);
-            if !mods.iter().any(|m| m == "minecraft") {
-                mods.push("minecraft".to_owned());
-            }
-            mods
-        };
+        let mods: Vec<String> = vec!["minecraft".to_owned()];
         let conditions_hold = |v: &Value| {
             horizon_world::conditions::conditions_hold(v, &|id: &str| mods.iter().any(|m| m == id))
         };

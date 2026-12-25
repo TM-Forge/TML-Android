@@ -1187,8 +1187,6 @@ impl Game<'_> {
                 Slots::Double(other, pos)
             };
             ("minecraft:generic_9x6", halves)
-        } else if let Some(menu) = self.mod_menu_at(pos) {
-            (menu, Slots::Block(pos))
         } else {
             let Some(BlockEntity::Chest(items)) = self.world.block_entities.get(&pos) else {
                 return false;
@@ -1210,13 +1208,8 @@ impl Game<'_> {
                 horizon_client::containers::double_chest_name(custom(first), custom(second))
             }
             Slots::Block(k) => {
-                // A mod block's container is named after its block
-                // (`Block.getDescriptionId`).
                 let key = match horizon_client::containers::default_name_key(name) {
                     Some(key) => key.to_owned(),
-                    None if self.mod_menu_at(k).is_some() => {
-                        format!("block.{}", name.replace(':', "."))
-                    }
                     None => return false,
                 };
                 horizon_client::containers::display_name(custom(k), &key)
@@ -1294,12 +1287,6 @@ impl Game<'_> {
             );
             return false;
         }
-        // A mod menu type only for a client that has it: as
-        // `ServerPlayer.openMenu` with no menu, nothing opens.
-        let brand = host.hub.guest(conn).map_or("", |g| g.brand.as_str());
-        if !horizon_client::containers::menu_reaches(brand, menu) {
-            return false;
-        }
         // The mods may stop the menu; the click is spent.
         if !self.guest_may_open(host, conn, menu, Some([pos.0, pos.1, pos.2])) {
             return true;
@@ -1310,12 +1297,8 @@ impl Game<'_> {
         }
         // ServerPlayer.openMenu closes the menu that was open.
         self.guest_close_all(host, conn);
-        let hidden = self.native_hidden_slots(pos, items.len());
         host.hub
             .open_container(conn, menu, title, pos, slots, items);
-        if !hidden.is_empty() {
-            host.hub.hide_menu_slots(conn, hidden);
-        }
         // The opener count was already raised by the guest's use of the block
         // (`open_menu`, through `BlockEntity.triggerEvent`/`startOpen`); raising
         // it again here counted one player twice. Only the last closer would
@@ -3581,7 +3564,6 @@ impl Game<'_> {
                 g.tick_fishing();
                 g.tick_maps();
                 g.tick_lodestone_compasses();
-                g.native_inventory_ticks();
                 g.count_tick_stats(sleeping);
                 g.tick_advancements();
                 g.update_player_attributes();
@@ -4509,17 +4491,9 @@ impl Game<'_> {
             let Some(item) = self.dropped.iter().find(|d| d.id == item_id) else {
                 continue;
             };
-            let stack = item.stack.clone();
-            let refused =
-                self.as_guest(host, conn, |g| g.native_pickup_refused(&stack)) == Some(true);
-            // The hook can remove or change any item entity.
             let Some(i) = self.dropped.iter().position(|d| d.id == item_id) else {
                 continue;
             };
-            if refused {
-                self.dropped[i].pickup_delay = 10;
-                continue;
-            }
             let stack = self.dropped[i].stack.clone();
             let before = stack.count;
             let thrower = self.dropped[i].thrower;
@@ -4675,7 +4649,7 @@ impl Game<'_> {
         if listened {
             let dimension = self.dim.id();
             let called = self.as_guest(host, conn, |game| {
-                let player = game.native_acting_id();
+                let player = game.acting_player_id();
             });
             if called.is_none() || canceled {
                 return;

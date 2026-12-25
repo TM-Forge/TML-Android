@@ -776,13 +776,7 @@ impl RecipeIndex {
         let dir = root.join("data/minecraft/recipe");
         // NeoForge's load conditions: the book lists only what loaded; a
         // recipe gated on an absent mod isn't in the manager either.
-        let mods: Vec<String> = {
-            let mut mods = horizon_items::content_namespaces::mod_ids(root);
-            if !mods.iter().any(|m| m == "minecraft") {
-                mods.push("minecraft".to_owned());
-            }
-            mods
-        };
+        let mods: Vec<String> = vec!["minecraft".to_owned()];
         let conditions_hold = |v: &serde_json::Value| {
             horizon_world::conditions::conditions_hold(v, &|id: &str| mods.iter().any(|m| m == id))
         };

@@ -1339,7 +1339,9 @@ impl Game<'_> {
             }
             return;
         }
-        self.native_players_leaving();
+        if let Some(host) = self.lan.as_mut() {
+            host.players_told_left = true;
+        }
         let Some(mut host) = self.lan.take() else {
             return;
         };
@@ -1973,7 +1975,6 @@ impl Game<'_> {
                 self.ui.rules.bool("player_movement_check"),
                 self.ui.rules.bool("elytra_movement_check"),
             );
-            host.hub.mods_loaded = false;
             let pass = self.level_pass;
             let mut events = if pass.first {
                 host.hub.poll(&mut ctx)
@@ -1987,14 +1988,6 @@ impl Game<'_> {
             return;
         };
         host = back;
-        if !host.hub.native_advancement_grants.is_empty() {
-            self.lan = Some(host);
-            self.run_native_advancement_grants();
-            host = self
-                .lan
-                .take()
-                .expect("the hub is back after the advancement grants");
-        }
         host.states = entities;
         self.level_pass.packets_drained = true;
         drop(holding);
@@ -2207,7 +2200,6 @@ impl Game<'_> {
                 // (`tick_server`): the network is read once, before the first.
                 // Player packets may already have been drained before
                 // scheduled block ticks (`tick_lan_packets`).
-                host.hub.mods_loaded = false;
                 let pass = self.level_pass;
                 let mut events = if pass.first && !pass.packets_drained {
                     host.hub.poll(&mut ctx)
@@ -2229,23 +2221,6 @@ impl Game<'_> {
             };
             host = back;
             host.states = states;
-        }
-        if !host.hub.native_advancement_grants.is_empty() {
-            self.lan = Some(host);
-            self.run_native_advancement_grants();
-            host = self
-                .lan
-                .take()
-                .expect("the hub is back after the advancement grants");
-        }
-        host.hub.collect_tracking();
-        if !host.hub.native_tracking.is_empty() {
-            self.lan = Some(host);
-            self.run_native_tracking();
-            host = self
-                .lan
-                .take()
-                .expect("the hub is back after the tracking events");
         }
         self.lan = Some(host);
         // A blast from a guest's attack, and a mace's wind burst.

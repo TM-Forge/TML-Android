@@ -118,7 +118,7 @@ impl Game<'_> {
                 .mobs
                 .iter()
                 .find(|m| m.id == id)
-                .map(super::native_hooks::mob_kind)
+                .map(super::mob_kind)
                 .unwrap_or_default();
         }
         self.consume_held();

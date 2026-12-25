@@ -860,7 +860,6 @@ fn configure(
     resources: &Path,
 ) -> Result<Result<Dynamic, Reason>, Reason> {
     let mut registries = Dynamic::default();
-    let mut content_verified = false;
     let reply = |p: cfg::Serverbound| -> Result<(), Reason> {
         match writer.lock().unwrap().as_mut() {
             Some(w) => w
@@ -877,15 +876,6 @@ fn configure(
             .map_err(|e| Reason::plain(connection_lost(e, lang)))?
         {
             cfg::Clientbound::KeepAlive(k) => reply(cfg::Serverbound::KeepAlive(k))?,
-            cfg::Clientbound::CustomPayload(p) if p.channel == crate::content_identity::CHANNEL => {
-                let hash = crate::content_identity::identity(resources)
-                    .map_err(|_| Reason::plain(crate::content_identity::MISMATCH.to_string()))?;
-                content_verified = p.data == hash;
-                reply(cfg::Serverbound::CustomPayload(cfg::CustomPayload {
-                    channel: crate::content_identity::CHANNEL.into(),
-                    data: hash.to_vec(),
-                }))?;
-            }
             cfg::Clientbound::CustomPayload(p) => receive_brand(&p, send),
             cfg::Clientbound::Ping(p) => reply(cfg::Serverbound::Pong(p))?,
             // Know no packs: the server then sends every registry entry in full.
@@ -940,7 +930,7 @@ fn configure(
             }
             cfg::Clientbound::Disconnect(d) => return Ok(Err(Reason::tag(&d.reason, lang))),
             cfg::Clientbound::FinishConfiguration(_) => {
-                registries.custom_components = content_verified;
+                registries.custom_components = false;
                 let mut w = writer.lock().unwrap_or_else(|e| e.into_inner());
                 let w = w.as_mut().ok_or_else(|| Reason::plain("Disconnected"))?;
                 w.send(&cfg::Serverbound::FinishConfiguration(Empty).encode())
@@ -1299,74 +1289,6 @@ mod tests {
             lost(horizon_protocol::Error::new("Bad VarInt")),
             "Internal Exception: Bad VarInt"
         );
-    }
-
-    #[test]
-    fn configuration_answers_the_content_identity_challenge() {
-        let root =
-            std::env::temp_dir().join(format!("horizon-content-identity-{}", std::process::id()));
-        std::fs::create_dir_all(&root).unwrap();
-        std::fs::write(
-            root.join("facts.json"),
-            br#"{"states":[["minecraft:stone",false,false,"Block{minecraft:stone}",{"id":"minecraft:stone"}]]}"#,
-        )
-        .unwrap();
-        let expected = crate::content_identity::identity(&root).unwrap();
-        let (client, server) = horizon_protocol::connection::Pipe::pair();
-        let (mut reader, writer) = Connection::local(client).split();
-        let writer = Mutex::new(Some(writer));
-        let thread = std::thread::spawn(move || {
-            let (send, _events) =
-            crate::net_ingress::channel::<Event>(crate::net_ingress::BUDGET, event_charge);
-            configure(
-                &mut reader,
-                &writer,
-                &AtomicBool::new(true),
-                &Language::new(),
-                &send,
-                &Cookies::default(),
-                &root,
-            )
-        });
-        let mut server = Connection::local(server);
-        server
-            .send(
-                &cfg::Clientbound::CustomPayload(cfg::CustomPayload {
-                    channel: crate::content_identity::CHANNEL.into(),
-                    data: vec![],
-                })
-                .encode(),
-            )
-            .unwrap();
-        server
-            .send(&cfg::Clientbound::Ping(cfg::Ping { id: 17 }).encode())
-            .unwrap();
-        let (id, body) = server.recv().unwrap();
-        assert_eq!(
-            cfg::Serverbound::decode(id, &body).unwrap(),
-            cfg::Serverbound::CustomPayload(cfg::CustomPayload {
-                channel: crate::content_identity::CHANNEL.into(),
-                data: expected.to_vec(),
-            })
-        );
-        let (id, body) = server.recv().unwrap();
-        assert_eq!(
-            cfg::Serverbound::decode(id, &body).unwrap(),
-            cfg::Serverbound::Pong(cfg::Ping { id: 17 })
-        );
-        server
-            .send(&cfg::Clientbound::FinishConfiguration(Empty).encode())
-            .unwrap();
-        let (id, body) = server.recv().unwrap();
-        assert_eq!(
-            cfg::Serverbound::decode(id, &body).unwrap(),
-            cfg::Serverbound::FinishConfiguration(Empty)
-        );
-        assert!(thread.join().unwrap().is_ok());
-        std::fs::remove_dir_all(
-            std::env::temp_dir().join(format!("horizon-content-identity-{}", std::process::id())),
-        )
-        .unwrap();
     }
 
     #[test]

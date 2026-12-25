@@ -197,7 +197,6 @@ pub mod block_light;
 mod late_sky;
 pub mod lightning;
 mod lod;
-pub mod native_render;
 mod occlusion;
 mod oit;
 mod oit_features;
@@ -8100,7 +8099,6 @@ impl Renderer {
         // Phase 2 of occlusion culling draws over the depth, and TAA or OIT reads it.
         let keep_depth = (taa && self.world_post.taa)
             || oit_on
-            || native_render::render_needs().world_depth
             || fg
             || pack_post;
         let pack_draws_terrain = pack_post
@@ -8179,8 +8177,7 @@ impl Renderer {
             && scaled.is_none()
             && self.hdr.is_none()
             // Frame generation draws the hand over the real and the made frame after the world.
-            && fg_frames.is_none()
-            && !native_render::world_drawn_hooked();
+            && fg_frames.is_none();
         if oit_on {
             let size = self
                 .world_post
@@ -9369,31 +9366,6 @@ impl Renderer {
                 self.own_timing.as_mut(),
             );
         }
-        if !frame.title {
-            let (depth, depth_size) = match &scaled {
-                Some((_, depth)) => (depth, self.world_post.size().unwrap_or(size)),
-                None => (&self.depth, size),
-            };
-            native_render::native_world_drawn(&mut native_render::WorldDrawn {
-                device: &self.device,
-                queue: &self.queue,
-                encoder: &mut encoder,
-                color: &target_texture,
-                color_view: &view_target,
-                color_format: self.config.format.remove_srgb_suffix(),
-                size,
-                depth,
-                depth_size,
-                view_proj,
-                jittered,
-                camera: frame.camera,
-                entities: frame.entities,
-                spans: frame.entity_spans,
-                motion: frame.entity_motion,
-                atlas: self.hud.atlas_texture.as_ref(),
-                quad_indices: &self.indices,
-            });
-        }
         let overlay = Overlay {
             hand_quads: hand_quads * u32::from(!pack_draws_hand && !hand_in_world),
             first_hand_vertex: ((world_quads + additive_quads) * 4) as i32,
@@ -9692,23 +9664,6 @@ impl Renderer {
                     pass.draw_indexed(quads, overlay.first_hand_vertex, 0..1);
                 }
             }
-        }
-        // A native mod's turn after the hand, on the real frame only.
-        if overlay.real && !frame.title {
-            native_render::native_hand_drawn(&mut native_render::HandDrawn {
-                device: &self.device,
-                queue: &self.queue,
-                encoder: &mut *encoder,
-                color: target_texture,
-                color_view: view_target,
-                color_format: self.config.format.remove_srgb_suffix(),
-                size: [self.config.width, self.config.height],
-                hand: if overlay.hand_drawn { frame.hand } else { &[] },
-                view_proj: overlay.hand_view_proj,
-                camera: frame.camera,
-                atlas: self.hud.atlas_texture.as_ref(),
-                quad_indices: &self.indices,
-            });
         }
         // GameRenderer.render: LevelRenderer.blitEntityOutline after the level and the hand.
         self.entity_outline.draw(

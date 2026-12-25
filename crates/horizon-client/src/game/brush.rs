@@ -214,7 +214,7 @@ impl Game<'_> {
             ];
             let mut drops = vec![item];
             let tool = self.stack_in(slot).cloned();
-            self.native_use_drops(&mut drops);
+            drops.retain(|stack| stack.count > 0 && &*stack.item != "minecraft:air");
             for item in drops {
                 self.spawn_item(item, at, [0.0; 3], 0);
             }

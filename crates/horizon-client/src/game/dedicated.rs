@@ -653,7 +653,9 @@ impl Game<'_> {
     pub(super) fn run_dedicated(&mut self) -> Result<()> {
         let result = self.run_dedicated_inner();
         if let Err(error) = &result {
-            self.native_players_leaving();
+            if let Some(host) = self.lan.as_mut() {
+                host.players_told_left = true;
+            }
         }
         result
     }
@@ -1841,7 +1843,9 @@ impl Game<'_> {
     fn stop_dedicated(&mut self) -> Result<()> {
         // MinecraftServer.stopServer's start: everyone is still here.
         log("INFO", "Stopping server");
-        self.native_players_leaving();
+        if let Some(host) = self.lan.as_mut() {
+            host.players_told_left = true;
+        }
         log("INFO", "Saving players");
         if let Some(mut host) = self.lan.take() {
             // PlayerList.removeAll: each player's file, with the vehicle it

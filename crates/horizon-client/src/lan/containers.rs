@@ -2,7 +2,7 @@
 //! level events, animations and block containers with their clicks.
 use super::{
     hub::Hub,
-    menu::{self, Menu, NativeMenuEvent, Rules, Slots, View},
+    menu::{self, Menu, Rules, Slots, View},
 };
 use crate::{containers::BlockEntity, items::ItemStack, world::World};
 use horizon_core::random::RandomSource;
@@ -252,7 +252,6 @@ impl Hub {
             menu: kind,
             title,
         }));
-        let mod_type = crate::containers::mod_menu_type(menu_kind);
         g.menu = Some(Menu {
             window,
             kind,
@@ -264,7 +263,6 @@ impl Hub {
             drag: None,
             sent_data: Vec::new(),
             hidden: Vec::new(),
-            mod_type,
         });
         self.send_menu_content(i, items);
     }
@@ -323,7 +321,6 @@ impl Hub {
             drag: None,
             sent_data: Vec::new(),
             hidden: Vec::new(),
-            mod_type: None,
         });
         self.send_menu_content(i, items);
         Some(window)
@@ -433,9 +430,6 @@ impl Hub {
             }));
             if menu.slots == Slots::Native {
                 g.native_menu.clear();
-                let (uuid, window) = (g.uuid, menu.window);
-                self.native_menu_events
-                    .push(NativeMenuEvent::Closed { uuid, window });
             }
         }
     }
@@ -458,9 +452,6 @@ impl Hub {
             let native = g.menu.take().is_some_and(|m| m.slots == Slots::Native);
             if native {
                 g.native_menu.clear();
-                let uuid = g.uuid;
-                self.native_menu_events
-                    .push(NativeMenuEvent::Closed { uuid, window });
             }
         }
     }
@@ -516,13 +507,6 @@ impl Hub {
         // A native mod's menu: the click is the mod's to answer, and the
         // whole menu and the cursor go back as they were.
         if in_menu && self.guests[i].menu.as_ref().map(|m| m.slots) == Some(Slots::Native) {
-            self.native_menu_events.push(NativeMenuEvent::Click {
-                uuid: self.guests[i].uuid,
-                window: p.container,
-                slot: i32::from(p.slot),
-                button: i32::from(p.button),
-                mode: p.input,
-            });
             self.resend_menu(conn, p.container, world);
             return Vec::new();
         }
@@ -794,16 +778,6 @@ impl Hub {
                 .chain([&c.triggered])
                 .map(|&d| i32::from(d))
                 .collect(),
-            // A mod's menu: the data slots its tick set. A mod menu type's
-            // `ContainerData` has as many as it declares, all sent on open
-            // (`sendInitialData`), 0 where the tick set none.
-            Some(BlockEntity::Mod(e)) if m.mod_type.is_some() || !e.data.is_empty() => {
-                let mut data = e.data.clone();
-                if let Some(t) = m.mod_type {
-                    data.resize(t.data_slots, 0);
-                }
-                data
-            }
             _ => return,
         }
         .into_iter()

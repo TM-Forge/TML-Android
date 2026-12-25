@@ -1385,21 +1385,6 @@ impl HudAtlas {
         for folder in folders {
             walk(&textures.join(folder), &mut files);
         }
-        // Content mods' entity textures: their equipment assets name them as
-        // `<ns>:<path>`, and native mods draw their block entities with them
-        // (`native_draw_quad`: `<ns>:entity/...`); and their mob effects'
-        // icons, `<ns>:mob_effect/<path>`.
-        let namespaces = horizon_items::content_namespaces::namespaces(root);
-        for folder in ["entity", "mob_effect"] {
-            if folders.contains(&folder) {
-                for namespace in &namespaces {
-                    walk(
-                        &root.join(format!("assets/{namespace}/textures/{folder}")),
-                        &mut files,
-                    );
-                }
-            }
-        }
         let assets = root.join("assets");
         // A native mod's particle type names its textures `<ns>:particle/<path>`
         // and needn't ship content, so every namespace's folder is packed.
@@ -1422,7 +1407,7 @@ impl HudAtlas {
                     continue;
                 }
                 walk(&ns.path().join("textures/gui"), &mut files);
-                if folders.contains(&"entity") && !namespaces.contains(&name) {
+                if folders.contains(&"entity") {
                     walk(&ns.path().join("textures/entity/equipment"), &mut files);
                 }
             }
@@ -3574,92 +3559,6 @@ mod tests {
         let py = (rect.v0 * atlas.height as f32).round() as u32 + y;
         let at = ((py * atlas.width + px) * 4) as usize;
         atlas.pixels[at..at + 4].try_into().unwrap()
-    }
-    #[test]
-    fn content_mod_entity_textures_pack_under_their_namespace() {
-        let root = std::env::temp_dir().join(format!("horizon-atlas-equip-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&root);
-        let equipment = root.join("assets/gems/textures/entity/equipment/humanoid");
-        fs::create_dir_all(&equipment).unwrap();
-        write_strip(
-            &equipment.join("ruby.png"),
-            64,
-            32,
-            &[[200, 0, 0, 255]],
-            None,
-        );
-        let other = root.join("assets/gems/textures/item");
-        fs::create_dir_all(&other).unwrap();
-        write_strip(&other.join("ruby.png"), 16, 16, &[[0, 200, 0, 255]], None);
-        fs::write(
-            root.join(horizon_items::content_namespaces::MARKER),
-            br#"["gems"]"#,
-        )
-        .unwrap();
-        // A block entity's texture, for a native mod's renderer.
-        let machine = root.join("assets/gems/textures/entity/machine");
-        fs::create_dir_all(&machine).unwrap();
-        write_strip(&machine.join("cog.png"), 32, 32, &[[0, 0, 200, 255]], None);
-        let atlas = HudAtlas::build(&root).unwrap();
-        let rect = atlas.sprites["gems:entity/equipment/humanoid/ruby"];
-        assert_eq!(texel_at(&atlas, rect, 0, 0), [200, 0, 0, 255]);
-        let rect = atlas.sprites["gems:entity/machine/cog"];
-        assert_eq!(rect.texels((atlas.width, atlas.height)), (32, 32));
-        assert_eq!(texel_at(&atlas, rect, 0, 0), [0, 0, 200, 255]);
-        // Only entity textures: the mods' others reach the atlas through atlas definitions.
-        assert!(!atlas.sprites.contains_key("gems:item/ruby"));
-        fs::remove_dir_all(&root).unwrap();
-    }
-    #[test]
-    fn content_mod_effect_icons_pack_under_their_namespace() {
-        let root =
-            std::env::temp_dir().join(format!("horizon-atlas-effect-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&root);
-        let icons = root.join("assets/gems/textures/mob_effect");
-        fs::create_dir_all(&icons).unwrap();
-        write_strip(&icons.join("glow.png"), 18, 18, &[[0, 0, 200, 255]], None);
-        fs::write(
-            root.join(horizon_items::content_namespaces::MARKER),
-            br#"["gems"]"#,
-        )
-        .unwrap();
-        let atlas = HudAtlas::build(&root).unwrap();
-        let rect = atlas.sprites[horizon_client_core::potions::sprite("gems:glow").as_str()];
-        assert_eq!(texel_at(&atlas, rect, 0, 0), [0, 0, 200, 255]);
-        // The HUD and the inventory draw it from the effect's id, as vanilla's.
-        let effect = crate::effects::EffectInstance::new("gems:glow", 600, 0);
-        let icon = crate::hud_overlays::EffectIcon::from(&effect);
-        let draws = crate::hud_overlays::effects(320, false, &[icon]);
-        let mut batch = HudBatch::new([320, 240]);
-        crate::hud_layout::paint(&mut batch, &atlas, &draws);
-        assert!(batch.vertices.iter().any(|v| v.uv == [rect.u0, rect.v0]));
-        let panels = crate::inventory_effects::panels(
-            320,
-            [72, 37],
-            176,
-            &[effect],
-            20.0,
-            &|_| None,
-            &|_| 60,
-        );
-        batch.vertices.clear();
-        crate::inventory_effects::paint(&mut batch, &atlas, &panels, [0, 0]);
-        assert!(batch.vertices.iter().any(|v| v.uv == [rect.u0, rect.v0]));
-        // An effect without an icon draws the missing sprite.
-        let missing = atlas.sprites[MISSING_SPRITE];
-        assert_eq!(texel_at(&atlas, missing, 0, 0), [0, 0, 0, 255]);
-        assert_eq!(texel_at(&atlas, missing, 8, 0), [248, 0, 248, 255]);
-        let effect = crate::effects::EffectInstance::new("gems:none", 600, 0);
-        let draws = crate::hud_overlays::effects(320, false, &[(&effect).into()]);
-        batch.vertices.clear();
-        crate::hud_layout::paint(&mut batch, &atlas, &draws);
-        assert!(
-            batch
-                .vertices
-                .iter()
-                .any(|v| v.uv == [missing.u0, missing.v0])
-        );
-        fs::remove_dir_all(&root).unwrap();
     }
     #[test]
     fn animated_block_sprites_register_and_pack_their_first_mcmeta_frame() {

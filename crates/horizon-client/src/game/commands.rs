@@ -164,9 +164,6 @@ fn non_player_entity_id(t: Target) -> Option<i32> {
 impl Game<'_> {
     /// Commands.performCommand for a line without its slash.
     pub(super) fn run_command(&mut self, command: &str) -> bool {
-        if self.client_mod_command(command) {
-            return true;
-        }
         let d = vanilla::game_dispatcher_with_features(&self.level.enabled_features);
         let parse = d.parse(command, &self.ui.registries);
         let result = match parse.executable() {

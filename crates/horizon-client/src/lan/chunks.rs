@@ -3,7 +3,7 @@
 //! block DataLayers) and the section block-change batches.
 use crate::{
     chunk::{Chunk, ColumnLayout, LevelShape, Light, Section},
-    containers::{BlockEntity, ModBlockEntity},
+    containers::BlockEntity,
     fast_hash::FxHashMap,
     mobs::spawner::{SpawnDataExt, SpawnerExt},
     section_mask::SectionMask,
@@ -28,14 +28,6 @@ use std::{
 const NON_AIR: u8 = 1;
 const FLUID: u8 = 2;
 const ENTITY: u8 = 4;
-
-/// TML: the block entity type a content mod's machine is sent as. No vanilla type has it
-/// (vanilla has fewer than a hundred); only a TML with the same mods joins such a world.
-pub const MACHINE_ENTITY_TYPE: i32 = 4000;
-
-/// A mod block entity's update tag (`BlockEntity.getUpdateTag`), what
-/// clients get of it; none sends no tag.
-pub type ModUpdateTag = fn([i32; 3], &ModBlockEntity) -> Option<Compound>;
 
 /// The vanilla block entity type of a block (BlockEntityType.validBlocks).
 pub fn block_entity_type(name: &str) -> Option<&'static str> {
@@ -104,11 +96,6 @@ pub struct ChunkEncoder {
     coder: Arc<SectionCoder>,
     /// Block entity type id per state (-1 for none).
     entity_types: Vec<i32>,
-    /// Whether the state is a mod block's: its type is the block's own, and
-    /// it has a block entity only when the mod made one.
-    mod_entities: Vec<bool>,
-    /// The mods' update tags (`native_block_entity_update_tag`).
-    pub mod_update_tag: Option<ModUpdateTag>,
     /// The block registry id of each state's block, for BlockEvent.
     pub block_ids: Vec<i32>,
     /// The save's tables, for the heightmaps.
@@ -445,7 +432,6 @@ impl ChunkEncoder {
         let blocks = builtin.get("minecraft:block");
         let mut flags = Vec::new();
         let mut entity_types = Vec::new();
-        let mut mod_entities = Vec::new();
         let mut block_ids = Vec::new();
         for (name, has_fluid, sign) in states {
             let air = matches!(
@@ -459,23 +445,16 @@ impl ChunkEncoder {
                     f |= FLUID;
                 }
             }
-            // A mod block's block entity type is named after the block,
-            // unless it is one of vanilla's.
-            let vanilla = sign.map(crate::blocks::SignForm::block_entity_type);
-            let modded = !name.starts_with("minecraft:") && vanilla.is_none();
-            let t = if modded {
-                Some(&*name)
-            } else {
-                vanilla.or_else(|| block_entity_type(&name))
-            }
-            .and_then(|t| types.and_then(|ids| ids.id(t)))
-            .unwrap_or(-1);
+            let t = sign
+                .map(crate::blocks::SignForm::block_entity_type)
+                .or_else(|| block_entity_type(&name))
+                .and_then(|t| types.and_then(|ids| ids.id(t)))
+                .unwrap_or(-1);
             if t >= 0 {
                 f |= ENTITY;
             }
             flags.push(f);
             entity_types.push(t);
-            mod_entities.push(modded && t >= 0);
             block_ids.push(blocks.and_then(|b| b.id(&name)).unwrap_or(0));
         }
         let biome_ids = biome_names
@@ -494,8 +473,6 @@ impl ChunkEncoder {
                 biome_bits: ceil_log2(biome_registry.len()),
             }),
             entity_types,
-            mod_entities,
-            mod_update_tag: None,
             block_ids,
             tables: None,
             cache: Default::default(),
@@ -643,16 +620,9 @@ impl ChunkEncoder {
             .filter(|t| **t >= 0)
             .copied()
     }
-    /// The update tag of the block entity at `pos` (`getUpdateTag`): a
-    /// mod's from its hook, a vanilla one's from [`entity_tag`].
+    /// The update tag of the block entity at `pos` (`getUpdateTag`).
     pub fn update_tag(&self, pos: (i32, i32, i32), entity: &BlockEntity) -> Option<Tag> {
-        match entity {
-            BlockEntity::Mod(m) => self
-                .mod_update_tag
-                .and_then(|tag| tag([pos.0, pos.1, pos.2], m))
-                .map(Tag::Compound),
-            _ => entity_tag(entity),
-        }
+        entity_tag(entity)
     }
     /// Whether the state holds a fluid (water, lava, or a waterlogged block).
     pub fn has_fluid(&self, state: u32) -> bool {
@@ -660,22 +630,6 @@ impl ChunkEncoder {
             .flags
             .get(state as usize)
             .is_some_and(|f| f & FLUID != 0)
-    }
-    /// TML: these states (content mods' machines) keep block entities, sent as
-    /// [`MACHINE_ENTITY_TYPE`] with the tag the world keeps for them.
-    pub fn mark_machines(&mut self, states: impl IntoIterator<Item = u32>) {
-        let coder = Arc::make_mut(&mut self.coder);
-        for state in states {
-            let i = state as usize;
-            if let (Some(t), Some(f)) = (self.entity_types.get_mut(i), coder.flags.get_mut(i)) {
-                *t = MACHINE_ENTITY_TYPE;
-                *f |= ENTITY;
-            }
-        }
-        self.cache
-            .get_mut()
-            .unwrap_or_else(|e| e.into_inner())
-            .clear();
     }
     pub fn is_air(&self, state: u32) -> bool {
         self.coder
@@ -756,8 +710,6 @@ impl ChunkEncoder {
         Self {
             coder: self.coder.clone(),
             entity_types: self.entity_types.clone(),
-            mod_entities: self.mod_entities.clone(),
-            mod_update_tag: self.mod_update_tag,
             block_ids: self.block_ids.clone(),
             tables: self.tables.clone(),
             cache: Default::default(),
@@ -1016,11 +968,6 @@ impl ChunkEncoder {
                 let wy = chunk.min_y() + (i as i32) * 16 + y;
                 let pos = (chunk.x * 16 + x, wy, chunk.z * 16 + z);
                 let entity = block_entities.get(&pos);
-                // A mod block whose mod made no block entity has none to send.
-                if self.mod_entities[state as usize] && !matches!(entity, Some(BlockEntity::Mod(_)))
-                {
-                    continue;
-                }
                 entity_infos.push(BlockEntityInfo {
                     packed_xz: ((x << 4) | z) as i8,
                     y: wy as i16,
@@ -1029,7 +976,6 @@ impl ChunkEncoder {
                     tag: entity
                         .and_then(|e| self.update_tag(pos, e))
                         .or_else(|| pot_tag(chunk, pos))
-                        .or_else(|| machine_tag(chunk, pos))
                         .filter(|t| !matches!(t, Tag::Compound(c) if c.is_empty()))
                         .unwrap_or(Tag::End),
                 });
@@ -1242,31 +1188,6 @@ pub fn entity_tag(entity: &BlockEntity) -> Option<Tag> {
 
 /// The update tag of the decorated pot at `pos` (DecoratedPotBlockEntity.getUpdateTag,
 /// saveCustomOnly). A pot is not a block entity here: its tag is the chunk's saved one.
-/// TML: a content mod's machine's block entity as the chunk keeps it (its id is its
-/// block's), all but its position, which the packet has.
-pub fn machine_tag(chunk: &Chunk, pos: (i32, i32, i32)) -> Option<Tag> {
-    let at = chunk.saved.as_ref()?.block_entities.iter().find(|t| {
-        t.get("x") == Some(&Tag::Int(pos.0))
-            && t.get("y") == Some(&Tag::Int(pos.1))
-            && t.get("z") == Some(&Tag::Int(pos.2))
-    })?;
-    let id = match at.get("id") {
-        Some(Tag::String(id)) => id.to_string_lossy(),
-        _ => return None,
-    };
-    let Tag::Compound(fields) = at else {
-        return None;
-    };
-    if id.starts_with("minecraft:") {
-        return None;
-    }
-    let mut fields = fields.clone();
-    for k in ["x", "y", "z"] {
-        fields.remove(&horizon_world::nbt::JavaString::from(k));
-    }
-    Some(Tag::Compound(fields))
-}
-
 pub fn pot_tag(chunk: &Chunk, pos: (i32, i32, i32)) -> Option<Tag> {
     let at = chunk.saved.as_ref()?.block_entities.iter().find(|t| {
         t.get("id") == Some(&Tag::String("minecraft:decorated_pot".into()))
@@ -1512,154 +1433,6 @@ mod tests {
         chunk.set(15, MIN_Y + 3, 0, 0);
         chunk.set(9, MIN_Y + 3, 9, 3);
         assert_eq!(sent(&chunk), scan(&chunk));
-    }
-
-    /// A mod block's block entity goes out with its block's own type and the
-    /// tag its mod gives; a mod block whose mod made none is left out.
-    #[test]
-    fn mod_block_entities_carry_their_blocks_type_and_the_mods_tag() {
-        let builtin = Builtin::parse(
-            r#"{"minecraft:block_entity_type": {"entries": {
-                "minecraft:chest": {"protocol_id": 1},
-                "test:machine": {"protocol_id": 49},
-                "test:casing": {"protocol_id": 50}}}}"#,
-        )
-        .unwrap();
-        let states =
-            ["minecraft:air", "test:machine", "test:casing"].map(|n| (Arc::<str>::from(n), false));
-        let mut encoder = ChunkEncoder::new(states, &builtin, &[], &[]);
-        encoder.mod_update_tag = Some(|pos, entity| {
-            let mut tag = Compound::new();
-            tag.insert(
-                "active".into(),
-                entity.nbt.get(&JavaString::from("active"))?.clone(),
-            );
-            tag.insert("x".into(), Tag::Int(pos[0]));
-            Some(tag)
-        });
-        let mut chunk = Chunk::empty(0, 0);
-        chunk.set(1, MIN_Y + 2, 3, 1);
-        chunk.set(5, MIN_Y + 2, 5, 2);
-        let mut machine = ModBlockEntity::new(crate::containers::ModBlockEntityFields {
-            id: "test:machine".into(),
-            ..Default::default()
-        });
-        machine.nbt.insert("active".into(), Tag::Byte(1));
-        machine.nbt.insert("recipe".into(), Tag::Int(7));
-        let block_entities =
-            HashMap::from([((1, MIN_Y + 2, 3), BlockEntity::Mod(Box::new(machine)))]);
-        let infos = encoder.encode(&chunk, &block_entities).chunk.block_entities;
-        assert_eq!(infos.len(), 1, "the casing has no block entity");
-        assert_eq!((infos[0].kind, infos[0].y), (49, (MIN_Y + 2) as i16));
-        let mut expected = Compound::new();
-        expected.insert("active".into(), Tag::Byte(1));
-        expected.insert("x".into(), Tag::Int(1));
-        assert_eq!(infos[0].tag, Tag::Compound(expected));
-        // As does an encoder for saved chunks past the view distance (`lan::far`).
-        let far = encoder.detached().encode(&chunk, &block_entities);
-        assert_eq!(far.chunk.block_entities[0].tag, infos[0].tag);
-        // An empty tag is not sent either (BlockEntityInfo.create).
-        encoder.mod_update_tag = Some(|_, _| Some(Compound::new()));
-        let infos = encoder.encode(&chunk, &block_entities).chunk.block_entities;
-        assert_eq!(infos[0].tag, Tag::End);
-        // Without the hook, nothing of it is sent.
-        encoder.mod_update_tag = None;
-        let infos = encoder.encode(&chunk, &block_entities).chunk.block_entities;
-        assert_eq!(infos[0].tag, Tag::End);
-    }
-
-    /// A mod's sign is of vanilla's block entity type, as its block is on
-    /// `BlockEntityType.SIGN`'s list, and goes out with its text. Another mod
-    /// block's type stays its own, and a sign block entity on it stays out.
-    #[test]
-    fn a_mods_sign_goes_out_with_vanillas_type_and_its_text() {
-        use crate::blocks::SignForm;
-
-        let builtin = Builtin::parse(
-            r#"{"minecraft:block_entity_type": {"entries": {
-                "minecraft:sign": {"protocol_id": 7},
-                "minecraft:hanging_sign": {"protocol_id": 8},
-                "test:notice": {"protocol_id": 49},
-                "test:lantern": {"protocol_id": 50},
-                "test:casing": {"protocol_id": 51}}}}"#,
-        )
-        .unwrap();
-        let states = [
-            "minecraft:air",
-            "test:notice",
-            "test:lantern",
-            "test:casing",
-        ]
-        .map(|n| (Arc::<str>::from(n), false));
-        let states = states.map(|(name, fluid)| {
-            let form = match &*name {
-                "test:notice" => Some(SignForm {
-                    hanging: false,
-                    wall: false,
-                }),
-                "test:lantern" => Some(SignForm {
-                    hanging: true,
-                    wall: true,
-                }),
-                _ => None,
-            };
-            (name, fluid, form)
-        });
-        let encoder = ChunkEncoder::with_signs(states, &builtin, &[], &[]);
-        let (notice, lantern, casing) = ((1, MIN_Y + 2, 3), (5, MIN_Y + 2, 5), (9, MIN_Y + 2, 9));
-        let mut chunk = Chunk::empty(0, 0);
-        chunk.set(notice.0, notice.1, notice.2, 1);
-        chunk.set(lantern.0, lantern.1, lantern.2, 2);
-        chunk.set(casing.0, casing.1, casing.2, 3);
-        let mut sign = crate::signs::SignData::default();
-        sign.front.lines[0] = "Hello".into();
-        let hanging = crate::signs::SignData {
-            hanging: true,
-            ..Default::default()
-        };
-        let block_entities = HashMap::from([
-            (notice, BlockEntity::Sign(sign.clone())),
-            (lantern, BlockEntity::Sign(hanging.clone())),
-            (casing, BlockEntity::Sign(sign.clone())),
-        ]);
-        let infos = encoder.encode(&chunk, &block_entities).chunk.block_entities;
-        let sent = |kind: i32| infos.iter().find(|i| i.kind == kind).map(|i| &i.tag);
-        assert_eq!(sent(7), Some(&Tag::compound(sign.encode())));
-        assert_eq!(sent(8), Some(&Tag::compound(hanging.encode())));
-        assert_eq!(infos.len(), 2, "the casing is no sign: {infos:?}");
-        // The same encoder supplies the type and fresh tag for incremental
-        // BlockEntityData packets, even after the chunk's section was cached.
-        sign.back.lines[0] = "Back".into();
-        sign.front.color = 9;
-        sign.back.glowing = true;
-        sign.waxed = true;
-        let entity = BlockEntity::Sign(sign);
-        assert_eq!(encoder.entity_type(1), Some(7));
-        assert_eq!(encoder.entity_type(2), Some(8));
-        let tag = encoder.update_tag(notice, &entity).unwrap();
-        let mut nbt = match tag {
-            Tag::Compound(fields) => fields,
-            _ => panic!("sign update is not a compound"),
-        };
-        nbt.insert("id".into(), Tag::String("minecraft:sign".into()));
-        for (axis, value) in ["x", "y", "z"]
-            .into_iter()
-            .zip([notice.0, notice.1, notice.2])
-        {
-            nbt.insert(axis.into(), Tag::Int(value));
-        }
-        let (_, loaded) = crate::save::decode_block_entity(&Tag::Compound(nbt)).unwrap();
-        assert!(
-            matches!((&loaded, &entity), (BlockEntity::Sign(a), BlockEntity::Sign(b)) if a == b)
-        );
-        let changed = HashMap::from([(notice, entity)]);
-        for encoder in [encoder.detached(), encoder] {
-            let sent = encoder.encode(&chunk, &changed).chunk.block_entities;
-            assert_eq!(
-                sent.iter().find(|i| i.kind == 7).unwrap().tag,
-                encoder.update_tag(notice, &changed[&notice]).unwrap()
-            );
-        }
     }
 
     fn encoder() -> ChunkEncoder {

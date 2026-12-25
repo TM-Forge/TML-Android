@@ -92,20 +92,14 @@ impl MotionWorld<'_, '_, '_> {
                 refill: if held { 0 } else { 4 },
             }
         };
-        // LivingBreatheEvent, on the server's copy of the player only.
+        // The server's copy of the player only: a client's prediction keeps
+        // its own answers.
         let breath = if self.player.client_side {
             vanilla
         } else {
-            breathe(self.player.entity_id as u32, "minecraft:player", vanilla)
+            breathe(vanilla)
         };
-        // LivingDrownEvent, likewise.
-        if let Some(drowning) = drown(
-            self.player.entity_id as u32,
-            "minecraft:player",
-            &mut self.player.air,
-            breath,
-            !self.player.client_side,
-        ) {
+        if let Some(drowning) = drown(&mut self.player.air, breath) {
             self.player.events.push(MotionEvent::Drown);
             if let Some(damage) = drowning.damage {
                 self.player.events.push(MotionEvent::Health(

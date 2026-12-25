@@ -81,7 +81,6 @@ impl Game<'_> {
         };
         let mut menu = Box::new(Menu::new(kind));
         // Without a mod the take runs AnvilMenu.onTake's order in the click itself.
-        menu.anvil_hook = kind == Kind::Anvil && !horizon_client::mod_api::mods().is_empty();
         if let Some(g) = host.hub.guests.iter_mut().find(|g| g.conn == conn)
             && kind == Kind::Enchanting
         {
@@ -151,7 +150,6 @@ impl Game<'_> {
                 let guest = &host.hub.guests[gi];
                 let (uuid, name) = (guest.uuid, guest.name.clone());
                 let mut cancel = false;
-                self.native_anvil_craft_pre(uuid, &name, gs.pos, craft, &mut cancel);
                 if cancel && let Some(undo) = undo {
                     // The take is refused: the result, inputs, cost, inventory
                     // and cursor are as before the click (the resync below
@@ -178,7 +176,6 @@ impl Game<'_> {
                 let guest = &host.hub.guests[gi];
                 let (uuid, name) = (guest.uuid, guest.name.clone());
                 let mut result = gs.menu.slot(2).cloned();
-                self.native_prepare_anvil(uuid, &name, gs.pos, &mut result, &mut gs.menu.data[0]);
                 let env = self.menu_env();
                 gs.menu.set_slot(&env, 2, result);
             }
@@ -186,7 +183,6 @@ impl Game<'_> {
                 let guest = &host.hub.guests[gi];
                 let (uuid, name) = (guest.uuid, guest.name.clone());
                 let mut result = gs.menu.slot(2).cloned();
-                self.native_prepare_grindstone(uuid, &name, gs.pos, &mut result);
                 let env = self.menu_env();
                 gs.menu.set_slot(&env, 2, result);
             }
@@ -194,7 +190,6 @@ impl Game<'_> {
                 let guest = &host.hub.guests[gi];
                 let (uuid, name) = (guest.uuid, guest.name.clone());
                 let mut result = gs.menu.slot(3).cloned();
-                self.native_prepare_smithing(uuid, &name, gs.pos, &mut result);
                 let env = self.menu_env();
                 gs.menu.set_slot(&env, 3, result);
             }
@@ -361,7 +356,6 @@ impl Game<'_> {
                 && let Some(guest) = host.hub.guests.iter().find(|g| g.conn == conn)
             {
                 let (uuid, name) = (guest.uuid, guest.name.clone());
-                self.native_anvil_craft_post(uuid, &name, gs.pos, craft);
             }
         }
     }
@@ -380,7 +374,6 @@ impl Game<'_> {
         );
         let guest = &host.hub.guests[gi];
         let mut costs = offers.costs;
-        self.native_prepare_item_enchant(guest.uuid, &guest.name, gs.pos, &mut costs);
         let mut clues = offers.clues;
         for i in 0..3 {
             // A cost a mod changed shows the clue of the list it will give.
@@ -457,7 +450,6 @@ impl Game<'_> {
             1.0,
             pitch,
         );
-        self.native_enchant_item(uuid, &name, gs.pos, &enchanted_for_hook, need);
     }
 
     /// `ServerGamePacketListenerImpl.handleRenameItem`: the guest's anvil
@@ -559,10 +551,8 @@ impl Game<'_> {
         if selected && let Some((player, name)) = identity {
             match kind {
                 Some(StationKind::Loom) => {
-                    self.native_player_loom_pattern_select(player, &name, id);
                 }
                 Some(StationKind::Stonecutter) => {
-                    self.native_player_stonecutter_recipe_select(player, &name, id);
                 }
                 _ => {}
             }
@@ -754,13 +744,6 @@ impl Game<'_> {
             b.secondary = secondary.clone();
             select_sound = !b.sections.is_empty();
         }
-        self.native_player_change_beacon_effect(
-            player,
-            &name,
-            pos,
-            primary.as_deref().unwrap_or(""),
-            secondary.as_deref().unwrap_or(""),
-        );
         if select_sound {
             self.beacon_sound(pos, "minecraft:block.beacon.power_select");
         }

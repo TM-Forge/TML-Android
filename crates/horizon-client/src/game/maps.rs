@@ -1131,7 +1131,6 @@ impl Game<'_> {
             self.give_or_drop_stack(filled);
         }
         if let (Some(player), Some(name)) = (self.lan_acting_uuid, self.lan_acting_name.clone()) {
-            self.native_player_map_filled(player, &name, id);
         }
         let at = [p.x, p.y, p.z];
         self.audio.play(
@@ -1813,8 +1812,7 @@ impl Game<'_> {
             locked: map.locked,
             in_frame: frame,
         };
-        let mut decorations = Vec::new();
-        self.native_map_decorations(&info, &mut decorations);
+        let decorations: Vec<NativeMapDecoration> = Vec::new();
         decorations
             .into_iter()
             .filter(|d| !frame || d.shown_on_frame)

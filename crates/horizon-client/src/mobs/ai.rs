@@ -1090,8 +1090,8 @@ fn base_tick(m: &mut Mob, w: &MobWorld, events: &mut Vec<MobEvent>) {
                 consume: 1,
                 refill: if drowns { 0 } else { 4 },
             };
-            let breath = breathe(m.id, &m.kind.id, vanilla);
-            if let Some(drowning) = drown(m.id, &m.kind.id, &mut m.air, breath, true) {
+            let breath = breathe(vanilla);
+            if let Some(drowning) = drown(&mut m.air, breath) {
                 events.push(MobEvent::Drown {
                     mob: m.id,
                     at: [m.position.x, m.position.y, m.position.z],

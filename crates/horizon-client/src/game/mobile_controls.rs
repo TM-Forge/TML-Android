@@ -1112,18 +1112,6 @@ impl Game<'_> {
                 self.capture(true);
             }
             self.extras_mouse(button, down);
-            self.native_mouse_button_post(
-                match button {
-                    MouseButton::Left => 0,
-                    MouseButton::Right => 1,
-                    MouseButton::Middle => 2,
-                    MouseButton::Back => 3,
-                    MouseButton::Forward => 4,
-                    MouseButton::Other(i) => i as i32,
-                },
-                down,
-                0,
-            );
             if down
                 && self.settings.keys.get("key.smoothCamera")
                     == horizon_client::keybinds::mouse_name(button)

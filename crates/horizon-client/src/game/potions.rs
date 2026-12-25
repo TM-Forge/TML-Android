@@ -779,23 +779,6 @@ impl Game<'_> {
         }
     }
     pub(super) fn apply_effect_action(&mut self, action: EffectAction) {
-        let action = match action {
-            EffectAction::Heal(mut amount) => {
-                if let Some(player) = self.player.as_ref() {
-                    let mut cancel = false;
-                    horizon_client::hunger::native_living_heal(
-                        player.entity_id as u32,
-                        &mut amount,
-                        &mut cancel,
-                    );
-                    if cancel {
-                        return;
-                    }
-                }
-                EffectAction::Heal(amount)
-            }
-            action => action,
-        };
         let creative = self.creative;
         let rules = self.world.health_rules;
         let Some(p) = self.player.as_mut() else {
@@ -965,9 +948,7 @@ impl Game<'_> {
     ) {
         if self.remote.is_none() && brewing::is_mod_effect(effect) {
             if new {
-                self.native_on_effect_added(effect, entity, amplifier);
             }
-            self.native_mob_effect_added(effect, entity, amplifier);
         }
     }
     /// `MobEffectInstance.tickServer` for a content mod's effect: its
@@ -981,10 +962,8 @@ impl Game<'_> {
         amplifier: i32,
     ) -> bool {
         let mut apply = false;
-        self.native_should_apply_effect_tick_this_tick(effect, tick_count, amplifier, &mut apply);
         let mut keep = true;
         if apply {
-            self.native_apply_effect_tick(effect, self.dim.id(), entity, amplifier, &mut keep);
         }
         keep
     }
@@ -1205,7 +1184,6 @@ impl Game<'_> {
             };
             self.splash(&stack, at, mob, block, age, &owner);
             if item != "minecraft:experience_bottle" {
-                self.native_potion_splash(&item, [at.x, at.y, at.z]);
             }
         }
     }
@@ -1623,7 +1601,6 @@ impl Game<'_> {
             let r = &mut self.world.random;
             let value = 3 + r.next_int_bound(5).unwrap_or(0) + r.next_int_bound(5).unwrap_or(0);
             self.spawn_orbs([at.x, at.y, at.z], value as u32);
-            self.native_exp_bottle([at.x, at.y, at.z], value as u32);
             return;
         }
         // Projectile.onHit calls onHitBlock first, then the potion's

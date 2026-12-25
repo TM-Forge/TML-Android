@@ -559,12 +559,6 @@ impl Dragon {
             return Hurt::Landed { full: false };
         };
         let before = self.health;
-        // reallyHurt: LivingEntity.hurtServer, past its guards: a native mod's
-        // hook. A canceled hit still returns true.
-        let hurting = horizon_client::health::Hurting::Dragon(self.id as i32, source);
-        if horizon_client::health::hurt_server_canceled(hurting, &mut damage) {
-            return Hurt::Landed { full: false };
-        }
         if damage < 0.0 {
             damage = 0.0;
         }
@@ -2415,7 +2409,6 @@ impl Game<'_> {
             let allowed = self.with_level(|_, level, _| {
                 let mut cancel = false;
                 if level.native_authoritative {
-                    level.native_dragon_egg_form(level.dimension, pos, &mut cancel);
                 }
                 !cancel
             });
@@ -3273,7 +3266,6 @@ impl Game<'_> {
         else {
             return;
         };
-        self.native_explosion_knockback(self.dim.id(), center, blocks, Some(id), &mut push);
         if let Some(d) = self.dragon.as_mut() {
             d.velocity = Vec3::new(
                 d.velocity.x + push[0],
@@ -4551,90 +4543,10 @@ mod tests {
         assert_eq!(d.hurt(0, 20.0, HIT, false), Hurt::Refused);
     }
 
-    /// The dragon hits the hook of these tests saw: entity, damage type,
-    /// causing and direct entities, amount.
-    type Seen = (String, i32, i32, f32);
-    static SEEN: std::sync::Mutex<Vec<(i32, Seen)>> = std::sync::Mutex::new(Vec::new());
-    fn seen(entity: i32) -> Vec<Seen> {
-        let seen = SEEN.lock().unwrap();
-        seen.iter()
-            .filter(|s| s.0 == entity)
-            .map(|s| s.1.clone())
-            .collect()
-    }
-    /// Sets the native damage hook of these tests: it records the dragon
-    /// hits of entities 9001 to 9005, cancels 9001's, doubles 9002's, makes
-    /// 9003's -5 and 9004's NaN. `HURT_SERVER` is global, so it stays set for
-    /// every test of the process; the other tests' dragons are entity 0.
-    fn set_hook() {
-        use horizon_client::health::{HURT_SERVER, Hurting};
-        fn hook(hurting: Hurting<'_>, amount: &mut f32) -> bool {
-            let Hurting::Dragon(entity @ 9001..=9005, s) = hurting else {
-                return false;
-            };
-            let hit = (s.damage_type.to_owned(), s.causing, s.direct, *amount);
-            SEEN.lock().unwrap().push((entity, hit));
-            match entity {
-                9002 => *amount *= 2.0,
-                9003 => *amount = -5.0,
-                9004 => *amount = f32::NAN,
-                _ => {}
-            }
-            entity == 9001
-        }
-        let installed = *HURT_SERVER.get_or_init(|| hook);
-        let ours: fn(Hurting<'_>, &mut f32) -> bool = hook;
-        assert!(
-            std::ptr::fn_addr_eq(installed, ours),
-            "another native damage hook is set"
-        );
-    }
     fn dragon_as(entity: u32) -> Dragon {
         let mut d = dragon(flying());
         d.id = entity;
         d
-    }
-
-    #[test]
-    fn the_native_damage_hook_changes_or_cancels_a_dragons_hit() {
-        set_hook();
-        // EnderDragon.hurt returns true whatever reallyHurt did. A canceled
-        // hit takes no health, starts no cooldown and isn't full: what
-        // hurt_dragon_part reads to credit the player and play the hurt sound.
-        let mut d = dragon_as(9001);
-        let arrow = HurtSource {
-            damage_type: "minecraft:arrow",
-            causing: 12,
-            direct: 0,
-        };
-        let hurt = d.hurt(0, 9.0, Some(arrow), false);
-        assert_eq!(hurt, Hurt::Landed { full: false });
-        assert_eq!(seen(9001), [("minecraft:arrow".to_owned(), 12, 0, 9.0)]);
-        assert_eq!(d.health, MAX_HEALTH);
-        assert_eq!((d.invulnerable, d.last_hurt, d.hurt_time), (0, 0.0, 0));
-        // The hook sees the amount after the part's cut (20 / 4 + 1).
-        let mut d = dragon_as(9002);
-        assert_eq!(d.hurt(2, 20.0, HIT, false), Hurt::Landed { full: true });
-        assert_eq!(
-            seen(9002),
-            [("minecraft:player_attack".to_owned(), 0, 0, 6.0)]
-        );
-        assert_eq!(d.health, MAX_HEALTH - 12.0);
-        // Neither a hit that doesn't count nor one cut below 0.01 reaches
-        // reallyHurt.
-        let mut d = dragon_as(9005);
-        assert_eq!(d.hurt(0, 9.0, None, false), Hurt::Landed { full: false });
-        assert_eq!(d.hurt(3, 0.001, HIT, false), Hurt::Refused);
-        assert!(seen(9005).is_empty());
-        // LivingEntity.hurtServer: a negative amount hurts by 0, a NaN by
-        // Float.MAX_VALUE (the killing blow: the dying flight).
-        let mut d = dragon_as(9003);
-        assert_eq!(d.hurt(0, 9.0, HIT, false), Hurt::Landed { full: true });
-        assert_eq!(d.health, MAX_HEALTH);
-        let mut d = dragon_as(9004);
-        assert_eq!(d.hurt(0, 9.0, HIT, false), Hurt::Landed { full: true });
-        assert_eq!(d.health, 1.0);
-        assert!(matches!(d.phase, Phase::Dying { .. }));
     }
 
     #[test]

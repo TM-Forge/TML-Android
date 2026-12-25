@@ -28,9 +28,6 @@ impl Game<'_> {
         let mut step_at = Instant::now();
         let mut chat_at = 0;
         let mut position = None;
-        let quiet: Vec<String> = std::env::var("HORIZON_NET_QUIET")
-            .map(|v| v.split(';').map(str::to_owned).collect())
-            .unwrap_or_default();
         let lines: Vec<String> = std::env::var("HORIZON_NET_CHAT")
             .map(|v| v.split(';').map(str::to_owned).collect())
             .unwrap_or_else(|_| vec!["hello from the horizon client".into(), "/list".into()]);
@@ -102,22 +99,6 @@ impl Game<'_> {
                     sent += 1;
                     step_at = now;
                     chat_at = shown;
-                }
-                2 if answered && !quiet.is_empty() => {
-                    for data in horizon_protocol::quiet::encode("net_harness", &quiet) {
-                        self.send(horizon_protocol::packets::play::Serverbound::CustomPayload(
-                            horizon_protocol::packets::configuration::CustomPayload {
-                                channel: horizon_protocol::quiet::CHANNEL.into(),
-                                data,
-                            },
-                        ));
-                    }
-                    step = 4;
-                    step_at = now;
-                }
-                4 if now - step_at > Duration::from_secs(2) => {
-                    step = 3;
-                    break;
                 }
                 2 if answered => {
                     step = 3;

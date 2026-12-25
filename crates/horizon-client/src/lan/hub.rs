@@ -199,44 +199,10 @@ pub struct TrackingBatch {
     pub events: Vec<super::entity::TrackEvent>,
 }
 
-/// A holder whose synced attachments one player is sent whole, because the
-/// player started seeing it.
-pub struct AttachmentSnapshot {
-    pub player: u128,
-    pub holder: Holder,
-}
-
-/// Queues `holders` as snapshots for `player`.
-fn queue_snapshots(
-    snapshots: &mut Vec<AttachmentSnapshot>,
-    player: u128,
-    holders: impl IntoIterator<Item = Holder>,
-) {
-    snapshots.extend(
-        holders
-            .into_iter()
-            .map(|holder| AttachmentSnapshot { player, holder }),
-    );
-}
-
-/// Moves a guest's tracking events into `out`, one batch, and the entities it
-/// started tracking into `snapshots`.
-fn take_tracking(
-    g: &mut Guest,
-    out: &mut Vec<TrackingBatch>,
-    snapshots: &mut Vec<AttachmentSnapshot>,
-    sync_attachments: bool,
-) {
+/// Moves a guest's tracking events into `out`, one batch.
+fn take_tracking(g: &mut Guest, out: &mut Vec<TrackingBatch>) {
     let events = g.tracker.take_events();
     if !events.is_empty() {
-        if sync_attachments {
-            let started = events.iter().filter(|e| e.start);
-            queue_snapshots(
-                snapshots,
-                g.uuid,
-                started.map(|e| Holder::Entity(e.entity as u32)),
-            );
-        }
         out.push(TrackingBatch {
             player: g.uuid,
             name: g.name.clone(),
@@ -253,11 +219,6 @@ pub struct Hub {
     /// The entities players started and stopped tracking, collected by
     /// `collect_tracking`, for the game to tell the mods.
     pub native_tracking: Vec<TrackingBatch>,
-    /// The holders players started seeing, for the game to send their synced
-    /// attachments (`flush_attachment_sync`).
-    pub attachment_snapshots: Vec<AttachmentSnapshot>,
-    /// Whether native mods can produce synced attachments.
-    pub sync_attachments: bool,
     /// Criteria `CriteriaTriggers.TICK` granted to players, for the game to
     /// tell the mods.
     pub native_advancement_grants: Vec<TickGrants>,
@@ -623,8 +584,6 @@ impl Hub {
             native_menu_events: Vec::new(),
             pending_kicks: Vec::new(),
             native_tracking: Vec::new(),
-            attachment_snapshots: Vec::new(),
-            sync_attachments: false,
             native_advancement_grants: Vec::new(),
             mods_loaded: false,
             hidden: Default::default(),
@@ -1094,11 +1053,6 @@ impl Hub {
         }));
         // PlayerList.placeNewPlayer: ClientboundUpdateRecipesPacket.
         g.send(&raw(ids::UPDATE_RECIPES, self.sync.recipes.clone()));
-        // OnDatapackSyncEvent.sendRecipes: the recipes the native mods asked
-        // for, to a TML client only.
-        if g.brand == "horizon" {
-            send_recipe_content(g);
-        }
         // PlayerList.sendPlayerPermissionLevel, then the recipe book.
         self.send_permission_level(i);
         self.send_initial_recipe_book(i);
@@ -1482,13 +1436,6 @@ impl Hub {
     fn send_level_info(&mut self, i: usize, ctx: &TickCtx, load_start: bool) {
         let spawn = ctx.spawn;
         let g = &self.guests[i];
-        if self.sync_attachments {
-            queue_snapshots(
-                &mut self.attachment_snapshots,
-                g.uuid,
-                [Holder::Level, Holder::Player(g.uuid)],
-            );
-        }
         g.send(&C::InitializeBorder(super::border::initialize(ctx.border)));
         g.send(&self.time_packet(ctx.world, ctx.clock_rate));
         g.send(&self.default_spawn(spawn));
@@ -1783,12 +1730,7 @@ impl Hub {
     /// are kept in `native_tracking`.
     pub fn collect_tracking(&mut self) {
         for g in &mut self.guests {
-            take_tracking(
-                g,
-                &mut self.native_tracking,
-                &mut self.attachment_snapshots,
-                self.sync_attachments,
-            );
+            take_tracking(g, &mut self.native_tracking);
         }
     }
 
@@ -1816,12 +1758,7 @@ impl Hub {
         }
         // `PlayerList.remove`: the entities it tracked stop (`removePairing`).
         g.tracker.clear();
-        take_tracking(
-            &mut g,
-            &mut self.native_tracking,
-            &mut self.attachment_snapshots,
-            self.sync_attachments,
-        );
+        take_tracking(&mut g, &mut self.native_tracking);
         self.broadcast(&C::PlayerInfoRemove(play::PlayerInfoRemove {
             uuids: vec![g.uuid],
         }));
@@ -2021,17 +1958,10 @@ impl Hub {
                 .rev()
                 .map(|idx| g.chunk_queue.remove(idx))
                 .collect();
-            if self.sync_attachments {
-                queue_snapshots(
-                    &mut self.attachment_snapshots,
-                    g.uuid,
-                    seen.iter().map(|&(x, z)| Holder::Chunk([x, z])),
-                );
-            }
             // A far chunk the save doesn't have leaves the queue unsent.
             seen.extend(far.into_iter().rev().filter_map(|(idx, sent)| {
                 let key = g.far_queue.remove(idx);
-                if sent && self.sync_attachments && g.brand == "horizon" {
+                if sent && g.brand == "horizon" {
                     g.far_sent_chunks.insert(key);
                 }
                 sent.then_some(key)
@@ -2881,9 +2811,6 @@ impl Hub {
                 continue;
             }
             self.guests[i].send(&raw(ids::UPDATE_RECIPES, sync.recipes.clone()));
-            if self.guests[i].brand == "horizon" {
-                send_recipe_content(&self.guests[i]);
-            }
             self.send_initial_recipe_book(i);
         }
     }
@@ -3993,19 +3920,6 @@ fn maximum_flying_ticks(gravity: f64) -> i32 {
 
 fn invalid_movement() -> Tag {
     translatable("multiplayer.disconnect.invalid_player_movement", &[])
-}
-
-/// The recipe content the native mods asked for (`lan::recipes::content`),
-/// to one TML client: none when no mod asked.
-fn send_recipe_content(g: &Guest) {
-    for data in super::recipes::content().iter() {
-        g.send(&C::CustomPayload(
-            horizon_protocol::packets::configuration::CustomPayload {
-                channel: super::recipes::CONTENT_CHANNEL.into(),
-                data: data.clone(),
-            },
-        ));
-    }
 }
 
 fn raw(id: i32, payload: Vec<u8>) -> C {

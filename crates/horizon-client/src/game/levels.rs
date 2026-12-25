@@ -420,11 +420,6 @@ impl Game<'_> {
         // `ServerTickStart` before that level work, where NeoForge fires
         // `ServerTickEvent.Pre`. A paused pass and a held server tick nothing.
         let running = (!paused && !self.agent.hold_server).then(|| self.clock.world_runs());
-        if let Some(running) = running
-            && (self.serving.is_some() || self.options.dedicated.is_some())
-        {
-            self.native_lifecycle_server_tick_start(running);
-        }
         let observe_level =
             running.is_some() && (self.serving.is_some() || self.options.dedicated.is_some());
         let dims = self.levels_to_tick();
@@ -443,7 +438,6 @@ impl Game<'_> {
                 packets_drained: false,
             };
             if observe_level {
-                self.native_level_tick_pre(dim.id());
             }
             self.update_dedicated_streaming();
             self.update_world();
@@ -468,7 +462,6 @@ impl Game<'_> {
                 break;
             }
             if observe_level {
-                self.native_level_tick_post(dim.id());
             }
             self.publish_server_debug(dim);
             // An entity that crossed into a level that already ticked this
@@ -489,17 +482,8 @@ impl Game<'_> {
             }
         }
         self.level_pass = Pass::default();
-        if result.is_err() {
-            self.native_lifecycle.cancel_server_tick();
-        }
         result?;
-        if let Err(error) = self.close_idle_levels() {
-            self.native_lifecycle.cancel_server_tick();
-            return Err(error);
-        }
-        // `ServerTickEnd`: an errored tick or an idle-close failure (at
-        // the `?` above) never reaches this site.
-        self.native_lifecycle_server_tick_end(paused);
+        self.close_idle_levels()?;
         Ok(())
     }
 
@@ -691,7 +675,6 @@ impl Game<'_> {
             return;
         }
         self.levels.heard_open.push(dim);
-        self.native_level_load(dim.id());
     }
 
     /// The mods hear `dim`'s level close (`LevelEvent.Unload`), once for
@@ -701,7 +684,6 @@ impl Game<'_> {
             return;
         };
         self.levels.heard_open.remove(i);
-        self.native_level_unload(dim.id());
     }
 
     /// Every level still open closes with the server, however it ends

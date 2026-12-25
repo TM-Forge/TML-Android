@@ -205,10 +205,6 @@ impl Game<'_> {
                     self.world_options_text(None);
                     return Ok(());
                 }
-                Screen::Inventory if self.mod_browser_typing() => {
-                    self.mod_browser_text(None, true);
-                    return Ok(());
-                }
                 Screen::Social => {
                     self.social_backspace();
                     return Ok(());
@@ -249,9 +245,6 @@ impl Game<'_> {
             Screen::Options => self.ui.options.type_text(&self.gui.atlas, text),
             // The port, or the game rules' search and number boxes.
             Screen::WorldOptions => self.world_options_text(Some(text)),
-            Screen::Inventory if self.mod_browser_typing() => {
-                self.mod_browser_text(Some(text), false)
-            }
             Screen::Inventory if self.recipe_search_focused() => {
                 self.recipe_text(Some(text), false)
             }

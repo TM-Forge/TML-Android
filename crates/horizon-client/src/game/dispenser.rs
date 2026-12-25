@@ -13,8 +13,6 @@ use horizon_client::{
     particles::{ParticleOptions, ParticleType},
     projectiles::{Projectile, ProjectileKind},
 };
-// Its old home, for mixin code that names it here.
-pub(super) use horizon_client::mod_api::NativeDispensed;
 use horizon_core::{
     geometry::{Aabb, Direction, Vec3},
     position::BlockPos,
@@ -100,11 +98,6 @@ fn shrink(mut stack: ItemStack) -> Option<ItemStack> {
 }
 /// A dispenser's answer: the slot's new content and the level event played.
 type Dispensed = (Option<ItemStack>, i32);
-
-/// None keeps vanilla's behaviour; an explicit empty remainder consumes the stack.
-fn mod_dispensed(answer: Option<NativeDispensed>) -> Option<Dispensed> {
-    answer.map(|(left, event)| (left.filter(|stack| stack.count > 0), event))
-}
 
 thread_local! {
     /// `OptionalDispenseItemBehavior.success` of the registered behaviours
@@ -623,32 +616,6 @@ impl Game<'_> {
         facing: Direction,
         stack: ItemStack,
     ) -> Result<Option<ItemStack>> {
-        let mut answer = None;
-        if self.serving.is_some() || self.options.dedicated.is_some() {
-            self.native_dispense_item(
-                self.dim.id(),
-                [pos.0, pos.1, pos.2],
-                facing,
-                &stack,
-                &mut answer,
-            );
-        }
-        if let Some((left, event)) = mod_dispensed(answer) {
-            if event == FAIL {
-                self.native_block_failed_dispense(
-                    self.dim.id(),
-                    [pos.0, pos.1, pos.2],
-                    &stack.item,
-                );
-            }
-            // DefaultDispenseItemBehavior.dispense: playSound, then playAnimation;
-            // a NOOP behaviour (event 0) plays neither.
-            if event != 0 {
-                self.dispenser_event(event, pos, 0);
-                self.dispenser_event(2000, pos, data_value(facing));
-            }
-            return Ok(left);
-        }
         let item = stack.item.to_string();
         let (left, event) = match item.as_str() {
             "minecraft:arrow"
@@ -698,7 +665,6 @@ impl Game<'_> {
             _ => self.dispense_default_method(pos, facing, stack)?,
         };
         if event == FAIL {
-            self.native_block_failed_dispense(self.dim.id(), [pos.0, pos.1, pos.2], &item);
         }
         self.dispenser_event(event, pos, 0);
         self.dispenser_event(2000, pos, data_value(facing));
@@ -909,12 +875,6 @@ impl Game<'_> {
                 };
                 self.player_equipped(name, Some(&one));
                 self.apply_equipment();
-                self.native_block_dispense_armor(
-                    self.dim.id(),
-                    [pos.0, pos.1, pos.2],
-                    &stack.item,
-                    "player",
-                );
                 return true;
             }
             Target::Stand(i) => {
@@ -948,16 +908,6 @@ impl Game<'_> {
             let ctx = self.who_context(who, None);
             self.post_game_event("minecraft:equip", [at.x, at.y, at.z], ctx);
         }
-        self.native_block_dispense_armor(
-            self.dim.id(),
-            [pos.0, pos.1, pos.2],
-            &stack.item,
-            match target {
-                Target::Stand(_) => "armor_stand",
-                Target::Mob(_) => "mob",
-                Target::Player => "player",
-            },
-        );
         true
     }
     /// After `EntityType.spawn` / `MobBucketItem.spawn`: `mob.playAmbientSound()`.
@@ -1218,10 +1168,6 @@ impl Game<'_> {
         self.boats.push(boat);
         if self.serving.is_some() || self.options.dedicated.is_some() {
             let boat = self.boats.last().unwrap();
-            self.native_vehicle_create(
-                boat.entity_type().as_str(),
-                [boat.position.x, boat.position.y, boat.position.z],
-            );
         }
         (shrink(stack), CLICK)
     }
@@ -1264,10 +1210,6 @@ impl Game<'_> {
         self.carts.push(cart);
         if self.serving.is_some() || self.options.dedicated.is_some() {
             let cart = self.carts.last().unwrap();
-            self.native_vehicle_create(
-                cart.kind.id(),
-                [cart.position.x, cart.position.y, cart.position.z],
-            );
         }
         (shrink(stack), CLICK)
     }
@@ -1992,12 +1934,6 @@ impl Game<'_> {
                 }
                 _ => continue,
             }
-            self.native_block_shear_entity(
-                self.dim.id(),
-                [target.0, target.1, target.2],
-                entity_id,
-                &kind,
-            );
             self.post_block_game_event(
                 "minecraft:shear",
                 [target.0, target.1, target.2],
@@ -2254,26 +2190,3 @@ pub(super) fn tipped_effect(stack: &ItemStack) -> Option<(&'static str, i32)> {
         })
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn mod_dispenser_answers_preserve_fallback_and_own_consumption() {
-        assert!(
-            mod_dispensed(None).is_none(),
-            "no registered behaviour keeps vanilla"
-        );
-        assert_eq!(mod_dispensed(Some((None, CLICK))), Some((None, CLICK)));
-        let stack = ItemStack::new("minecraft:stone", 7);
-        let Some((Some(left), event)) = mod_dispensed(Some((Some(stack.clone()), FAIL))) else {
-            panic!("handled stack")
-        };
-        assert_eq!(left, stack, "the returned remainder is not consumed again");
-        assert_eq!(event, FAIL, "the answer chooses its sound");
-        assert_eq!(
-            mod_dispensed(Some((Some(ItemStack { count: 0, ..stack }), 0))),
-            Some((None, 0))
-        );
-    }
-}

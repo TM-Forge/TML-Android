@@ -51,9 +51,6 @@ impl Game<'_> {
     }
     /// `Entity.startRiding` for two mobs: false when a mod canceled it.
     pub(super) fn try_mount_mob(&mut self, rider: u32, vehicle: u32) -> bool {
-        if !self.native_mob_may_ride(rider, vehicle, true) {
-            return false;
-        }
         riders::link(&mut self.mobs, rider, vehicle);
         true
     }

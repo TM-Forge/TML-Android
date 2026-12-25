@@ -479,7 +479,6 @@ impl Game<'_> {
             }
             // TradeWithVillagerEvent: on the server, in the player's turn.
             if let (Some(id), Some(kind), Some(_)) = (mob, kind, self.lan_acting) {
-                self.native_trade_with_villager(id, &kind, offer);
             }
         }
     }

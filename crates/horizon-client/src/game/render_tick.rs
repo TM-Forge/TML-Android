@@ -168,7 +168,6 @@ impl Game<'_> {
         color: [f32; 4],
     ) -> [f32; 4] {
         let mut rgb = [color[0], color[1], color[2]];
-        self.native_compute_fog_color(partial, camera, fog_type, &mut rgb);
         if rgb.iter().all(|v| v.is_finite() && (0.0..=1.0).contains(v)) {
             [rgb[0], rgb[1], rgb[2], color[3]]
         } else {
@@ -183,7 +182,6 @@ impl Game<'_> {
         original: FogData,
     ) -> FogData {
         let mut fog = original;
-        self.native_render_fog(partial, camera, fog_type, &mut fog);
         let distances = [
             fog.environmental_start,
             fog.environmental_end,

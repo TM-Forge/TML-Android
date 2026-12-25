@@ -291,7 +291,6 @@ impl Game<'_> {
             if let Some(gi) = host.hub.guests.iter().position(|g| g.conn == conn) {
                 let g = &host.hub.guests[gi];
                 if let Some(entity_id) = gm.merchant.mob {
-                    self.native_player_trade(g.uuid, &g.name, entity_id);
                 }
             }
             self.as_guest(host, conn, |g| g.merchant_traded(gm.merchant.mob, &traded));
@@ -340,7 +339,6 @@ impl Game<'_> {
                 .get(&conn)
                 .and_then(|p| p.merchant.as_ref())
                 .and_then(|m| m.merchant.mob);
-            self.native_trade_select(uuid, &name, villager, index);
         }
     }
     /// The guest closed the trading window (or it is closed for them):

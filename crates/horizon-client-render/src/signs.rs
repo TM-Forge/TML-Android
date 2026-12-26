@@ -223,8 +223,8 @@ fn component_text(tag: &Tag) -> String {
     }
 }
 /// Whether a vanilla block's name is a sign (standing, wall, hanging or wall
-/// hanging). A mod's sign goes by its template's class, whatever its name; a
-/// mod's `road_sign` of stone is no sign.
+/// hanging). A non-vanilla sign goes by its template's class, whatever its
+/// name; a `road_sign` of stone is no sign.
 pub fn sign_kind(name: &str) -> Option<bool> {
     let name = name.strip_prefix("minecraft:").unwrap_or(name);
     if name.contains(':') {
@@ -239,7 +239,7 @@ pub fn sign_kind(name: &str) -> Option<bool> {
 }
 /// The sprite of a wood type's editor background, `folder` being `signs` or
 /// `hanging_signs`: `textures/gui/<folder>/<wood>.png` (`SignEditScreen`), in
-/// a mod's namespace when the wood names one.
+/// a non-vanilla namespace when the wood names one.
 pub fn editor_sprite(folder: &str, wood: &str) -> String {
     match wood.split_once(':') {
         Some((namespace, path)) if namespace != "minecraft" => {

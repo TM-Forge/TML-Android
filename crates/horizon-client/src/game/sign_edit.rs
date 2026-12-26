@@ -426,9 +426,8 @@ impl Game<'_> {
         ) {
             return;
         }
-        // Everything vanilla checks has passed: the mods hear what is about to
-        // go on the sign, with the player's state swapped in, and may rewrite
-        // or refuse it.
+        // Everything vanilla checks has passed: what is about to go on the
+        // sign is reported, with the player's state swapped in.
         if let Some((uuid, name, dimension)) = host
             .hub
             .guest(conn)

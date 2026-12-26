@@ -82,7 +82,7 @@ impl Game<'_> {
                 }
             }
             None if &*facts.get(state).name == "minecraft:water" => (p, count * 3, 3.0, 1.0, false),
-            // A mod block the level answered bone meal for: the port knows no
+            // A block the level answered bone meal for: the port knows no
             // `BonemealableBlock.Type` for it, and vanilla's `GROWER` is the
             // one a block growing itself has, so the sparks stay inside it
             // rather than spreading over its neighbours.

@@ -7,7 +7,7 @@ use horizon_client_core::potions;
 #[derive(Clone, Debug, PartialEq)]
 pub struct EffectInstance {
     /// Effect id: vanilla's without namespace (`speed`, `poison`, ...), a
-    /// content mod's `<ns>:<path>`.
+    /// non-vanilla `<ns>:<path>`.
     pub id: &'static str,
     /// Remaining ticks; -1 is infinite.
     pub duration: i32,
@@ -236,7 +236,7 @@ impl PlayerEffects {
     }
     /// `LivingEntity.tickEffects` (server part) with the omens' effect ticks:
     /// `omen` answers `BadOmenMobEffect` (every tick), `RaidOmenMobEffect`
-    /// (on its last tick) and a content mod's effect (every tick, with the
+    /// (on its last tick) and a non-vanilla effect (every tick, with the
     /// tick count `shouldApplyEffectTickThisTick` takes); `absorption_empty`
     /// is `AbsorptionMobEffect`'s answer: the effect ends once the
     /// absorption is used up. Returns the actions to apply, in order, and
@@ -537,7 +537,7 @@ mod tests {
         assert_eq!(fx.get("speed").unwrap().duration, 49);
         assert_eq!(fx.get("raid_omen").unwrap().amplifier, 1);
     }
-    /// The only test here that registers mod effects (once per process).
+    /// The only test here that registers extra effects (once per process).
     #[test]
     fn a_mod_effect_saves_under_its_namespace() {
         potions::register_mod_effects([(
@@ -554,14 +554,14 @@ mod tests {
         let saved = fx.saved();
         assert_eq!(saved, [("ruby:glow".to_owned(), 600, 1, false, true)]);
         assert_eq!(PlayerEffects::from_saved(&saved).list, fx.list);
-        // Without its mod the saved effect is dropped, as an unknown id is.
+        // A saved effect with no registered id is dropped.
         assert!(
             PlayerEffects::from_saved(&[("gone:glow".into(), 600, 1, false, true)])
                 .list
                 .is_empty()
         );
     }
-    /// A content mod's effect answers each tick before it counts down (an
+    /// A non-vanilla effect answers each tick before it counts down (an
     /// infinite one with the tick count), and goes at once on Remove.
     #[test]
     fn a_mod_effect_answers_before_it_counts_down() {

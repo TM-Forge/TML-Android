@@ -274,8 +274,8 @@ impl Game<'_> {
         }
         best
     }
-    /// `Painting.hurtServer` -> kill and `dropItem`. False when a mod kept it
-    /// (`native_hanging_break`): it stays at `index`.
+    /// `Painting.hurtServer` -> kill and `dropItem`. False when it is kept: it
+    /// stays at `index`.
     pub(super) fn break_painting(&mut self, index: usize, by_player: bool) -> bool {
         let pos = self.paintings[index].pos;
         if self.hanging_break_cancelled("minecraft:painting", pos, by_player) {

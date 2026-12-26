@@ -127,7 +127,7 @@ impl StateFacts {
     pub fn has_class(&self, name: &str) -> bool {
         self.classes.iter().any(|c| &**c == name)
     }
-    /// A `SignBlock`'s form, by class: a mod's sign has its template's,
+    /// A `SignBlock`'s form, by class: a non-vanilla sign has its template's,
     /// whatever its name.
     pub fn sign_form(&self) -> Option<SignForm> {
         self.has_class("SignBlock").then(|| SignForm {
@@ -261,7 +261,7 @@ impl BlockFacts {
     }
 
     /// Load both tables from one resource root, sharing each JSON decode.
-    /// No data is cached across calls: changes to prepared packs or mods are read again.
+    /// No data is cached across calls: changes to prepared packs are read again.
     pub fn load_pair(root: &Path, registry: &BlockRegistry) -> Result<(Self, Behaviours)> {
         let behaviours: Value = serde_json::from_reader(BufReader::new(File::open(
             root.join("block-behaviours.json"),

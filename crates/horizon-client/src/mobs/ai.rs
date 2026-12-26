@@ -2643,7 +2643,7 @@ fn flower_contact_effects(m: &mut Mob, w: &MobWorld) {
 }
 
 /// MobEffect ticking for the effects mobs receive (poison, wither,
-/// regeneration), and a content mod's on a server.
+/// regeneration), and non-vanilla effects on a server.
 fn tick_effects(m: &mut Mob, mods: Option<&dyn super::ModEffectTicks>) {
     let mut effects = std::mem::take(&mut m.extra.effects);
     for (effect, ticks, amp) in &mut effects {

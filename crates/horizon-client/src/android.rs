@@ -404,7 +404,7 @@ fn game_folder(private: &Path, notes: &mut Vec<String>) -> PathBuf {
             }
         }
     }
-    // TML ships without mods, and keeps no old copies of a folder it moved: both are only
+    // TML keeps no old copies of a folder it moved, nor old extra-folder copies: they are only
     // space the player asked to get back.
     let _ = std::fs::remove_dir_all(private.join("moved-to-shared"));
     for base in [private, shared] {
@@ -1321,7 +1321,7 @@ static STARTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::n
 /// the desktop binary starts it (`entry::start`), and the activity's end.
 pub fn main(app: AndroidApp) {
     // winit's event loop is made once a process. Android can start a new activity in a process
-    // the game is ending (a restart into a world with other mods did: "EventLoop can't be
+    // the game is ending (an activity restart in the same process did: "EventLoop can't be
     // recreated", reported as a crash): end it at once, and the activity's next start is fresh.
     if STARTED.swap(true, std::sync::atomic::Ordering::SeqCst) {
         logcat(

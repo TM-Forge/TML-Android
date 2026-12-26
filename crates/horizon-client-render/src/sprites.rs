@@ -87,7 +87,7 @@ pub struct Sprites {
     pub normals: Vec<u8>,
     pub specular: Vec<u8>,
     pub pbr_size: u32,
-    /// Still textures by their pixels, their LabPBR maps and mip settings: mods copy vanilla's
+    /// Still textures by their pixels, their LabPBR maps and mip settings: packs copy vanilla's
     /// textures under their own names, and one layer serves them all (the GPU's array may
     /// hold as few as 2048).
     still: std::collections::HashMap<(Vec<u8>, u64, u32, [u32; 2], [bool; 4]), u32>,

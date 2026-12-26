@@ -594,7 +594,7 @@ impl Game<'_> {
         if held.is_none() && current.is_none() {
             return false;
         }
-        // A server's mods hear the swap before it happens, and may stop it.
+        // The swap is reported before it happens, and may be stopped.
         // A stack of several on an occupied slot goes nowhere (below).
         let moves = held
             .as_ref()

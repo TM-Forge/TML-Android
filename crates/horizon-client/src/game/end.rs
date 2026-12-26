@@ -1462,7 +1462,7 @@ impl Game<'_> {
                 self.persist_raw(id),
             );
             // A gateway keeps the item in its level (teleportSameDimension
-            // moves it): it doesn't leave, so no native_entity_leave_level.
+            // moves it): it doesn't leave.
             self.dropped.remove(i);
             self.detach_entity(id);
             tag

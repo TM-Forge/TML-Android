@@ -22,7 +22,7 @@ impl Game<'_> {
     fn extras_now(&self) -> f64 {
         self.started.elapsed().as_secs_f64()
     }
-    /// Mouse buttons while playing, for mods' clicks.
+    /// Mouse buttons while playing, for click tracking.
     pub(super) fn extras_mouse(&mut self, button: MouseButton, pressed: bool) {
         let i = match button {
             MouseButton::Left => 0,
@@ -30,7 +30,7 @@ impl Game<'_> {
             _ => return,
         };
         self.extras.mouse[i] = pressed;
-        // For mods (`input.clicks-per-second`, `native_clicks`).
+        // For the click statistics (`input.clicks-per-second`).
         if pressed {
             let now = self.extras_now();
             self.extras.cps[i].click(now);
@@ -47,7 +47,7 @@ impl Game<'_> {
         let now = self.extras_now();
         self.extras.fps.record(now, elapsed.as_secs_f32() * 1000.0);
     }
-    /// The frame counter for mods: fps, min, 1% low.
+    /// The frame counter: fps, min, 1% low.
     pub(super) fn frame_reading(&self) -> (u32, u32, u32) {
         let r = self.extras.fps.reading();
         (r.fps, r.min, r.low)

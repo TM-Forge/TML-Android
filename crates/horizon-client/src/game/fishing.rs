@@ -160,7 +160,7 @@ impl Game<'_> {
         if &*stack.item != "minecraft:fishing_rod" {
             return false;
         }
-        // The mods hear a server player's cast or reel-in first.
+        // A server player's cast or reel-in is reported first.
         if self.player.is_some()
             && let (Some(uuid), Some(name)) = (self.lan_acting_uuid, self.lan_acting_name.clone())
         {
@@ -516,7 +516,7 @@ impl Game<'_> {
                     }
                 }
             } else {
-                // The mods hear a server player's fish bite, and may call it
+                // A server player's fish bite is reported, and may be called
                 // off: the wait starts over.
                 if let (Some(uuid), Some(name)) =
                     (self.lan_acting_uuid, self.lan_acting_name.clone())

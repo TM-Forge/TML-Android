@@ -3518,7 +3518,7 @@ fn farmland_around(m: &Mob, w: &MobWorld) -> Vec<[i32; 3]> {
     }
     valid
 }
-/// Farmland subclasses include mod templates.
+/// Farmland subclasses include carried templates.
 fn farmland(w: &MobWorld, p: [i32; 3]) -> bool {
     w.facts
         .get(w.world.block(p[0], p[1], p[2]))

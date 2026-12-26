@@ -680,12 +680,12 @@ impl<L: LevelAccess + ?Sized> Sim<'_, L> {
         }
     }
 
-    /// `BlockState.hasAnalogOutputSignal`, as the level answers it (a mod's block).
+    /// `BlockState.hasAnalogOutputSignal`, as the level answers it.
     pub(crate) fn has_analog_output(&self, state: BlockStateId) -> bool {
         let vanilla = self.b.has_flag(state, state_flags::ANALOG_OUTPUT);
         self.level.adjust_has_analog_output(state, vanilla)
     }
-    /// `BlockState.getAnalogOutputSignal`, as the level answers it (a mod's block), 0 to 15.
+    /// `BlockState.getAnalogOutputSignal`, as the level answers it, 0 to 15.
     pub(crate) fn analog_output(
         &self,
         state: BlockStateId,

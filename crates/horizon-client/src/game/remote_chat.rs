@@ -290,11 +290,11 @@ impl Game<'_> {
     }
 
     /// ClientPacketListener.sendUnattendedCommand: a command the player
-    /// didn't type (a clicked chat line, a dialog's button, a mod's command)
+    /// didn't type (a clicked chat line, a dialog's button)
     /// goes unsigned when `verify_command` has no issue with it. Any other
     /// asks first, and one with a message argument is never sent from here:
     /// the player can only send it themselves, from the chat box. So neither
-    /// a server nor a mod can have the player sign a message they never saw.
+    /// a server can have the player sign a message they never saw.
     pub(super) fn send_unattended_command(&mut self, command: &str) {
         let command = command.trim();
         let command = command.strip_prefix('/').unwrap_or(command);

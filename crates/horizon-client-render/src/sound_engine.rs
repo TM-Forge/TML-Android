@@ -68,8 +68,7 @@ pub enum Ticking {
     /// `RidingEntitySoundInstance` for the player riding a happy ghast
     /// (`underwater_sound` false) or a nautilus (true).
     RidingEntity { entity: u32, underwater_sound: bool },
-    /// A native mod's music layer (`MusicLayers`), whose volume its owner
-    /// sets each tick.
+    /// A music layer (`MusicLayers`), whose volume its owner sets each tick.
     MusicLayer,
 }
 /// What a minecart's sound instances read about it.
@@ -237,8 +236,8 @@ impl SoundInstance {
             true,
         )
     }
-    /// A native mod's music layer: a looping, unattenuated track on the music
-    /// source that starts silent (`MusicLayers` fades it in).
+    /// A music layer: a looping, unattenuated track on the music source that
+    /// starts silent (`MusicLayers` fades it in).
     pub fn for_music_layer(id: &str, random: LegacyRandom) -> Self {
         let mut s = Self::new(
             id,

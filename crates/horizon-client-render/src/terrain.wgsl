@@ -50,7 +50,7 @@ struct Globals {
 @group(0) @binding(2) var sprite_sampler: sampler;
 @group(0) @binding(3) var lightmap: texture_2d<f32>;
 @group(0) @binding(4) var lightmap_sampler: sampler;
-// Layers past the first array's SPRITE_SPLIT (2048, gfx.rs): mods' sprites.
+// Layers past the first array's SPRITE_SPLIT (2048, gfx.rs): extra sprites.
 @group(0) @binding(5) var sprites_1: texture_2d_array<f32>;
 @group(0) @binding(6) var sprites_2: texture_2d_array<f32>;
 @group(0) @binding(7) var sprites_3: texture_2d_array<f32>;

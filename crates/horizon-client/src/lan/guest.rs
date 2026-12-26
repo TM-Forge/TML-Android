@@ -181,8 +181,6 @@ pub struct Guest {
     /// It accepted a move since the last entity range checks
     /// (ServerChunkCache.move), which then check all of its pairs again.
     pub moved: bool,
-    /// The players a native mod hid from it (`Hub::hidden`) that its player
-    /// list no longer has.
     /// The client finished loading terrain (ServerboundPlayerLoadedPacket).
     pub loaded: bool,
     /// Since it joined or respawned, the client hasn't said it loaded the level
@@ -242,8 +240,6 @@ pub struct Guest {
     pub craft_result: Option<ItemStack>,
     /// The ender chest inventory (`PlayerEnderChestContainer`, 27 slots).
     pub ender_items: Vec<Option<ItemStack>>,
-    /// What a native mod's menu shows (`Slots::Native`), while one is open.
-    pub native_menu: Vec<Option<ItemStack>>,
     pub health: f32,
     /// The saved `AbsorptionAmount`, until the player's first body on the
     /// server takes it (the body holds the live amount).
@@ -300,10 +296,10 @@ pub struct Guest {
     pub death_time: u32,
     /// The join packets were sent (PlayerList.placeNewPlayer ran).
     pub placed: bool,
-    /// Root command names the mods took out of this player's command tree
-    /// (`native_player_commands_sent`); their tree is sent without them.
-    /// `Abilities.flyingSpeed`: vanilla's 0.05, unless a server mod set
-    /// another (`native_set_flying_speed`). Saved with the player.
+    /// Root command names taken out of this player's command tree; their tree
+    /// is sent without them.
+    /// `Abilities.flyingSpeed`: vanilla's 0.05, unless set to another value.
+    /// Saved with the player.
     pub flying_speed: f32,
     /// The level the player is in (`ServerPlayer.level().dimension()`): the
     /// hub's level passes only reach the players in theirs.
@@ -430,7 +426,6 @@ impl Guest {
             craft_grid: Default::default(),
             craft_result: None,
             ender_items: vec![None; 27],
-            native_menu: Vec::new(),
             health: 20.0,
             saved_absorption: None,
             food: 20,
@@ -1047,7 +1042,7 @@ fn network_stack(
             horizon_protocol::item::Component::Text(name.clone()),
         ));
     }
-    // Lore lines as loaded or as a server mod wrote them (a list of text
+    // Lore lines as loaded or as a server wrote them (a list of text
     // components), so a server menu's items can say more than their name.
     if let Some(lore_tag) = s.data().and_then(|d| d.other("minecraft:lore")) {
         let lines = match lore_tag {
@@ -1106,7 +1101,7 @@ fn network_stack(
             horizon_protocol::item::Component::Text(name.clone()),
         ));
     }
-    // The model a pack or mod picks for this stack, which the client's item model reads.
+    // The model a pack picks for this stack, which the client's item model reads.
     if let Some(model) = s
         .data()
         .and_then(|d| crate::save::text(d.other("minecraft:item_model")))
@@ -1116,7 +1111,7 @@ fn network_stack(
             horizon_protocol::item::Component::Ident(model),
         ));
     }
-    // Arbitrary NBT other mods and item models read back client-side
+    // Arbitrary NBT other sources and item models read back client-side
     // (`item_model.rs`'s `custom_data_at`), as vanilla's DataComponentPatch does.
     if let Some(tag @ horizon_world::nbt::Tag::Compound(_)) =
         s.data().and_then(|d| d.other("minecraft:custom_data"))

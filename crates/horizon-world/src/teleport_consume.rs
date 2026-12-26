@@ -26,7 +26,7 @@ pub trait TeleportConsumeWorld {
     fn is_passenger(&mut self) -> Result<bool, Self::Error>;
     fn stop_riding(&mut self) -> Result<(), Self::Error>;
     fn position(&mut self) -> Result<Vec3, Self::Error>;
-    /// TML's mods (NeoForge's `EntityTeleportEvent.ChorusFruit`): before
+    /// NeoForge's `EntityTeleportEvent.ChorusFruit`: before
     /// each attempt, after the user stopped riding. They may move `target`;
     /// false stops the effect without teleporting and without more draws.
     fn teleport_allowed(&mut self, target: &mut Vec3) -> Result<bool, Self::Error> {
@@ -135,7 +135,7 @@ mod tests {
     use std::convert::Infallible;
 
     /// A user at the origin whose every landing fails unless `lands`; it
-    /// records the targets tried and how the mods answer.
+    /// records the targets tried and the answers.
     struct Stub {
         random: LegacyRandom,
         allow: fn(&mut Vec3) -> bool,

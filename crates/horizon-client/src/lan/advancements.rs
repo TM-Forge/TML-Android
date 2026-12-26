@@ -38,7 +38,7 @@ pub struct FirstTick {
     pub granted: Vec<CriterionGrant>,
 }
 
-/// A criterion `CriteriaTriggers.TICK` newly granted, for the game to tell the mods.
+/// A criterion `CriteriaTriggers.TICK` newly granted.
 pub struct CriterionGrant {
     pub advancement: String,
     pub criterion: String,

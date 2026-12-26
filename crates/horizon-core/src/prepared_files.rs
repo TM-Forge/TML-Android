@@ -9,8 +9,8 @@
 //!
 //! A reader asks it first and falls back to the folder for what it doesn't hold
 //! (sounds, the top-level tables), and for everything when it is missing,
-//! written for another root (a resource pack's or a content mod's mirror of
-//! this one), from another preparation (its copy of `horizon-resources.json`
+//! written for another root (a resource pack's mirror of this one), from
+//! another preparation (its copy of `horizon-resources.json`
 //! differs), or damaged. `HORIZON_NO_DATA_FILE=1` turns it off.
 //!
 //! Layout, little-endian, every part 8-aligned:
@@ -488,8 +488,8 @@ mod tests {
         assert!(PreparedFiles::open(&root).unwrap().is_none(), "cut short");
 
         write(&root).unwrap();
-        // A mirror of the root (a resource pack's, a content mod's) holding a
-        // copy of its file and its horizon-resources.json.
+        // A mirror of the root (a resource pack's) holding a copy of its file and
+        // its horizon-resources.json.
         let mirror =
             std::env::temp_dir().join(format!("hz-prepared-mirror-{}", std::process::id()));
         let _ = fs::remove_dir_all(&mirror);

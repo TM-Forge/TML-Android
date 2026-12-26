@@ -10,7 +10,7 @@ use horizon_world::registry::{BlockRegistry, BlockStateId};
 use serde_json::{Value, json};
 use std::path::Path;
 
-/// The standalone models native mods asked for (`native_standalone_models`).
+/// The standalone models registered for the resource load.
 static STANDALONE: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
 
 /// Sets the models no blockstate names that every resource load bakes

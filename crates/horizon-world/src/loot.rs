@@ -331,14 +331,14 @@ fn int_bounds(v: &Value, value: i32) -> bool {
 }
 
 /// A JSON number read by an int codec (`Number.intValue`): `3.0`, which
-/// 1.21.1 mods write for rolls and counts, is 3.
+/// 1.21.1 data writes for rolls and counts, is 3.
 fn int_value(v: &Value) -> Option<i64> {
     v.as_i64().or_else(|| v.as_f64().map(|f| f as i64))
 }
 
-/// `data/<ns>/<kind>/` of every namespace, as `ns:path`: vanilla's, and in
-/// a content mods' root theirs (docs/modpacks.md), whose chests name their
-/// own loot tables.
+/// `data/<ns>/<kind>/` of every namespace, as `ns:path`: vanilla's, and
+/// another root's own namespace folders, whose chests name their own loot
+/// tables.
 /// A kind's overlay files over what the resource root provided: the top
 /// pack's file for each id replaces the rest (`SimpleJsonResourceReloadListener`
 /// sees one resource per id).
@@ -1256,8 +1256,8 @@ impl<R: RandomSource> Context<'_, R> {
             _ => stack,
         }
     }
-    /// The context a mod's own loot kinds see: drawn lazily, only when
-    /// the table has a mod's kind, so the random stays untouched without.
+    /// The context a non-vanilla loot kind sees: drawn lazily, only when
+    /// the table has a non-vanilla kind, so the random stays untouched without.
     fn run(&mut self, f: &Value, mut stack: LootStack) -> LootStack {
         let data = self.data;
         match f["type"].as_str().unwrap_or("") {
@@ -1805,7 +1805,7 @@ mod namespace_tests {
         let _ = fs::remove_dir_all(&root);
     }
 
-    /// A content mods' root: the mods' loot tables and tags load beside
+    /// Another resource root: non-vanilla loot tables and tags load beside
     /// vanilla's, under their own namespaces.
     #[test]
     fn loads_every_namespace() {
@@ -1982,7 +1982,7 @@ mod native_kinds_tests {
         assert_eq!(items[0].count, 1);
     }
 
-    /// A table without a mod's kind doesn't shift the random; one with a
+    /// A table without a non-vanilla kind doesn't shift the random; one with a
     /// kind draws exactly one `next_long`; the same seed gives the same
     /// result.
     #[test]

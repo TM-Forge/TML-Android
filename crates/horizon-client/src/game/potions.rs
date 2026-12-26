@@ -132,7 +132,8 @@ pub(super) struct PotionOwner {
     /// A player threw it: the water damage `indirectMagic` deals is theirs.
     player: bool,
 }
-/// A mob's effect ids carry the `minecraft:` namespace; a mod's has its own.
+/// A vanilla mob effect id carries the `minecraft:` namespace; other effects
+/// keep their own.
 pub(super) fn mob_effect_id(id: &str) -> Option<&'static str> {
     brewing::effect(id).map(|e| brewing::namespaced(e.id))
 }
@@ -629,7 +630,7 @@ impl Game<'_> {
         if &*stack.item != "minecraft:potion" && !ominous {
             return false;
         }
-        // the duration the use started with (32, as a mod's Start or Tick left it).
+        // The duration the use started with.
         let duration = self.use_duration;
         let ticks = ticks + 1;
         let remaining = duration.saturating_sub_unsigned(ticks).max(0);
@@ -750,7 +751,7 @@ impl Game<'_> {
                     .is_some_and(|t| t.contains(&self.mobs[i].kind.id));
                 for (effect, duration, amp) in effects {
                     let tags = &self.res.stations().enchantments.entity_tags;
-                    // A mod's `onEffectAdded` may have changed the mobs.
+                    // The mob may have left the level.
                     let Some(m) = self.mobs.iter_mut().find(|m| m.id == id) else {
                         return;
                     };
@@ -864,7 +865,7 @@ impl Game<'_> {
             }
         }
         // The omens act from inside the effect tick (BadOmenMobEffect,
-        // RaidOmenMobEffect), as a content mod's effects do.
+        // RaidOmenMobEffect).
         let absorption_empty = self
             .player
             .as_ref()
@@ -936,7 +937,7 @@ impl Game<'_> {
         self.mod_effect_added(id, None, amp, new);
         changed
     }
-    /// `LivingEntity.addEffect` for a content mod's effect: its
+    /// `LivingEntity.addEffect` for a non-vanilla effect: its
     /// `onEffectAdded` when it is new, then its `onEffectStarted`, on a
     /// server. `entity` is a mob's id, None for the player.
     pub(super) fn mod_effect_added(
@@ -951,7 +952,7 @@ impl Game<'_> {
             }
         }
     }
-    /// `MobEffectInstance.tickServer` for a content mod's effect: its
+    /// `MobEffectInstance.tickServer` for a non-vanilla effect: its
     /// `shouldApplyEffectTickThisTick`, then its `applyEffectTick`, which
     /// may end it. Whether it stays.
     fn mod_effect_tick(
@@ -1364,7 +1365,7 @@ impl Game<'_> {
                     .is_some_and(|t| t.contains(&self.mobs[i].kind.id));
                 for (id, duration, amp) in effects {
                     let tags = &world_stations!(self).enchantments.entity_tags;
-                    // A mod's `onEffectAdded` may have changed the mobs.
+                    // The mob may have left the level.
                     let Some(m) = self.mobs.iter_mut().find(|m| m.id == mob) else {
                         return;
                     };
@@ -1794,7 +1795,7 @@ impl Game<'_> {
     }
 }
 
-/// A mob's content mod effects tick in its own tick (`ai::tick_effects`).
+/// A mob's non-vanilla effects tick in its own tick (`ai::tick_effects`).
 impl horizon_client::mobs::ModEffectTicks for Game<'_> {
     fn tick_mod_effect(&self, effect: &str, mob: u32, tick_count: i32, amplifier: i32) -> bool {
         self.mod_effect_tick(effect, Some(mob as i32), tick_count, amplifier)

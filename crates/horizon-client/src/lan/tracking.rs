@@ -168,8 +168,8 @@ pub const TRACKING: &[(&str, u8, u32, bool)] = &[
     ("minecraft:zombified_piglin", 8, 3, true),
 ];
 
-/// the settings of one entity type: a content mod's type takes its
-/// template's, other unknown types the builder defaults.
+/// the settings of one entity type: a non-vanilla type takes its template's,
+/// other unknown types the builder defaults.
 pub fn settings(kind: &str) -> (u8, u32, bool) {
     let row = |kind: &str| TRACKING.binary_search_by(|row| row.0.cmp(kind)).ok();
     let row = row(kind)

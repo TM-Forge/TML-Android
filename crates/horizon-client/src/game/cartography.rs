@@ -162,7 +162,7 @@ impl Game<'_> {
                 u32::MAX,
             );
         }
-        // A native mod's own icons (`native_map_decorations`).
+        // Extra map icons over the vanilla ones.
         for d in self.mod_map_decorations(id, true) {
             let Some(s) = self.gui.atlas.sprites.get(d.sprite.as_str()).copied() else {
                 continue;

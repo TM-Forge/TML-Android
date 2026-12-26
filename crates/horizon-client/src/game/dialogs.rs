@@ -497,8 +497,8 @@ impl Game<'_> {
 
     /// The open dialog's layout, from its `LayoutCache`: the body is wrapped
     /// once per screen size, and the copy only shares each line's text, so a
-    /// frame neither wraps it again nor copies its spans (#19102). Mods hook
-    /// this, so draw, click, scroll and drag all ask it.
+    /// frame neither wraps it again nor copies its spans (#19102). Draw, click,
+    /// scroll and drag all ask it.
     fn dialog_layout(&self) -> Option<Layout> {
         let open = self.dialogs.open.as_ref()?;
         let font = &self.gui.atlas.font;

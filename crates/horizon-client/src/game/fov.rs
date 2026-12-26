@@ -148,8 +148,8 @@ impl Game<'_> {
         }
     }
     /// How many times the view is magnified by a zoom, read from the field of
-    /// view actually rendered: the spyglass (`isScoping`'s tenth), the zoom
-    /// mod (`native_zoom`) and any mod narrowing it through `native_compute_fov`.
+    /// view actually rendered: the spyglass (`isScoping`'s tenth) and any
+    /// narrowing of it.
     pub(super) fn zoom_magnification(&self, camera: [f64; 3]) -> f32 {
         let now = self.fov_degrees(1.0, camera);
         let base = self.settings.fov.clamp(1.0, 179.0);
@@ -226,8 +226,7 @@ impl Game<'_> {
             self.avatar.add_walked(dx, dz);
         }
     }
-    /// `SpyglassItem.use`: the sound, then start scoping (a mod's `Start`
-    /// may refuse that, not the sound).
+    /// `SpyglassItem.use`: the sound, then start scoping.
     pub(super) fn use_spyglass(&mut self) {
         let at = self.eye_position();
         self.audio.play("minecraft:item.spyglass.use", at, 1.0, 1.0);

@@ -161,8 +161,8 @@ pub enum HostEvent {
         name: String,
         reason: String,
     },
-    /// A guest's client started (`flying`) or stopped flying (their abilities packet), applied to
-    /// the guest already: the game tells the mods, which may refuse it.
+    /// A guest's client started (`flying`) or stopped flying (their abilities
+    /// packet), applied to the guest already.
     Flight {
         conn: u32,
         flying: bool,
@@ -173,7 +173,7 @@ pub enum HostEvent {
         line: String,
         secure: bool,
     },
-    /// A chat message a player sent (after it was broadcast), for server mods.
+    /// A chat message a player sent (after it was broadcast).
     PlayerChat {
         sender: u128,
         text: String,
@@ -217,8 +217,8 @@ pub struct Hub {
     /// The scoreboard's teams, set by the game each tick, for players'
     /// display names.
     pub teams: Vec<crate::scoreboard::Team>,
-    /// Names a server mod shows for players in chat and the Tab list
-    /// (`native_set_nickname`), by UUID. Their real name stays everywhere
+    /// Names shown for players in chat and the Tab list, by UUID. Their real
+    /// name stays everywhere
     /// else: the log, commands, the hover of the shown name.
     pub nicknames: std::collections::HashMap<u128, String>,
     last_clock: i64,
@@ -1143,7 +1143,7 @@ impl Hub {
     }
 
     /// The names of the root commands the tree `conn`'s player would get
-    /// holds (before the mods take any out), in the tree's order.
+    /// holds, in the tree's order.
     pub fn command_names(&self, conn: u32) -> Vec<String> {
         let Some(g) = self.guest(conn) else {
             return Vec::new();
@@ -2790,7 +2790,7 @@ impl Hub {
                 S::PlayerAbilities(p) => {
                     let g = &mut self.guests[i];
                     let flying = p.flags & 2 != 0 && (g.creative() || g.spectator());
-                    // The change is the game's to announce (the mods may refuse it).
+                    // The change is the game's to announce.
                     if flying != g.flying {
                         g.flying = flying;
                         events.push(HostEvent::Flight { conn, flying });
@@ -2925,7 +2925,7 @@ impl Hub {
                         let sprinting = p.action == 1;
                         let changed = self.guests[i].sprinting != sprinting;
                         self.set_sprinting(i, sprinting);
-                        // The game tells the mods of a change.
+                        // Report the change.
                         if changed {
                             events.push(HostEvent::Packet(conn, Box::new(S::PlayerCommand(p))));
                         }

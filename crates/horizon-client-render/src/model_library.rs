@@ -63,8 +63,8 @@ impl ParsedModels {
     }
     /// [`Self::block_library`], but a model that does not read takes the
     /// built-in missing model, logged, as vanilla's model discovery does
-    /// ("Missing block model"). Mods' content gets this; vanilla's resources
-    /// always read.
+    /// ("Missing block model"). Non-vanilla resources get this; vanilla's
+    /// resources always read.
     pub fn block_library_or_missing(
         &self,
         root: &Path,
@@ -198,7 +198,7 @@ mod tests {
                     .to_string()
             };
             assert_eq!(load(&direct), load(&parsed));
-            // Mods' content: vanilla's missing model instead of an error.
+            // Non-vanilla resources: vanilla's missing model instead of an error.
             let lenient = parsed.block_library_or_missing(&fixture.0, vec![name.into()])?;
             assert_eq!(
                 format!("{:?}", lenient.resolve(name)?.elements()),

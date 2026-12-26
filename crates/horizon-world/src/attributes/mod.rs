@@ -26,7 +26,7 @@ struct ModifierData {
     amount: f64,
     operation: Operation,
 }
-/// Clones retain native modifier reference identity. Reconstructing an equal
+/// Clones retain Java's modifier reference identity. Reconstructing an equal
 /// modifier creates a distinct reference for add-or-update dirty notifications.
 #[derive(Clone, Debug)]
 pub struct Modifier(Arc<ModifierData>);

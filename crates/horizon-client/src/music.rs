@@ -335,8 +335,8 @@ fn next_int(random: &mut LegacyRandom, min: i32, max: i32) -> i32 {
         random.next_int_bound(max - min + 1).unwrap_or(0) + min
     }
 }
-/// A track a native mod plays over or instead of the music
-/// (`native_music_layers`): a sound event and its volume, 0 to 1.
+/// A track played over or instead of the music: a sound event and its
+/// volume, 0 to 1.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MusicLayer {
     pub sound: String,
@@ -344,7 +344,7 @@ pub struct MusicLayer {
 }
 
 /// The layers playing: each a looping music-source instance whose volume
-/// eases toward the one its mod asks for, by [`MusicLayers::FADE`] a tick.
+/// eases toward the one asked for, by [`MusicLayers::FADE`] a tick.
 /// A layer asked for again after it faded out starts from its beginning.
 #[derive(Default)]
 pub struct MusicLayers {

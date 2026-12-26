@@ -69,7 +69,7 @@ fn y_rot(d: Direction) -> f32 {
 }
 /// `DirectionalPlaceContext.getRotation`: `get2DDataValue() * 90`, so a
 /// vertical direction (`data2d = -1`) gives -90 where `toYRot` gives 270: the
-/// same horizontal facing, but the raw value a mod's placement hook reads.
+/// same horizontal facing, as `DirectionalPlaceContext.getRotation` returns.
 fn place_rotation(d: Direction) -> f32 {
     match d {
         Direction::Up | Direction::Down => -90.0,
@@ -503,29 +503,6 @@ impl Game<'_> {
         stack.count -= 1;
         self.spawn_dispensed(pos, facing, one, 6);
         (stack.count > 0).then_some(stack)
-    }
-    /// Drop one item as DefaultDispenseItemBehavior does. For a dispenser hook:
-    /// return this remainder in its answer with `CLICK`; the caller plays the
-    /// answer's event and smoke once. A client, another dimension or an unloaded
-    /// chunk keeps the input stack unchanged. API 67.
-    #[allow(dead_code)]
-    pub(super) fn native_dispense_default(
-        &mut self,
-        dimension: &str,
-        pos: [i32; 3],
-        facing: Direction,
-        stack: ItemStack,
-    ) -> Option<ItemStack> {
-        if !(self.serving.is_some() || self.options.dedicated.is_some())
-            || dimension != self.dim.id()
-            || !self.world.chunks.contains_key(&(pos[0] >> 4, pos[2] >> 4))
-        {
-            return Some(stack);
-        }
-        if stack.count == 0 {
-            return None;
-        }
-        self.default_execute((pos[0], pos[1], pos[2]), facing, stack)
     }
     /// `new DefaultDispenseItemBehavior().dispense(..)` including its events.
     pub(super) fn dispense_default(
@@ -1336,7 +1313,7 @@ impl Game<'_> {
         if self
             .with_level(|b, level, ticks| b.fire_can_be_placed_at(level, ticks, target_pos, facing))
         {
-            if !self.native_block_ignite_allowed(target_pos, "flint_and_steel") {
+            if !self.block_ignite_allowed(target_pos, "flint_and_steel") {
                 return Ok((Some(stack), CLICK));
             }
             let fire =

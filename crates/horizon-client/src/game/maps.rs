@@ -38,8 +38,7 @@ pub(super) struct Decoration {
     pub name: Option<String>,
     pub key: Key,
 }
-/// A map as a native mod sees it when `native_map_decorations` is asked.
-// Native mods read it; nothing in TML does.
+/// A map as a decoration pass sees it.
 #[derive(Clone, Copy, Debug)]
 pub struct NativeMapInfo<'a> {
     /// The map's id (`map_<id>`).
@@ -54,12 +53,12 @@ pub struct NativeMapInfo<'a> {
     /// Whether it is drawn in an item frame, not held or on the cartography screen.
     pub in_frame: bool,
 }
-/// An icon a native mod puts on a map: the same place and pose as vanilla's
-/// decorations (`MapDecoration`).
+/// An extra icon on a map: the same place and pose as vanilla's decorations
+/// (`MapDecoration`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct NativeMapDecoration {
-    /// An atlas sprite: vanilla's `map/decorations/<name>`, or a content
-    /// mod's texture. An unknown sprite is left out.
+    /// An atlas sprite: vanilla's `map/decorations/<name>`, or a pack's
+    /// texture. An unknown sprite is left out.
     pub sprite: String,
     /// The position on the map in half map pixels, -128 (left, top) to 127.
     /// For the world position `(wx, wz)`: `(wx - center_x) / (1 << scale) * 2`,
@@ -1774,7 +1773,7 @@ impl Game<'_> {
             );
             count += 1;
         }
-        // A native mod's own icons, over the vanilla ones.
+        // Extra icons, over the vanilla ones.
         for d in self.mod_map_decorations(id, show_only_frame) {
             let Some(s) = self.gui.atlas.sprites.get(d.sprite.as_str()).copied() else {
                 continue;
@@ -1797,7 +1796,7 @@ impl Game<'_> {
             count += 1;
         }
     }
-    /// The icons `native_map_decorations` adds to map `id`, as it is drawn
+    /// The extra icons added to map `id`, as it is drawn
     /// (`frame`: in an item frame or on a screen, which show only what
     /// `shown_on_frame` allows).
     pub(super) fn mod_map_decorations(&self, id: i32, frame: bool) -> Vec<NativeMapDecoration> {

@@ -542,8 +542,8 @@ impl BlockStateProvider {
     }
 }
 
-/// Blocks a bound block tag may list (8,192 before content mods, vanilla's
-/// tags fit well within it): content mods' blocks join the shared tags
+/// Blocks a bound block tag may list (8,192 before the cap was raised,
+/// vanilla's tags fit well within it): blocks join the shared tags
 /// (`mineable/pickaxe` takes every stone block of a pack).
 pub(crate) const MAX_TAG_BLOCKS: usize = 1 << 20;
 

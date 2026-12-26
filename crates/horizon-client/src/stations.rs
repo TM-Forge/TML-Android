@@ -33,7 +33,8 @@ pub struct StationData {
 /// accepts, and the stonecutter's single-input choices.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ServerPropertySets {
-    /// Property-set id (`minecraft:furnace_input`, a mod's own) and its items.
+    /// Property-set id (`minecraft:furnace_input`, or another namespace's) and
+    /// its items.
     pub properties: std::collections::HashMap<String, Vec<i32>>,
     /// The stonecutter's single-input choices, in the server's recipe order.
     pub stonecutter: Vec<(
@@ -517,11 +518,11 @@ fn ingredient(v: &Value, items: &Items) -> Ingredient {
 }
 impl StationRecipes {
     pub fn load(root: &Path, items: &Items, overlay: &PackOverlay) -> Self {
-        // Vanilla's recipes, then the content mods' (docs/modpacks.md).
+        // Vanilla's recipes, then other namespaces'.
         let mut files = Vec::new();
         let namespaces = std::iter::once("minecraft".to_owned());
         // NeoForge's load conditions: a file whose don't hold is silently
-        // absent (`mod_loaded` asks which mods' data is in this root).
+        // absent (`mod_loaded` asks which namespaces' data is in this root).
         let mods: Vec<String> = vec!["minecraft".to_owned()];
         let conditions_hold = |v: &Value| {
             horizon_world::conditions::conditions_hold(v, &|id: &str| mods.iter().any(|m| m == id))

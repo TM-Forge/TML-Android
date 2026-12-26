@@ -222,8 +222,7 @@ pub(super) struct Spill {
     /// Block entities the behaviour removed, for the game's own follow-ups
     /// (open screens, playing songs).
     pub(super) removed: Vec<([i32; 3], BlockEntity)>,
-    /// Runs of `spawns` a player's use popped (a picked berry bush), for the
-    /// mods' `native_loot_drops`.
+    /// Runs of `spawns` a player's use popped (a picked berry bush).
     pub(super) used: Vec<UsedDrops>,
 }
 
@@ -663,7 +662,7 @@ impl GameLevel<'_> {
         }
         true
     }
-    /// `Containers.dropContents` for a mod block entity that left the world
+    /// `Containers.dropContents` for a block entity that left the world
     /// during its own tick (the block broke itself): what it held spills as
     /// vanilla's `preRemoveSideEffects` would, instead of vanishing with it.
     pub(super) fn drop_lost_contents(&mut self, pos: BlockPos, items: Vec<Option<ItemStack>>) {

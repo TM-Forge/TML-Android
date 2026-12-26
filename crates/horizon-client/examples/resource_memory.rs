@@ -1,9 +1,9 @@
 //! Resident memory of each resource loader, in the game's start order: what a
-//! larger registry (content mods, docs/modpacks.md) costs, loader by loader.
+//! larger registry costs, loader by loader.
 //!
 //! resource_memory RESOURCES
 //!
-//! RESOURCES is a prepared root or a content-mod root (`.horizon-cache/mod-content`).
+//! RESOURCES is a prepared root or another resource root.
 //! Prints, after each step, the live heap (a counting allocator: what the
 //! step keeps), the heap's peak during the step (what it parsed on the way)
 //! and the process RSS (what the allocator holds on to). On macOS it ends

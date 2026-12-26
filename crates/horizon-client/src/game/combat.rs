@@ -162,9 +162,9 @@ impl CombatTracker {
         let marks = (self.pending.len(), self.pending_direct.len());
         self.noted_since.get_or_insert(marks);
     }
-    /// The player's hurt is over: when a native mod canceled it, the
-    /// attackers noted for it go, as no combat entry takes them and the next
-    /// hit of the same damage type must not be credited to them.
+    /// The player's hurt is over: when it was canceled, the attackers noted
+    /// for it go, as no combat entry takes them and the next hit of the same
+    /// damage type must not be credited to them.
     pub(super) fn forget_noted(&mut self, canceled: bool) {
         if let Some((attackers, directs)) = self.noted_since.take()
             && canceled

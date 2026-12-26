@@ -148,7 +148,7 @@ fn blast_direction(center: [f64; 3], origin: [f64; 3]) -> [f64; 3] {
     }
 }
 
-/// The blast as `native_explosion_knockback` tells it: its centre and the
+/// The blast as told: its centre and the
 /// blocks it is about to break.
 struct ExplosionHookContext<'a> {
     center: [f64; 3],
@@ -797,7 +797,7 @@ impl Game<'_> {
             // centre of its box.
             let (lo, hi) = self.paintings[i].bounds();
             let at = [0, 1, 2].map(|k| (lo[k] + hi[k]) / 2.0);
-            // A painting a mod keeps stays at `i`.
+            // A painting that is kept stays at `i`.
             if !(blast_reaches(center, diameter, at) && self.break_painting(i, false)) {
                 i += 1;
             }

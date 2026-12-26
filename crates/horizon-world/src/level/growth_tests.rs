@@ -268,7 +268,7 @@ fn bone_meal_on_a_client_succeeds_only_where_its_level_can_tell() {
     // The server's growCrop takes the sapling.
     assert!(w.bone_meal(BlockPos::new(0, 64, 0)));
 }
-/// A mod block answers vanilla's three `BonemealableBlock` questions itself,
+/// A block override answers vanilla's three `BonemealableBlock` questions itself,
 /// ahead of the `BonemealableBlock` its template would give it, and the meal
 /// is used up with the growth particles and sound as vanilla's are.
 #[test]
@@ -360,7 +360,7 @@ fn bone_meal_answers_a_mod_blocks_three_questions() {
     };
     assert!(!b.use_bone_meal(&mut level, &mut w.ticks, pos, Direction::Up));
     assert!(level.rolls.is_empty() && level.performed.is_empty());
-    // A block whose template bonemeals (a crop) is the mod's instead: the
+    // An override whose template bonemeals (a crop) is used instead: the
     // block's own growth doesn't run.
     w.put(pos, crop);
     let mut level = ModLevel {
@@ -373,7 +373,7 @@ fn bone_meal_answers_a_mod_blocks_three_questions() {
     assert!(b.grow_crop(&mut level, &mut w.ticks, pos));
     assert_eq!(level.performed, vec![(pos, crop)]);
     assert_eq!(level.inner.block_state(pos), crop);
-    // Refused by the mod: vanilla's growCrop stops, the crop keeps its meal
+    // Refused by the override: vanilla's growCrop stops, the crop keeps its meal
     // and doesn't grow.
     let mut level = ModLevel {
         inner: &mut w.level,

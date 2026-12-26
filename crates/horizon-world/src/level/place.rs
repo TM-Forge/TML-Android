@@ -48,7 +48,7 @@ pub enum PlaceOutcome {
 }
 
 /// `BlockPlaceContext` after resolving the replaced position: what
-/// `Block.getStateForPlacement` reads, and what a mod block is handed when it
+/// `Block.getStateForPlacement` reads, and what a block is handed when it
 /// chooses the state it is placed in
 /// (`LevelAccess::before_state_for_placement`).
 #[derive(Clone, Debug)]
@@ -284,7 +284,7 @@ impl<L: LevelAccess + ?Sized> Sim<'_, L> {
     }
 
     /// `Block.getStateForPlacement(context)` for `block`, after the level's
-    /// hook (`LevelAccess::before_state_for_placement`), which a mod block
+    /// hook (`LevelAccess::before_state_for_placement`), which a block
     /// answers for itself.
     pub(crate) fn state_for_placement(
         &mut self,
@@ -297,10 +297,10 @@ impl<L: LevelAccess + ?Sized> Sim<'_, L> {
         self.level
             .before_state_for_placement(default, ctx, fluid, &mut answer);
         match answer {
-            // A mod's answer, for a state of the block being placed, as
-            // vanilla's `getStateForPlacement` returns its own `defaultBlockState`
-            // set out. Another block's answer, or an id past the state table
-            // (which would panic the server), leaves vanilla's state as it is.
+            // An answer for a state of the block being placed, as vanilla's
+            // `getStateForPlacement` returns its own `defaultBlockState` set
+            // out. Another block's answer, or an id past the state table (which
+            // would panic the server), leaves vanilla's state as it is.
             Some(Some(new))
                 if (new.0 as usize) < self.b.table.state_count() && self.b.block(new) == block =>
             {
@@ -770,8 +770,7 @@ impl<L: LevelAccess + ?Sized> Sim<'_, L> {
                 Some(self.copper_chest_least_oxidized(state, pos))
             }
             Class::ChorusPlant => Some(self.chorus_plant_with_connections(pos, default)),
-            // A content mod's connecting block (alone, PipeBlock places as
-            // Block does).
+            // A connecting block (alone, PipeBlock places as Block does).
             Class::Pipe if depth == 0 => Some(self.pipe_with_connections(pos, default)),
             Class::ConcretePowder => {
                 let replaced = self.state(pos);
@@ -1292,7 +1291,7 @@ impl<L: LevelAccess + ?Sized> Sim<'_, L> {
             None
         }
     }
-    /// A content mod's connecting block (a `PipeBlock` alone in its chain):
+    /// A connecting block (a `PipeBlock` alone in its chain):
     /// joined on each side to itself and to its `connects_to` tag.
     pub(crate) fn pipe_with_connections(&self, pos: BlockPos, state: BlockStateId) -> BlockStateId {
         let mut result = state;

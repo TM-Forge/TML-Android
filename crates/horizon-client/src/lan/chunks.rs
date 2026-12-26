@@ -420,8 +420,8 @@ impl ChunkEncoder {
         )
     }
 
-    /// The encoder with each state's sign form from its template's class: mod
-    /// signs reuse vanilla's sign block entity types.
+    /// The encoder with each state's sign form from its template's class:
+    /// non-vanilla signs reuse vanilla's sign block entity types.
     pub fn with_signs(
         states: impl IntoIterator<Item = (Arc<str>, bool, Option<crate::blocks::SignForm>)>,
         builtin: &Builtin,

@@ -1,5 +1,5 @@
 //! Processors that place blocks outside their template, carried as data from
-//! mods' Java processors (docs/modpacks.md):
+//! ported Java processors:
 //! - `horizon:pillar` and `horizon:bottom_pillar`: Repurposed Structures' and
 //!   Moog's pillar processors, which run a column of blocks from a trigger
 //!   block (or the template's bottom layer) down to the ground;
@@ -13,8 +13,8 @@
 //!   Fortresses' stair supports.
 //!
 //! Each runs while the template is processed, before its blocks are placed,
-//! and writes the world as the mods do (`ChunkAccess.setBlockState` or a
-//! chunk section). As in the mods, only blocks of the chunk being generated
+//! and writes the world as the source does (`ChunkAccess.setBlockState` or a
+//! chunk section). As in the source, only blocks of the chunk being generated
 //! write: the placement's bounding box is that chunk.
 use super::{PlaceSettings, ProcessResult, ProcessorList, ProcessorRandom, process_list};
 use crate::{
@@ -208,7 +208,7 @@ fn nested(
     }
 }
 
-/// Runs a pillar's processor list on one of its blocks, as the mods do:
+/// Runs a pillar's processor list on one of its blocks, as the source does:
 /// the block's template position is its offset from the trigger plus the
 /// piece's position, and it stands for the piece's and pivot's too.
 #[allow(clippy::too_many_arguments)]
@@ -527,7 +527,7 @@ impl CloseOffFluidSources {
 /// the world's air beside it, and liquid blocks of another fluid (flowing and
 /// still count as two), become a block drawn by weight (none drawn for a
 /// single block), so the water of its ocean mineshafts does not pour into
-/// caves. Neighbours in other chunks are written too, as the mod writes
+/// caves. Neighbours in other chunks are written too, as the source writes
 /// their sections.
 #[derive(Clone, Debug)]
 pub struct CloseOffAirSources {
@@ -643,7 +643,7 @@ impl YungRandomizer {
                 let p = e["probability"]
                     .as_f64()
                     .ok_or(DecodeError::Field("randomizer probability"))?;
-                // yungsapi:altitude, the one condition the mods' pillars use.
+                // yungsapi:altitude, the one condition the ported pillars use.
                 let (bottom, top) = match e.get("condition") {
                     None => (None, None),
                     Some(c) if c["type"] == "yungsapi:altitude" => {

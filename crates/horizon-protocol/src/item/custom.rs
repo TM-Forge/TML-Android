@@ -31,7 +31,7 @@ impl std::fmt::Display for InstallError {
 impl std::error::Error for InstallError {}
 
 /// Install sorted component names after the built-in component IDs.
-/// This is an internal transport seam, not a native-mod API.
+/// This is an internal transport seam, not an extension API.
 #[doc(hidden)]
 pub fn install(first: i32, mut names: Vec<String>) -> Result<(), InstallError> {
     if first < 0

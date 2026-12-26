@@ -155,12 +155,12 @@ impl Game<'_> {
         }
         if self.title.is_none() {
             fog.color =
-                self.native_fog_color_now(self.clock.fraction() as f32, at, fog_type, fog.color);
-            fog = self.native_fog_now(self.clock.fraction() as f32, at, fog_type, fog);
+                self.fog_color_now(self.clock.fraction() as f32, at, fog_type, fog.color);
+            fog = self.fog_now(self.clock.fraction() as f32, at, fog_type, fog);
         }
         fog
     }
-    fn native_fog_color_now(
+    fn fog_color_now(
         &self,
         partial: f32,
         camera: [f64; 3],
@@ -174,7 +174,7 @@ impl Game<'_> {
             color
         }
     }
-    fn native_fog_now(
+    fn fog_now(
         &self,
         partial: f32,
         camera: [f64; 3],

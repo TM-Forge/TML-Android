@@ -273,7 +273,7 @@ def release_keystore():
 
     The repo's `release.keystore` is what CI signs the released APKs with, so it must count as
     a release key: it did not, and every APK from the build script went out debuggable (`manifest`
-    `--debug-mode`), which Play Protect flags on a game that loads native mods."""
+    `--debug-mode`), which Play Protect flags."""
     keystore = os.environ.get("HORIZON_ANDROID_KEYSTORE")
     if keystore:
         return keystore, os.environ.get("HORIZON_ANDROID_KEY_ALIAS") or "horizon-debug"
@@ -364,8 +364,8 @@ def main():
     if args.library_only:
         return
     if not args.keep_symbols:
-        # The same library with its symbols, never shipped: CI keeps it to read crash frames. Native-mod
-        # builds (--library-only) don't need one.
+        # The same library with its symbols, never shipped: CI keeps it to read crash frames.
+        # Library-only builds (--library-only) don't need one.
         shutil.copyfile(built, out / f"lib{LIBRARY}-symbols.so")
 
     variant = "dev" if args.dev else "preview" if args.preview else None

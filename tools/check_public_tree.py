@@ -25,6 +25,17 @@ ORIGINAL_ANDROID = {
     "packaging/android/java/io/github/juanluci/starling/GameFolderProvider.java",
     # The same activity before the app was named TML, in the history.
     "packaging/android/java/dev/horizon/android/HorizonActivity.java",
+    # The same classes after the app package was renamed to com.timeandtimestudio.tml.
+    "packaging/android/java/com/timeandtimestudio/tml/StarlingActivity.java",
+    "packaging/android/java/com/timeandtimestudio/tml/GameActivity.java",
+    "packaging/android/java/com/timeandtimestudio/tml/LauncherActivity.java",
+    "packaging/android/java/com/timeandtimestudio/tml/StartupRecovery.java",
+    "packaging/android/java/com/timeandtimestudio/tml/TextMirror.java",
+    "packaging/android/java/com/timeandtimestudio/tml/UpdateProvider.java",
+    "packaging/android/java/com/timeandtimestudio/tml/WorkService.java",
+    "packaging/android/java/com/timeandtimestudio/tml/HorizonImport.java",
+    "packaging/android/java/com/timeandtimestudio/tml/GameFolder.java",
+    "packaging/android/java/com/timeandtimestudio/tml/GameFolderProvider.java",
 }
 # The prepared folder's files in one file (crates/horizon-core/src/prepared_files.rs): Mojang's data.
 PRIVATE_NAMES = {"horizon-data.bin"}
@@ -35,8 +46,10 @@ def prohibited(path):
     # Original JDK-only tools are an exact allowlist; recovered game Java stays private.
     if path in ORIGINAL_JDK_TOOLS or path in ORIGINAL_ANDROID:
         return False
-    # Original TML mod sources may also be tracked.
-    if parsed.suffix == ".java" and path.startswith(("mods/horizon/src/", "mods/horizon-lab/src/")):
+    # Original game Java sources under `mods/` may also be tracked.
+    if parsed.suffix == ".java" and path.startswith(
+        ("mods/horizon/src/", "mods/horizon-lab/src/", "crates/horizon-prepare/exporters_java/")
+    ):
         return not ("/dev/horizonlab/" in path)
     return (
         bool(parsed.parts and parsed.parts[0] in PRIVATE_ROOTS)

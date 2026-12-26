@@ -44,7 +44,7 @@ fn arrow_damage(arrow: &mut Projectile, fallback: &mut impl RandomSource) -> f32
     damage
 }
 
-/// A sound a native mod queued, sent when the host is free.
+/// A sound queued for the host to send when it is free.
 pub(super) struct NativeSound {
     pub dimension: &'static str,
     pub sound: String,
@@ -1482,8 +1482,8 @@ impl Game<'_> {
             }
         }
         let raider = horizon_client::mobs::raider::is_raider(m.species());
-        // The item drops come before the carried block and the orbs, so the
-        // mods get them all at once and they still spawn in that order.
+        // The item drops come before the carried block and the orbs, and they
+        // still spawn in that order.
         let mut stacks = Vec::new();
         let mut rest = Vec::new();
         for d in items {
@@ -3448,7 +3448,7 @@ impl Game<'_> {
         }
         // LivingEntity.hurtServer: ENTITY_HURT_PLAYER, unless it returned
         // early (invulnerable, or inside the hurt cooldown).
-        // A hit a native mod canceled records no damage (hurtServer never ran).
+        // A canceled hit records no damage (hurtServer never ran).
         self.combat.forget_noted(outcome.canceled);
         if outcome.hurt || outcome.sound {
             let source = attacker
@@ -4547,7 +4547,7 @@ impl Game<'_> {
                 self.thrown_break_event(p.id, atp);
                 self.item_burst(atp, "minecraft:snowball");
             }
-            // a mod's copy of Snowball: its damage to anything it hits.
+            // Any other thrown item: its damage to anything it hits.
             (ProjectileKind::Thrown(t), hit) => {
                 match hit {
                     Hit::Entity {
@@ -5201,7 +5201,7 @@ impl Game<'_> {
         let mut handled = true;
         let mut ignited_creeper = false;
         let mut drops: Vec<(String, u32)> = Vec::new();
-        // The shearing table rolled, for the mods (none for a mooshroom).
+        // The shearing table rolled (none for a mooshroom).
         let mut drops_table = String::new();
         let mob = (m.id, super::mob_kind(m));
         // `Sheep.shear`'s drops add a spread on top of the ItemEntity's own

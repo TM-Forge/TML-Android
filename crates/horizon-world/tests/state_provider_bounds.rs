@@ -41,7 +41,7 @@ fn bound_recursive_providers_and_registry_lists_before_sampling() {
     let branching = serde_json::json!({"if_true":{"type":"all_of","predicates":vec![serde_json::json!({"type":"true"});7]},"then":{"id":"stone"}});
     let oversized = serde_json::json!({"type":"rule_based","rules":vec![branching;8192]});
     assert!(BlockStateProvider::from_json(&oversized.to_string(), &bindings).is_err());
-    // Content mods' blocks join shared tags: the cap is 2^20 blocks.
+    // Blocks join shared tags: the cap is 2^20 blocks.
     let tags = BTreeMap::from([("horizon:large".into(), vec!["stone".into(); 8193])]);
     assert!(StateProviderBindings::new(&registry, BTreeSet::new(), &tags).is_ok());
     let tags = BTreeMap::from([(

@@ -500,8 +500,8 @@ impl Game<'_> {
         });
     }
 
-    /// Native sounds wait until the server host is available. An unknown
-    /// `minecraft:` event is dropped; a mod's goes by name (`sound_packet`).
+    /// Queued sounds wait until the server host is available. An unknown
+    /// `minecraft:` event is dropped; any other sound goes by name (`sound_packet`).
     pub(super) fn flush_native_sounds(&mut self) {
         let Some(host) = &self.lan else { return };
         for sound in std::mem::take(&mut self.creatures.lan_sounds) {

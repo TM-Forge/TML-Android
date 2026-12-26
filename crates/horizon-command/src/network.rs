@@ -6,7 +6,7 @@
 //! node the client's own vanilla tree has at the same path takes that node's
 //! argument type and suggestion provider (the parsers' suggestion lists and
 //! the custom providers are the same code on both sides); any other node
-//! (another server's or a mod's) gets the type its parser and properties
+//! (another server's) gets the type its parser and properties
 //! describe.
 use super::{ArgType, Dispatcher, Node, NodeKind, Suggests};
 use horizon_protocol::packets::play::{ARGUMENT_TYPES, ArgumentProperties, Commands};

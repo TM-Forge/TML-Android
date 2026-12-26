@@ -546,8 +546,7 @@ pub(super) struct Remote {
     /// movement speed, jump strength, gravity, step height... kept for a LocalPlayer made
     /// after the packet came, and across respawns.
     player_attributes: Vec<play::AttributeSnapshot>,
-    /// The dimension of the client level the mods heard made
-    /// (`native_client_level_load`), to be told dropped once.
+    /// The dimension of the client level loaded, to be reported dropped once.
     heard_level: Option<String>,
     /// `ClientPacketListener.levelLoadTracker`: the loading screen after a login
     /// or respawn, until the player's section is shown.
@@ -620,7 +619,7 @@ pub(super) struct Remote {
     joining_narrated: Option<Instant>,
     /// The tree the chat colours, completes and parses with: the server's
     /// (ClientboundCommandsPacket) once it has sent one, else the game's own,
-    /// plus the commands native mods own (`chat::chat_tree_for`). Rebuilt where
+    /// (`chat::chat_tree_for`). Rebuilt where
     /// that base changes, not at each keystroke.
     pub chat_tree: horizon_client::command::Dispatcher,
     /// Whether a `ClientboundCommandsPacket` has supplied the server's tree.
@@ -1121,7 +1120,7 @@ impl Game<'_> {
         self.clear_waypoints();
         self.boss_overlay.reset();
         // The chat's tree until the server sends its own, or forever when it
-        // sends none: the game's own, plus the commands native mods own.
+        // sends none: the game's own.
         let chat_tree = self.chat_tree_for(None);
         // Minecraft.services() has the keys wherever the game is played, single player's own
         // server included: its guests' chat keys are checked against them.
@@ -1789,7 +1788,7 @@ impl Game<'_> {
 
     /// True when the connected server is Time SMP's `openworld` build. The build keeps the
     /// same tab-header brand as the main one and sends no brand packet, but its command tree
-    /// installs `/queue` and drops the main server's mod commands (`/map`, `/img`, `/duel`,
+    /// installs `/queue` and drops the main server's extra commands (`/map`, `/img`, `/duel`,
     /// `/world`). Both conditions together are the hub gate.
     #[cfg(target_os = "android")]
     fn on_timesmp_openworld(&self) -> bool {
@@ -4977,8 +4976,7 @@ impl Game<'_> {
                     &p,
                     horizon_client::command::vanilla::dispatcher(),
                 );
-                // The chat's tree follows the server's now; a mod's commands
-                // go into it again (`chat_tree_for`).
+                // The chat's tree follows the server's now (`chat_tree_for`).
                 let chat_tree = self.chat_tree_for(Some(&tree));
                 if let Some(r) = self.remote.as_mut() {
                     r.chat_tree = chat_tree;
@@ -8697,7 +8695,7 @@ impl Game<'_> {
         if self.cooldowns.is_on_cooldown(&group) {
             return false;
         }
-        // a mod's item used over time starts here too, as the server starts it.
+        // An item used over time starts here too, as the server starts it.
         if self.with_hand(hand, |g| g.start_mod_use(&held)) {
             return true;
         }
@@ -8934,7 +8932,7 @@ impl Game<'_> {
     /// Whether `stack` stays in use until the button lets go (bows,
     /// crossbows, tridents, spyglasses, shields, eyes of ender, whose
     /// `getUseDuration` 0 never counts down to the end) or the server ends
-    /// it (a mod's item): its use only counts ticks here.
+    /// it: its use only counts ticks here.
     fn held_until_released(&self, stack: &ItemStack) -> bool {
         if self.mod_use(stack) {
             return true;
@@ -9011,8 +9009,8 @@ impl Game<'_> {
         // Another hotbar slot picked: LivingEntity.updatingUsingItem sees a
         // different stack in the hand. The off hand keeps its item.
         let in_hand = slot == self.selected || slot == super::shield::OFFHAND_SLOT;
-        // updatingUsingItem runs here too: a use a mod's tick ran out stays
-        // frozen until let go (RELEASE_USE_ITEM) or the server finishes it.
+        // updatingUsingItem runs here too: a use that ran out stays frozen
+        // until let go (RELEASE_USE_ITEM) or the server finishes it.
         if let Some(s) = stack.as_ref().filter(|_| in_hand)
             && !self.use_item_ticked(s, ticks)
         {
@@ -9544,7 +9542,7 @@ impl Game<'_> {
             direction: 0,
             sequence: 0,
         }));
-        // a mod's Stop may skip the item's release, and a mod's own release follows.
+        // A stopped use skips the item's release, and the server's release follows.
         let hand = self.used_hand();
         if let Some((slot, ticks)) = self.using.take()
             && let Some(hand) = hand
@@ -9710,7 +9708,7 @@ impl Game<'_> {
         self.remote_menu_clicks(&clicks);
         true
     }
-    /// [`Game::remote_menu_ops`]'s clicks by the menu's own slot ids (a mod's `slots.click`).
+    /// [`Game::remote_menu_ops`]'s clicks by the menu's own slot ids.
     pub(super) fn remote_menu_clicks(&mut self, clicks: &[(i16, i32, Input)]) {
         let (container, _) = self.remote_menu();
         // Unpredicted: nothing changed, the carried stack as it is.
@@ -10690,8 +10688,8 @@ impl horizon_world::level::LevelAccess for DryLevel<'_> {
     fn random(&mut self) -> &mut horizon_core::random::LegacyRandom {
         &mut self.random
     }
-    /// A mod's bone meal answer is read, never grown here: the preview asks
-    /// the level it stands in for, as `isValidBonemealTarget` is read on both
+    /// The preview reads whether the target can be bonemealed, never grows
+    /// it: the level it stands in for answers `isValidBonemealTarget` on both
     /// sides.
     fn is_valid_bonemeal_target(
         &self,

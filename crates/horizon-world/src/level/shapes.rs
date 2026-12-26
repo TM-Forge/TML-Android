@@ -42,7 +42,7 @@ impl<L: LevelAccess + ?Sized> Sim<'_, L> {
             neighbour,
             &mut new,
         );
-        // A mod's answer: an id past the state table would panic the server.
+        // An override's answer: an id past the state table would panic the server.
         if let Some(new) = new
             && (new.0 as usize) < self.b.table.state_count()
         {
@@ -349,8 +349,8 @@ impl<L: LevelAccess + ?Sized> Sim<'_, L> {
                     table.set_bool(state, self.direction_prop(dir), connect)
                 }
             }
-            // A content mod's connecting block; the chorus plant's PipeBlock
-            // keeps its state (vanilla's has no updateShape).
+            // A connecting block; the chorus plant's PipeBlock keeps its state
+            // (vanilla's has no updateShape).
             Class::Pipe if b.data(state).class == Class::Pipe => table.set_bool(
                 state,
                 self.direction_prop(dir),

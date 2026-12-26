@@ -193,8 +193,8 @@ fn worker_context(root: &Path) -> Arc<WorkerContext> {
     })
 }
 
-/// What native mods hear (`native_chunk_load`): a column just generated is
-/// new, one read back from the save isn't, and each arrival is told once.
+/// A column just generated is new, one read back from the save isn't, and
+/// each arrival is told once.
 #[test]
 fn a_new_column_is_told_apart_from_a_saved_one() {
     let Some(root) = resources() else {

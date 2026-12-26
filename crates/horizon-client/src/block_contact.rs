@@ -1,4 +1,4 @@
-//! Synchronous mod-block contacts from the server's simulation code.
+//! Synchronous block contacts from the server's simulation code.
 use horizon_core::position::BlockPos;
 use horizon_world::registry::BlockStateId;
 use std::{
@@ -26,7 +26,7 @@ pub enum Event<'a> {
 }
 
 pub static HOOK: OnceLock<fn(&str, Event<'_>, &mut f32)> = OnceLock::new();
-/// Whether the loaded blocks hold one outside `minecraft:` (a content mod's).
+/// Whether the loaded blocks hold one outside `minecraft:`.
 /// Without one no contact can dispatch, so the item and projectile sweeps
 /// skip their per-tick work: every item and thrown thing on a server would
 /// otherwise sweep its blocks each tick for nothing.

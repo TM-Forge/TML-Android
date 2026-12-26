@@ -85,7 +85,7 @@ pub(super) fn overlay_recipes(
 /// replaced by the flat item list the crafting copy resolves it to. The
 /// crafting copy resolves these shapes where it loads them; this copy reads
 /// the files again, and `holder_set` writes any object it meets as an empty
-/// list. A recipe that keeps an object the loader cannot parse (a mod's own
+/// list. A recipe that keeps an object the loader cannot parse (a non-vanilla
 /// ingredient kind) is left out: the server does not load it, and an empty
 /// ingredient in its place misleads the client.
 pub(super) fn network_recipes(
@@ -126,7 +126,7 @@ pub(super) fn network_recipes(
 
 /// An ingredient object's flat item list: the shape NeoForge's standard
 /// kinds resolve to, or a brewing predicate's `item`. `None`: the object is
-/// a kind the loader does not know, a mod's own.
+/// a kind the loader does not know.
 fn flat(ing: &Value, items: &horizon_client::items::Items) -> Option<Value> {
     if !ing.is_object() {
         return None;

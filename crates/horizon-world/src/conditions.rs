@@ -1,13 +1,12 @@
 //! NeoForge's load conditions (`neoforge:conditions`): a data file that has
 //! the key loads only when every condition in it holds, and is silently
-//! absent otherwise, as NeoForge's `ICondition` does. Mods' packs lean on it
-//! for cross-mod recipes — a recipe for another mod's material only makes
-//! sense to load when that mod's data is in the root.
+//! absent otherwise, as NeoForge's `ICondition` does. Pack data leans on it
+//! for cross-namespace recipes — a recipe for another namespace's material
+//! only makes sense to load when that namespace's data is in the root.
 use serde_json::Value;
 
-/// What a condition asks: whether a mod's data is loaded. Callers answer from
-/// the content root's namespaces (`content_namespaces::namespaces`), where a
-/// mod that is off leaves no namespace behind, plus `minecraft`, always.
+/// What a condition asks: whether an id's data is loaded. Callers answer from
+/// the content root's namespaces, plus `minecraft`, always.
 pub type ModLoaded<'a> = dyn Fn(&str) -> bool + 'a;
 
 /// Whether `v`'s `neoforge:conditions` all hold; a file without the key

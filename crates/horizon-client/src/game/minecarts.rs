@@ -1552,8 +1552,8 @@ impl Game<'_> {
             .collect();
         drop(teams);
         for mob in candidates {
-            // By id: a mod's mount hook may have removed mobs since the list
-            // was made, which moves the others' indices.
+            // By id: a removal since the list was made moves the others'
+            // indices.
             let Some(j) = self.mobs.iter().position(|m| m.id == mob) else {
                 continue;
             };
@@ -1562,7 +1562,7 @@ impl Game<'_> {
             let cooldown = self.mobs[j].extra.boarding_cooldown;
             let passenger = self.mobs[j].extra.mount.is_some();
             if pickup_instead_of_push(species, passenger, occupied) && !player {
-                // Entity.startRiding: a mod may cancel it (EntityMountEvent).
+                // Entity.startRiding: it may be canceled (EntityMountEvent).
                 if can_ride_cart(species, cooldown)
                     && let Some(m) = self.mobs.iter_mut().find(|m| m.id == mob)
                 {

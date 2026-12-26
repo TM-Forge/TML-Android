@@ -16,7 +16,7 @@ impl Game<'_> {
             return;
         }
         let (mut music, mut volume) = self.situational_music();
-        // A native mod's own choice of track and volume, then its layers.
+        // The music layers tick over the situational music.
         let mut layers = Vec::new();
         self.music_layers.tick(&layers, &mut self.audio);
         // Options.musicFrequency's listener: MusicManager.setMinutesBetweenSongs.

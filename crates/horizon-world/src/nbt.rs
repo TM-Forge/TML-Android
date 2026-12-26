@@ -101,9 +101,9 @@ impl Default for Limits {
 impl Limits {
     /// The prepared per-state block tables (`cached-collision.nbt`,
     /// `block-properties.nbt`, ...): trusted files with a row per block
-    /// state, which content mods' states grow past the default caps
-    /// (vanilla's 35,723 states fill about a tenth of these; ATM10's ported
-    /// mods, 193,762 states, about half).
+    /// state, which larger registries grow past the default caps (vanilla's
+    /// 35,723 states fill about a tenth of these; a ported 193,762-state
+    /// registry fills about half).
     pub fn tables() -> Self {
         Self {
             max_bytes: 1 << 30,
@@ -126,8 +126,8 @@ impl Limits {
 
     /// Structure templates (`structure/*.nbt`): vanilla reads them with
     /// `NbtAccounter.unlimitedHeap()` (TemplateSource.readStructure), and
-    /// mods ship templates past the default node cap (YUNG's Better Ocean
-    /// Monuments' start piece, 115x64x126 blocks, holds millions of tags).
+    /// a ported structure template can pass the default node cap (YUNG's Better
+    /// Ocean Monuments' start piece, 115x64x126 blocks, holds millions of tags).
     /// The byte cap stays as the only guard on the decompressed file.
     pub fn templates() -> Self {
         Self {
@@ -978,7 +978,7 @@ mod tests {
     }
     #[test]
     fn templates_read_past_the_default_node_cap() {
-        // A big mod template (YUNG's monument start) holds more tags than the
+        // A big structure template (YUNG's monument start) holds more tags than the
         // default cap; vanilla reads templates with an unlimited accounter.
         let root = NamedTag {
             name: JavaString::default(),

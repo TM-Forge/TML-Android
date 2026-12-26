@@ -2517,8 +2517,7 @@ impl Game<'_> {
                 ));
             }
         }
-        // Native mods last, once getTooltipLines has built every line; a
-        // tooltip the stack hides stays hidden.
+        // The tooltip is complete once getTooltipLines has built every line.
         if !nested && !lines.is_empty() {
         }
         lines

@@ -154,8 +154,8 @@ pub fn map_slot_sprite(slot: usize) -> Option<&'static str> {
 }
 /// The atlas slot the minimap extra draws into.
 pub const MINIMAP_SPRITE: &str = "horizon/minimap";
-/// A mod's own image (`native_mod_image`), drawn with `native_sprite`; big
-/// enough for a world map's 1024 blocks at a block a pixel.
+/// The extra image slot's sprite for a world map; big enough for 1024 blocks
+/// at a block a pixel.
 pub const MOD_IMAGE_SPRITE: &str = "horizon/modimage";
 pub const MOD_IMAGE_SIZE: u32 = 1024;
 /// Atlas slots for downloaded player skins (`skins/<sha1>`), 64x64 each.
@@ -404,8 +404,8 @@ fn atlas_sprites(root: &Path, packed: &[PackedImage]) -> (Vec<PackedImage>, Vec<
                 continue;
             }
             // A file under a walked folder is packed under its own name already:
-            // only a renamed one is new. Other namespaces' files (content mods)
-            // are never in those folders, nor are extra directories a pack adds
+            // only a renamed one is new. Other namespaces' files are never in
+            // those folders, nor are extra directories a pack adds
             // to the blocks atlas (`custom/...`).
             if let SpriteOrigin::File(texture) = &origin
                 && texture.strip_prefix("minecraft:") == Some(name.as_str())
@@ -972,17 +972,16 @@ impl HudAtlas {
     pub fn build_over(root: &Path, defaults: &Path) -> Result<Self> {
         Self::build_over_with_image(root, defaults, false)
     }
-    /// The atlas above, with a slot for a native mod's own image
-    /// (`horizon/modimage`) only when `mod_image` says a mod is loaded that
-    /// draws one: the slot costs 4 MiB of pixels, so a game without native
-    /// mods holds none of them.
+    /// The atlas above, with a slot for the extra image (`horizon/modimage`)
+    /// only when `mod_image` asks for it: the slot costs 4 MiB of pixels, so a
+    /// game without one holds none of them.
     pub fn build_over_with_image(root: &Path, defaults: &Path, mod_image: bool) -> Result<Self> {
         let mut atlas = Self::pack(root, defaults, WALKED_TEXTURE_FOLDERS, true, mod_image)?;
         atlas.text_shader = pack_text::load(root, defaults);
         Ok(atlas)
     }
     /// Empty slots written at run time: map textures (game/maps.rs), the
-    /// minimap, a native mod's own image, downloaded skins, world and pack
+    /// minimap, the extra image, downloaded skins, world and pack
     /// icons and the on-screen keyboard's text.
     fn slots(images: &mut Vec<PackedImage>, trim: (u32, u32), mod_image: bool) {
         for i in 0..MAP_SLOTS {
@@ -996,7 +995,7 @@ impl HudAtlas {
             crate::minimap::SIZE as u32,
             vec![0; crate::minimap::SIZE * crate::minimap::SIZE * 4],
         ));
-        // A mod's own image (native `mod_image`), only when a mod is loaded.
+        // The extra image, only when it is asked for.
         if mod_image {
             images.push((
                 MOD_IMAGE_SPRITE.into(),
@@ -1386,7 +1385,7 @@ impl HudAtlas {
             walk(&textures.join(folder), &mut files);
         }
         let assets = root.join("assets");
-        // A native mod's particle type names its textures `<ns>:particle/<path>`
+        // Non-vanilla particle types name their textures `<ns>:particle/<path>`
         // and needn't ship content, so every namespace's folder is packed.
         if folders.contains(&"particle")
             && let Ok(namespaces) = fs::read_dir(&assets)
@@ -1397,7 +1396,7 @@ impl HudAtlas {
                 }
             }
         }
-        // Content mods' GUI textures, for their screens: `<namespace>:gui/...`, and packs' own
+        // Non-vanilla GUI textures, for their screens: `<namespace>:gui/...`, and packs' own
         // sprites such as `starling:touch/jump` (`<namespace>:gui/sprites/<path>`). Every other
         // namespace's equipment textures too: a server pack's custom armour.
         if full && let Ok(dirs) = fs::read_dir(&assets) {
@@ -3186,7 +3185,7 @@ impl HudRenderer {
 mod tests {
     use super::*;
 
-    /// The mod image slot is paid only by a game with a native mod loaded.
+    /// The extra image slot is paid only when it is asked for.
     #[test]
     fn the_mod_image_slot_exists_only_when_a_mod_is_loaded() {
         let root = Path::new("/nonexistent/horizon-test-assets");
@@ -3827,8 +3826,8 @@ mod tests {
             assert_eq!(((r.w, r.h), r.texels(size)), (gui, texels), "{name}");
         }
     }
-    /// A content mod's GUI textures join the atlas under its namespace;
-    /// its other textures and vanilla's names stay as they were.
+    /// Non-vanilla GUI textures join the atlas under their namespace; other
+    /// textures and vanilla's names stay as they were.
     #[test]
     fn a_content_mods_gui_textures_are_sprites_under_its_namespace() {
         let root = std::env::temp_dir().join(format!("horizon-mod-gui-{}", std::process::id()));

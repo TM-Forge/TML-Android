@@ -209,8 +209,8 @@ impl Behaviours {
         let mut ticks = Ticks::default();
         let mut sim = self.sim(level, &mut ticks);
         let state = sim.state(pos);
-        // A mod block answers `isValidBonemealTarget` on both sides, so the
-        // client predicts the use with the mod's own answer.
+        // A block with an override answers `isValidBonemealTarget` on both
+        // sides, so the client predicts the use with its own answer.
         let answer = sim.level.is_valid_bonemeal_target(pos, state);
         if answer == Some(true) {
             return true;
@@ -283,7 +283,7 @@ impl<L: LevelAccess + ?Sized> Sim<'_, L> {
     /// meal is consumed even when `isBonemealSuccess` fails).
     pub(crate) fn grow_crop(&mut self, pos: BlockPos) -> bool {
         let state = self.state(pos);
-        // A mod block answers vanilla's three questions itself, ahead of the
+        // A block override answers vanilla's three questions itself, ahead of the
         // `BonemealableBlock` its template would give it; a block nothing
         // answers for keeps its own, and vanilla's is what the port runs.
         match self.level.is_valid_bonemeal_target(pos, state) {

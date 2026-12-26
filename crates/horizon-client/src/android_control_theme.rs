@@ -262,7 +262,7 @@ fn icon_hit(icon: Icon, u: f32, v: f32) -> bool {
             (v - 0.50).abs() <= half_h
         }
         Icon::Mods => {
-            // 4-lobe puzzle / clover grid mark matching the screenshot's Mods icon.
+            // 4-lobe puzzle / clover grid mark matching the screenshot's grid icon.
             let centers = [(0.33, 0.33), (0.67, 0.33), (0.33, 0.67), (0.67, 0.67)];
             let in_lobe = centers.iter().any(|&(cx, cy)| {
                 let dx = (u - cx).abs();

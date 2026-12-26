@@ -130,9 +130,8 @@ pub enum Outcome {
 }
 
 impl Screen {
-    /// The id native mods see for this screen (`NativeScreenView.id`, the
-    /// screen hooks): one per variant, a hook's contract, so it stays the
-    /// same from release to release. A new variant must add one.
+    /// The id of this screen: one per variant, stable from release to
+    /// release. A new variant must add one.
     pub fn id(&self) -> &'static str {
         match self {
             Self::List { .. } => "multiplayer",

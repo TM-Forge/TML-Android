@@ -2065,7 +2065,7 @@ mod tests {
         assert_eq!(dimension_folder(&pack, 0), "over");
         assert_eq!(dimension_folder(&pack, 2), "nested/fallback");
         assert_eq!(
-            dimension_folder_named(&pack, "mod:moon", 2),
+            dimension_folder_named(&pack, "example:moon", 2),
             "nested/fallback"
         );
         let pack = mapped("dimension.over = overworld\ndimension.../escape = *\n");

@@ -162,22 +162,6 @@ impl Game<'_> {
                 u32::MAX,
             );
         }
-        // Extra map icons over the vanilla ones.
-        for d in self.mod_map_decorations(id, true) {
-            let Some(s) = self.gui.atlas.sprites.get(d.sprite.as_str()).copied() else {
-                continue;
-            };
-            batch.quad(
-                pose_corners(
-                    super::maps::decoration_pose_at(d.x, d.y, d.rot, 0.0),
-                    x,
-                    y,
-                    scale,
-                ),
-                [[s.u0, s.v0], [s.u1, s.v0], [s.u1, s.v1], [s.u0, s.v1]],
-                u32::MAX,
-            );
-        }
     }
 }
 

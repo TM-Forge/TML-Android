@@ -268,7 +268,7 @@ mod tests {
         assert_eq!(decoded, data);
     }
     #[test]
-    fn a_mods_sign_like_name_does_not_make_it_a_sign() {
+    fn a_custom_sign_like_name_does_not_make_it_a_sign() {
         assert_eq!(sign_kind("ruby:road_sign"), None);
         assert!(crate::containers::BlockEntity::for_block("ruby:road_sign").is_none());
     }

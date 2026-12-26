@@ -107,13 +107,13 @@ mod tests {
 
     #[test]
     fn names_states_and_precedence() {
-        let text = "block.10=stone minecraft:dirt mod:thing \\\n grass_block:snowy=false\n\
+        let text = "block.10=stone minecraft:dirt example:thing \\\n grass_block:snowy=false\n\
                     block.11=grass_block\nblock.12=oak_leaves:persistent=true:distance=1,2 %leaves\n\
                     layer.translucent=glass\n";
         let ids = BlockIds::parse(&Properties::parse(text, &Macros::standard()));
         let none = |_: &str| None;
         assert_eq!(ids.id("minecraft:stone", none), Some(10));
-        assert_eq!(ids.id("mod:thing", none), Some(10));
+        assert_eq!(ids.id("example:thing", none), Some(10));
         assert_eq!(ids.id("minecraft:glass", none), None);
         let snowy = |s: &'static str| move |k: &str| (k == "snowy").then_some(s);
         // The filtered entry is the more specific one.
@@ -137,7 +137,7 @@ mod tests {
 
     #[test]
     fn entity_lines_by_name() {
-        let text = "entity.10=zombie minecraft:husk\nentity.11=zombie mod:thing\nblock.5=stone\n";
+        let text = "entity.10=zombie minecraft:husk\nentity.11=zombie example:thing\nblock.5=stone\n";
         let ids = BlockIds::parse_kind(&Properties::parse(text, &Macros::standard()), "entity");
         let plain = ids.plain();
         assert_eq!(
@@ -145,7 +145,7 @@ mod tests {
             "the first line naming it wins"
         );
         assert_eq!(plain["minecraft:husk"], 10);
-        assert_eq!(plain["mod:thing"], 11);
+        assert_eq!(plain["example:thing"], 11);
         assert!(!plain.contains_key("minecraft:stone"));
     }
 }

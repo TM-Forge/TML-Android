@@ -990,34 +990,8 @@ impl Mob {
         );
         // A block outside the landing registry falls back to the plain fall.
         if result.is_err() {
-            self.cause_fall_damage_at(
-                distance,
-                1.0,
-                events,
-                Some((w, pos)),
-                super::DamageKind::Fall,
-            );
+            self.cause_fall_damage_at(distance, 1.0, events, super::DamageKind::Fall);
         }
-    }
-    fn mod_block_fall(
-        &self,
-        contact: Option<(&MobWorld, [i32; 3])>,
-        distance: f64,
-        damage: f32,
-    ) -> f32 {
-        contact.map_or(damage, |(w, p)| {
-            crate::block_contact::fall(
-                crate::block_contact::Contact {
-                    entity: self.id as i32,
-                    kind: &self.kind.id,
-                    block: w.block_name(p[0], p[1], p[2]),
-                    state: w.world.block(p[0], p[1], p[2]),
-                    position: horizon_core::position::BlockPos::new(p[0], p[1], p[2]),
-                },
-                distance,
-                damage,
-            )
-        })
     }
     /// `LivingEntity.causeFallDamage`: a fall of `distance` blocks at `modifier`
     /// (its own landing, or a vehicle's passed on by `propagateFallToPassengers`)
@@ -1030,7 +1004,7 @@ impl Mob {
         modifier: f32,
         events: &mut Vec<MobEvent>,
     ) {
-        self.cause_fall_damage_at(distance, modifier, events, None, super::DamageKind::Fall);
+        self.cause_fall_damage_at(distance, modifier, events, super::DamageKind::Fall);
     }
     /// True when the fall hurt (`causeFallDamage`'s result).
     pub(super) fn cause_fall_damage_at(
@@ -1038,7 +1012,6 @@ impl Mob {
         distance: f64,
         modifier: f32,
         events: &mut Vec<MobEvent>,
-        contact: Option<(&MobWorld, [i32; 3])>,
         source: super::DamageKind,
     ) -> bool {
         // Breeze.causeFallDamage: a landing from higher than three blocks.
@@ -1067,12 +1040,9 @@ impl Mob {
         // AbstractHorse.causeFallDamage hurts the horse first and passes the fall
         // on to its riders only when it was hurt.
         let horse = super::equine::is_equine(self.species());
-        // `Block.fallOn` is told the fall as it was before the steps below.
-        let landed = distance;
         // Entity.causeFallDamage: nothing happens to a fall immune entity, nor
         // to those on it.
         if self.kind.flags.fall_immune {
-            self.mod_block_fall(contact, landed, 0.0);
             return false;
         }
         let power = distance + 1.0e-6 - self.kind.safe_fall_distance;
@@ -1084,7 +1054,7 @@ impl Mob {
             super::Species::Goat => damage -= 10.0,
             _ => {}
         }
-        let damage = f64::from(self.mod_block_fall(contact, landed, damage as f32));
+        let damage = f64::from(damage as f32);
         // LivingEntity.causeFallDamage lets the riders fall first.
         if !horse {
             self.fall_to_passengers(distance, modifier, events);
@@ -1841,7 +1811,6 @@ mod tests {
                 sea_level: 63,
                 items: Some(&items),
                 lid_openers: &lid_openers,
-                mod_effects: None,
                 border: None,
             };
             let kind = std::sync::Arc::new(types.types["minecraft:pig"].clone());
@@ -1953,7 +1922,6 @@ mod tests {
             sea_level: 63,
             items: Some(&items),
             lid_openers: &lid_openers,
-            mod_effects: None,
             border: None,
         };
         let kind = std::sync::Arc::new(types.types["minecraft:horse"].clone());

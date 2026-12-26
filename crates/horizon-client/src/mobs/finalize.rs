@@ -547,8 +547,8 @@ pub fn value_with(m: &Mob, a: Attr, extra: &[(f64, Op)]) -> f64 {
 fn compute(m: &Mob, a: Attr, with_transient: bool, extra: &[(f64, Op)]) -> f64 {
     let mut base = base_value(m, a);
     let empty = Vec::new();
-    let mods = m.extra.attributes.as_ref().map_or(&empty, |s| &s.modifiers);
-    let mut ops: Vec<(f64, Op)> = mods
+    let modifiers = m.extra.attributes.as_ref().map_or(&empty, |s| &s.modifiers);
+    let mut ops: Vec<(f64, Op)> = modifiers
         .iter()
         .filter(|x| x.attr == a)
         .map(|x| (x.amount, x.op))

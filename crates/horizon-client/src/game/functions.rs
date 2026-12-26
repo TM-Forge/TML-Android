@@ -1037,8 +1037,8 @@ mod tests {
             true,
             &[],
             vec![
-                ("tags/pkg:item/both".to_owned(), tag("pkg:from_mod")),
-                ("tags/pkg:item/mod_only".to_owned(), tag("pkg:only_mod")),
+                ("tags/pkg:item/both".to_owned(), tag("pkg:from_custom")),
+                ("tags/pkg:item/custom_only".to_owned(), tag("pkg:only_custom")),
             ],
         );
         // The pack's file is the path's last (`PackOverlay::top`), and its

@@ -716,10 +716,8 @@ impl RecipeIndex {
         let dir = root.join("data/minecraft/recipe");
         // NeoForge's load conditions: the book lists only what loaded; a
         // recipe gated on absent data isn't in the manager either.
-        let mods: Vec<String> = vec!["minecraft".to_owned()];
-        let conditions_hold = |v: &serde_json::Value| {
-            horizon_world::conditions::conditions_hold(v, &|id: &str| mods.iter().any(|m| m == id))
-        };
+        let conditions_hold =
+            |v: &serde_json::Value| horizon_world::conditions::conditions_hold(v);
         // The whole folder, `brewing/` under it too, in id order
         // (`SimpleJsonResourceReloadListener` walks it recursively): a
         // subfolder's recipe keeps it in its id, `minecraft:brewing/<name>`.

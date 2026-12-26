@@ -269,7 +269,7 @@ fn slot_in_group(slot: &str, group: &str) -> bool {
 }
 /// The item a recipe's `result` names. `ItemStackTemplate.CODEC` and `TransmuteResult.CODEC`
 /// read a stack's fields (`id`, `count`, `components`) or, as their alternative, a bare item id
-/// (`Item.CODEC`): `"result": {"id": "mod:item"}` and `"result": "mod:item"` are the same item.
+/// (`Item.CODEC`): `"result": {"id": "example:item"}` and `"result": "example:item"` are the same item.
 /// None for a stack without an `id` and for anything else, such as the `item` key of older
 /// versions.
 pub fn recipe_result_id(result: &Value) -> Option<&str> {
@@ -1964,7 +1964,7 @@ mod native_kinds_tests {
     fn unclaimed_kinds_fail_the_condition_and_leave_the_stack() {
         let data = table(
             "cond",
-            r#"{"pools":[{"rolls":1,"condition":{"type":"mymod:always_true"},
+            r#"{"pools":[{"rolls":1,"condition":{"type":"example:always_true"},
                 "entries":[{"type":"minecraft:item","name":"minecraft:stone"}]}]}"#,
         );
         let mut random = horizon_core::random::LegacyRandom::new(42);
@@ -1974,7 +1974,7 @@ mod native_kinds_tests {
         let data = table(
             "func",
             r#"{"pools":[{"rolls":1,"entries":[{"type":"minecraft:item","name":"minecraft:stone"}],
-                "modifier":[{"type":"mymod:duplicate","factor":2}]}]}"#,
+                "modifier":[{"type":"example:duplicate","factor":2}]}]}"#,
         );
         let mut random = horizon_core::random::LegacyRandom::new(42);
         let items = data.roll("minecraft:test", &mut random, 0.0, None, None);

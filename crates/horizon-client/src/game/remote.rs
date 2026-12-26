@@ -8695,10 +8695,6 @@ impl Game<'_> {
         if self.cooldowns.is_on_cooldown(&group) {
             return false;
         }
-        // An item used over time starts here too, as the server starts it.
-        if self.with_hand(hand, |g| g.start_mod_use(&held)) {
-            return true;
-        }
         // Item.use: Equippable.swapWithEquipmentSlot runs on this client too, so
         // the armor slot and the hand change at once (the server confirms).
         if info.equip_slot.is_some() && self.with_hand(hand, |g| g.equip_from_hand(&held)) {
@@ -8934,9 +8930,6 @@ impl Game<'_> {
     /// `getUseDuration` 0 never counts down to the end) or the server ends
     /// it: its use only counts ticks here.
     fn held_until_released(&self, stack: &ItemStack) -> bool {
-        if self.mod_use(stack) {
-            return true;
-        }
         matches!(
             &*stack.item,
             "minecraft:bow"
@@ -9051,7 +9044,7 @@ impl Game<'_> {
         // A drawn bow, a charging crossbow, a raised shield...: held until
         // the button lets go.
         if let Some(s) = stack.as_ref().filter(|s| self.held_until_released(s)) {
-            if in_hand && (self.mod_use(s) || self.blocks_attacks(s).is_some()) {
+            if in_hand && self.blocks_attacks(s).is_some() {
                 self.item_on_use_tick(s, ticks);
             }
             self.using = in_hand.then_some((slot, ticks + 1));
@@ -9555,7 +9548,6 @@ impl Game<'_> {
                 if &*stack.item == "minecraft:trident" {
                     g.release_trident(g.ticks_held(&stack, ticks));
                 }
-                g.mod_release_using(&stack, ticks);
             });
         }
     }

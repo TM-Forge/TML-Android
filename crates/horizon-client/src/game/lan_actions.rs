@@ -315,9 +315,7 @@ impl Game<'_> {
         super::dedicated::crash_fixture("guest", || {
             host.hub.guests.iter().any(|g| g.conn == conn && g.placed)
         });
-        let dimension =
-            (self.serving.is_some() || self.options.dedicated.is_some()).then_some(self.dim.id());
-        let result = horizon_client::block_contact::in_level(dimension, || f(self, host));
+        let result = f(self, host);
         self.leave_guest(host, swap);
         Some(result)
     }
@@ -3422,7 +3420,7 @@ impl Game<'_> {
             if let Some(trip) = self.server_trips.iter_mut().find(|t| t.is(conn)) {
                 trip.left = Some(left);
             } else {
-                self.tell_mods_changed_dimension(host, conn, Some(left), level);
+                self.report_changed_dimension(host, conn, Some(left), level);
             }
         }
         if away && let Err(e) = self.enter_level(Some(host), back) {
@@ -3770,12 +3768,12 @@ impl Game<'_> {
             count(self.sleeping.is_some(), self.sleep_timer);
         }
         if let Some(host) = self.lan.as_ref() {
-            // Ignored players count only once in bed.
-            for g in host.hub.guests.iter().filter(|g| {
-                g.placed
-                    && !g.spectator()
-                    && (g.bed.is_some() || !host.sleep_ignored.contains(&g.uuid))
-            }) {
+            for g in host
+                .hub
+                .guests
+                .iter()
+                .filter(|g| g.placed && !g.spectator())
+            {
                 count(g.bed.is_some(), g.sleep_timer);
             }
         }

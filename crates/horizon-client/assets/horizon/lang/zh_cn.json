@@ -32,7 +32,7 @@
   "horizon.pages.extras": "TML 附加功能",
   "horizon.pages.settings": "TML 设置",
   "horizon.pages.agent": "AI 代理",
-  "horizon.pages.settings.tooltip": "TML 自带的设置：图形、手柄、附加功能和模组。",
+  "horizon.pages.settings.tooltip": "TML 自带的设置：图形、手柄和附加功能。",
   "horizon.pages.graphics.tooltip": "简单的图形设置：每一项都标明了它的开销。",
   "horizon.pages.graphics_advanced.tooltip": "每一项图形设置，包括 TML 自带的，并标明各自的开销。",
   "horizon.pages.controller.tooltip": "手柄：按键、摇杆、振动和菜单导航。",

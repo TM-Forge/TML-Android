@@ -224,7 +224,7 @@ mod tests {
     }
 
     #[test]
-    fn the_mods_target_is_where_the_user_tries_to_land() {
+    fn the_target_override_is_where_the_user_tries_to_land() {
         let mut w = stub(
             |t| {
                 *t = Vec3::new(100.5, 70.0, -3.5);
@@ -237,7 +237,7 @@ mod tests {
     }
 
     #[test]
-    fn without_mods_all_sixteen_attempts_stay_vanillas() {
+    fn without_an_override_all_sixteen_attempts_stay_vanillas() {
         let mut w = stub(|_| true, false);
         assert_eq!(CHORUS.apply(&mut w, ()), Ok(false));
         assert_eq!((w.asked, w.tried.len()), (16, 16));

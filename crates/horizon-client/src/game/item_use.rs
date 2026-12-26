@@ -53,40 +53,6 @@ impl Game<'_> {
         };
         duration
     }
-    /// Whether `stack` is an item used over time outside vanilla's own shapes:
-    /// no `consumable`, `blocks_attacks` or kinetic weapon, and a custom use
-    /// duration above 0. Its use is its own `Item.use`.
-    pub(super) fn mod_use(&self, stack: &ItemStack) -> bool {
-        !stack.item.starts_with("minecraft:")
-            && self
-                .items()
-                .get(&stack.item)
-                .is_some_and(|i| i.consumable.is_none() && i.blocks_attacks.is_none())
-            && Kinetic::of(&stack.item).is_none()
-            && self.use_duration(stack) > 0
-    }
-    /// A right click with a `mod_use` item: `startUsingItem` (CONSUME).
-    pub(super) fn start_mod_use(&mut self, stack: &ItemStack) -> bool {
-        if !self.mod_use(stack) {
-            return false;
-        }
-        self.start_using_item();
-        true
-    }
-    /// `LivingEntity.updateUsingItem` for a `mod_use` item used `ticks` so far:
-    /// `completeUsingItem` once its duration ran out.
-    pub(super) fn tick_mod_use(&mut self, slot: usize, ticks: u32, stack: &ItemStack) {
-        self.item_on_use_tick(stack, ticks);
-        if let Some(ticks) = count_down(ticks, self.use_duration) {
-            self.using = Some((slot, ticks));
-            return;
-        }
-        let Some(info) = self.items().get(&stack.item).cloned() else {
-            self.using = None;
-            return;
-        };
-        self.complete_using_item(slot, stack, &info);
-    }
     /// `ServerPlayer.completeUsingItem` of `stack` in `slot`: the client is
     /// told, `ItemStack.finishUsingItem` (a consumable is eaten, a potion
     /// drunk, a spyglass lowered, anything else given back) with its use
@@ -153,15 +119,6 @@ impl Game<'_> {
         let remaining = ticks_left(self.use_duration, ticks);
         let hand = self.hand;
         !canceled
-    }
-    /// A non-vanilla `Item.releaseUsing` of `stack` used `ticks`: when it says
-    /// it was used, `ItemStack.releaseUsing` applies the use cooldown.
-    pub(super) fn mod_release_using(&mut self, stack: &ItemStack, ticks: u32) {
-        let mut used = false;
-        let remaining = ticks_left(self.use_duration, ticks);
-        if used {
-            self.apply_use_cooldown(stack);
-        }
     }
     /// `Player.canEat(canAlwaysEat)` for `stack`, food that is eaten only
     /// when hungry.
@@ -302,7 +259,7 @@ mod tests {
     }
 
     #[test]
-    fn a_start_below_0_refuses_the_use_and_a_mods_0_runs_out() {
+    fn a_start_below_0_refuses_the_use_and_a_custom_0_runs_out() {
         // a cancel or a time below 0 refuses it.
         assert_eq!(start_of(32, 32, true), None);
         assert_eq!(start_of(32, -1, false), None);

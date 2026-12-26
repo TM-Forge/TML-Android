@@ -2408,9 +2408,7 @@ impl Game<'_> {
             let pos = BlockPos::new(0, y, 0);
             let allowed = self.with_level(|_, level, _| {
                 let mut cancel = false;
-                if level.native_authoritative {
-                }
-                !cancel
+                                !cancel
             });
             if allowed {
                 let _ = self.level_set([0, y, 0], egg);

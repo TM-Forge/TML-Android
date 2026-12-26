@@ -165,7 +165,7 @@ pub struct StructureSet {
 
 /// `"horizon:exclusion_zone"`: no start within `chunk_count` chunks of a
 /// start of any of `sets`. With `"their_zones": false` those sets' own
-/// exclusion zones are not checked (Mo' Structures' ModStructurePlacement
+/// exclusion zones are not checked (Mo' Structures' CustomStructurePlacement
 /// tests the sets it avoids by their spread and frequency alone).
 #[derive(Debug, Clone)]
 struct Avoid {

@@ -215,7 +215,7 @@ fn layouts(folder: &Path, version: &str) -> [GameFiles; 2] {
 
 /// The launchers whose folders are looked in when none is chosen: the official launcher's
 /// (`minecraft_dir`), ATLauncher's, then the CurseForge app's `Install` folder, where it runs
-/// the official launcher (its default modding folder, `curseforge/minecraft`, is in the home
+/// the official launcher (its default game folder, `curseforge/minecraft`, is in the home
 /// folder on Windows and in Documents elsewhere). ATLauncher keeps its files in its working folder:
 /// where its Windows installer puts it, inside the macOS app, and the folders its Linux
 /// packages and Flatpak start it in.

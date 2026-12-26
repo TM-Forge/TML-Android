@@ -4321,19 +4321,19 @@ mod sheep_nbt_tests {
         let summoned = Tag::compound([
             ("id", string("minecraft:zombie")),
             ("Pos", doubles(&[0.0, 64.0, 0.0])),
-            ("DeathLootTable", string("mymod:entities/boss")),
+            ("DeathLootTable", string("example:entities/boss")),
             ("DeathLootTableSeed", Tag::Long(42)),
         ]);
         let m = mob_from_nbt(&summoned, &types, 2, None).unwrap();
         assert_eq!(
             m.extra.death_loot_table.as_deref(),
-            Some("mymod:entities/boss")
+            Some("example:entities/boss")
         );
         assert_eq!(m.extra.death_loot_seed, 42);
         let tag = mob_to_nbt(&m, [1, 2, 3, 4], None, None);
         assert_eq!(
             text(tag.get("DeathLootTable")).as_deref(),
-            Some("mymod:entities/boss")
+            Some("example:entities/boss")
         );
         assert_eq!(number(tag.get("DeathLootTableSeed")), Some(42));
         // None set: neither is written.
@@ -4454,37 +4454,6 @@ mod sheep_nbt_tests {
         assert_eq!(tag.get("description"), Some(&own));
         let back = mob_from_nbt(&tag, &types, 2, None).unwrap();
         assert_eq!(back.extra.description, D::Custom(own));
-    }
-
-    /// The only lib test that registers custom effects (once per process).
-    #[test]
-    fn a_mob_keeps_a_mod_effect() {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../.local/horizon-client")
-            .join(horizon_core::VANILLA_VERSION);
-        if !root.join("items.json").exists() {
-            return;
-        }
-        let types: HashMap<String, Arc<MobType>> = crate::mobs::MobTypes::load(&root)
-            .unwrap()
-            .types
-            .into_iter()
-            .map(|(k, v)| (k, Arc::new(v)))
-            .collect();
-        crate::brewing::register_mod_effects([(
-            "testfx:glow".to_owned(),
-            1,
-            crate::brewing::Category::Harmful,
-        )]);
-        let mut m = Mob::new(1, types["minecraft:pig"].clone(), Vec3::ZERO, 0.0);
-        m.add_effect(crate::brewing::effect("testfx:glow").unwrap().id, 200, 2);
-        let tag = mob_to_nbt(&m, [1, 2, 3, 4], None, None);
-        let Some(Tag::List(saved)) = tag.get("active_effects") else {
-            panic!("no active_effects");
-        };
-        assert_eq!(text(saved[0].get("id")).as_deref(), Some("testfx:glow"));
-        let back = mob_from_nbt(&tag, &types, 2, None).unwrap();
-        assert_eq!(back.extra.effects, [("testfx:glow", 200, 2)]);
     }
 
     #[test]
@@ -5572,11 +5541,11 @@ mod held_item_name_tests {
 }
 
 #[cfg(test)]
-mod mod_thrown_nbt_tests {
+mod custom_thrown_nbt_tests {
     use super::*;
 
     #[test]
-    fn a_mod_thrown_type_saves_its_id_and_item_and_loads_back() {
+    fn a_custom_thrown_type_saves_its_id_and_item_and_loads_back() {
         crate::projectiles::register_test_types();
         let bolt = crate::projectiles::thrown_type("ruby:bolt").unwrap();
         let mut p = Projectile::new(

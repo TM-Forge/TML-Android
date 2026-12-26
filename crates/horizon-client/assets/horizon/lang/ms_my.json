@@ -65,7 +65,7 @@
   "horizon.pages.music.other": "Musik lain",
   "horizon.pages.music.empty": "Tiada track musik: suara game tidak dimuatkan.",
   "horizon.pages.music.tooltip": "The built-in tracks, by situation: play one now, or turn any off so the game stops picking it.",
-  "horizon.pages.settings.tooltip": "Tetapan milik TML sendiri: grafik, controller, mod dan ekstra.",
+  "horizon.pages.settings.tooltip": "Tetapan milik TML sendiri: grafik, controller dan ekstra.",
   "horizon.pages.graphics.tooltip": "Grafik, secara ringkas: setiap tetapan menunjukkan kosnya.",
   "horizon.pages.graphics_advanced.tooltip": "Setiap tetapan grafik, TML's included, with what each costs.",
   "horizon.pages.controller.tooltip": "Controllers: their buttons, sticks, vibration and menu navigation.",

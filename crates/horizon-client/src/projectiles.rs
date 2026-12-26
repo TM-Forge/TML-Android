@@ -255,8 +255,6 @@ pub trait ProjectileWorld {
     /// block's surface reaches the bottom of the box (deflated by 0.001).
     fn in_water(&self, bounds: Aabb) -> bool;
     fn targets(&self) -> &[(Who, Aabb)];
-    /// Server-only block contacts along the completed movement.
-    fn block_contacts(&self, _entity: i32, _kind: &str, _from: Vec3, _to: Vec3, _bounds: Aabb) {}
     /// `Level.isEmptyBlock`.
     fn empty(&self, _p: [i32; 3]) -> bool {
         true
@@ -860,16 +858,7 @@ impl Projectile {
         self.tick_with(w, false)
     }
     fn tick_with(&mut self, w: &impl ProjectileWorld, impact: bool) -> (bool, Hit) {
-        let from = self.position;
-        let result = self.tick_inner(w, impact);
-        w.block_contacts(
-            self.id as i32,
-            self.kind.id(),
-            from,
-            self.position,
-            self.bounds(),
-        );
-        result
+        self.tick_inner(w, impact)
     }
     fn tick_inner(&mut self, w: &impl ProjectileWorld, impact: bool) -> (bool, Hit) {
         // `Entity.setOldPosAndRot` (the previous position and rotation the
@@ -1258,7 +1247,7 @@ mod tests {
         assert_eq!((p.position, p.velocity), (start, Vec3::ZERO));
     }
     #[test]
-    fn a_mod_thrown_type_flies_tick_for_tick_as_a_snowball() {
+    fn a_custom_thrown_type_flies_tick_for_tick_as_a_snowball() {
         static BOLT: ThrownType = ThrownType {
             id: "ruby:bolt",
             item: "ruby:gem",
@@ -1297,7 +1286,7 @@ mod tests {
 
     /// the registry is set once per process: every test registers the same.
     #[test]
-    fn mod_thrown_types_are_found_by_id_and_item_once_registered() {
+    fn custom_thrown_types_are_found_by_id_and_item_once_registered() {
         register_test_types();
         assert!(!register_thrown_types([(
             "ruby:late".into(),

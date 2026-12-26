@@ -114,10 +114,9 @@ impl BlockLandingWorld for MobLanding<'_, '_> {
         multiplier: f32,
         source: DamageKind,
     ) -> Result<bool, String> {
-        let contact = Some((self.w, self.pos));
         Ok(self
             .mob
-            .cause_fall_damage_at(distance, multiplier, self.events, contact, source))
+            .cause_fall_damage_at(distance, multiplier, self.events, source))
     }
     fn known_sound(&self, sound: LandingSound) -> Option<&'static str> {
         match sound {

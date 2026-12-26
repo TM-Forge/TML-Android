@@ -216,7 +216,7 @@ impl Fixture {
                 b.remove_objective(s(op, "name"));
                 json!("ok")
             }
-            "obj_mod" => {
+            "obj_custom" => {
                 let Some(o) = b.objective_mut(s(op, "name")) else {
                     return json!("missing");
                 };

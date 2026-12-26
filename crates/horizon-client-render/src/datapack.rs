@@ -890,10 +890,10 @@ mod tests {
     #[test]
     fn data_map_files_are_content_files_keyed_by_map_namespace_and_registry() {
         assert_eq!(
-            content_id("data/mymod/data_maps/item/fuel.json").as_deref(),
-            Some("data_maps/mymod:item/fuel")
+            content_id("data/example/data_maps/item/fuel.json").as_deref(),
+            Some("data_maps/example:item/fuel")
         );
-        assert_eq!(content_id("data/mymod/data_maps/item/fuel.txt"), None);
+        assert_eq!(content_id("data/example/data_maps/item/fuel.txt"), None);
     }
 
     #[test]

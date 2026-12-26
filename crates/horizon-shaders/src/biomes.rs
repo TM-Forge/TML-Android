@@ -481,10 +481,10 @@ mod tests {
         let registry = [
             "minecraft:forest",
             "minecraft:ocean",
-            "mod:glade",
+            "example:glade",
             "minecraft:soul_sand_valley",
             "minecraft:the_end",
-            "mod:marsh",
+            "example:marsh",
         ];
         let ids: Vec<i32> = registry.iter().map(|b| pack_id(b, registry)).collect();
         assert_eq!(ids, [8, 46, 67, 60, 62, 68]);

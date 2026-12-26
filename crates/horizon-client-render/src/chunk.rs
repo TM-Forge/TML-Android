@@ -147,7 +147,7 @@ impl ColumnLayout {
     }
     /// `DimensionType.MIN_Y` and `MAX_Y` as the format addresses them: 12 bits
     /// of `BlockPos` Y, less 32. The *sum* guard below is `MAX_LEVEL_TOP`
-    /// instead, because TML keeps positions as `i32` and a modded Overworld may
+    /// instead, because TML keeps positions as `i32` and a custom Overworld may
     /// declare more than the 384 vanilla needs.
     pub const LOWEST_Y: i32 = -2032;
     pub const HIGHEST_Y: i32 = 2031;

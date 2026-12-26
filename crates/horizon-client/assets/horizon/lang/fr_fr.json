@@ -34,7 +34,7 @@
   "horizon.pages.settings": "Options TML",
   "horizon.pages.agent": "Agent IA",
   "horizon.pages.split_profiles": "Qui joue ?",
-  "horizon.pages.settings.tooltip": "Les options propres à TML : graphismes, manettes, extras et mods.",
+  "horizon.pages.settings.tooltip": "Les options propres à TML : graphismes, manettes et extras.",
   "horizon.pages.graphics.tooltip": "Les graphismes, simplement : chaque réglage indique son coût.",
   "horizon.pages.graphics_advanced.tooltip": "Tous les réglages graphiques, y compris ceux d'TML, avec le coût de chacun.",
   "horizon.pages.controller.tooltip": "Les manettes : leurs boutons, leurs sticks, les vibrations et la navigation dans les menus.",

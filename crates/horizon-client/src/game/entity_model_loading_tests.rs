@@ -236,7 +236,7 @@ fn armor_equipment_loads_without_an_entity_model_document() {
 }
 
 #[test]
-fn content_mods_equipment_loads_under_its_namespace() {
+fn custom_equipment_loads_under_its_namespace() {
     let root = FixtureRoot::new();
     let equipment = root.0.join("assets/gems/equipment");
     fs::create_dir_all(&equipment).unwrap();

@@ -1374,7 +1374,7 @@ impl BlockEntityRenderer {
             .clone()
     }
     /// Non-vanilla signs, known by class where vanilla's go by name (`classify`).
-    pub fn add_mod_signs(&mut self, facts: &crate::blocks::BlockFacts, registry: &BlockRegistry) {
+    pub fn add_custom_signs(&mut self, facts: &crate::blocks::BlockFacts, registry: &BlockRegistry) {
         for (id, kind) in self.kinds.iter_mut().enumerate() {
             let state = BlockStateId(id as u32);
             if let (Some(form), Some(s)) = (facts.get(state).sign_form(), registry.state(state)) {

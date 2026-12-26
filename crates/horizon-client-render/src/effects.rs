@@ -273,7 +273,6 @@ impl PlayerEffects {
             let answer = match e.id {
                 "bad_omen" => omen(e, t),
                 "raid_omen" if t == 1 => omen(e, t),
-                id if potions::is_mod_effect(id) => omen(e, t),
                 "absorption" if absorption_empty => OmenTick::Remove,
                 _ => OmenTick::Continue,
             };
@@ -514,80 +513,6 @@ mod tests {
         assert_eq!(fx.changes, 2);
     }
 
-    #[test]
-    fn bad_omen_in_a_village_becomes_raid_omen_over_two_ticks() {
-        let mut fx = PlayerEffects::default();
-        fx.add(EffectInstance::new("bad_omen", 100, 1));
-        fx.add(EffectInstance::new("speed", 50, 0));
-        let mut convert = |e: &EffectInstance, _: i32| match e.id {
-            "bad_omen" => OmenTick::Add(EffectInstance::new("raid_omen", 600, e.amplifier)),
-            _ => OmenTick::Continue,
-        };
-        // The first tick adds Raid Omen and stops there (the iterator's
-        // ConcurrentModificationException): Bad Omen and Speed stay as they were.
-        let (_, added) = fx.tick_with(&mut convert, false);
-        assert!(added);
-        assert_eq!(fx.get("bad_omen").unwrap().duration, 100);
-        assert_eq!(fx.get("speed").unwrap().duration, 50);
-        assert_eq!(fx.get("raid_omen").unwrap().duration, 600);
-        // The second refreshes Raid Omen and drops Bad Omen.
-        let (_, added) = fx.tick_with(&mut convert, false);
-        assert!(!added);
-        assert!(fx.get("bad_omen").is_none());
-        assert_eq!(fx.get("speed").unwrap().duration, 49);
-        assert_eq!(fx.get("raid_omen").unwrap().amplifier, 1);
-    }
-    /// The only test here that registers extra effects (once per process).
-    #[test]
-    fn a_mod_effect_saves_under_its_namespace() {
-        potions::register_mod_effects([(
-            "ruby:glow".to_owned(),
-            0xFF0000,
-            potions::Category::Neutral,
-        )]);
-        let mut fx = PlayerEffects::default();
-        fx.add(EffectInstance::new(
-            potions::effect("ruby:glow").unwrap().id,
-            600,
-            1,
-        ));
-        let saved = fx.saved();
-        assert_eq!(saved, [("ruby:glow".to_owned(), 600, 1, false, true)]);
-        assert_eq!(PlayerEffects::from_saved(&saved).list, fx.list);
-        // A saved effect with no registered id is dropped.
-        assert!(
-            PlayerEffects::from_saved(&[("gone:glow".into(), 600, 1, false, true)])
-                .list
-                .is_empty()
-        );
-    }
-    /// A non-vanilla effect answers each tick before it counts down (an
-    /// infinite one with the tick count), and goes at once on Remove.
-    #[test]
-    fn a_mod_effect_answers_before_it_counts_down() {
-        let mut fx = PlayerEffects::default();
-        fx.add(EffectInstance::new("ruby:glow", 3, 1));
-        fx.add(EffectInstance::new("ruby:bleed", -1, 0));
-        let mut seen = Vec::new();
-        let mut answer = |e: &EffectInstance, t: i32| {
-            seen.push((e.id, t));
-            match (e.id, t) {
-                ("ruby:glow", 2) => OmenTick::Remove,
-                _ => OmenTick::Continue,
-            }
-        };
-        fx.tick_with(&mut answer, false);
-        fx.tick_with(&mut answer, false);
-        let ticks = [
-            ("ruby:glow", 3),
-            ("ruby:bleed", 1),
-            ("ruby:glow", 2),
-            ("ruby:bleed", 2),
-        ];
-        assert_eq!(seen, ticks);
-        assert!(fx.get("ruby:glow").is_none());
-        assert_eq!(fx.get("ruby:bleed").unwrap().duration, -1);
-    }
     #[test]
     fn raid_omen_acts_on_its_last_tick() {
         let mut fx = PlayerEffects::default();

@@ -1,7 +1,7 @@
 //! Prepares TML's resources from the player's own Minecraft Java Edition: imports the pinned
 //! client jar, libraries and version JSON from their official launcher install and the server
 //! jar they downloaded (each checked against research-lock.json), copies the game's assets and
-//! data, and runs the vanilla exporters (mods/horizon/src/test/java/dev/horizonlab/parity), which
+//! data, and runs the vanilla exporters (crates/horizon-prepare/exporters_java/dev/horizonlab/parity), which
 //! call Mojang's own code and so stay Java. The result, `.local/horizon-client/<version>` with its
 //! `horizon-resources.json` manifest, is what the game's `--resources` and the launcher read.
 //!

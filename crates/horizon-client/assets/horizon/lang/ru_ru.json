@@ -32,7 +32,7 @@
   "horizon.pages.extras": "Дополнения TML",
   "horizon.pages.settings": "Настройки TML",
   "horizon.pages.agent": "ИИ-агент",
-  "horizon.pages.settings.tooltip": "Собственные настройки TML: графика, контроллеры, дополнения и моды.",
+  "horizon.pages.settings.tooltip": "Собственные настройки TML: графика, контроллеры и дополнения.",
   "horizon.pages.graphics.tooltip": "Графика без лишнего: у каждой настройки написано, чего она стоит.",
   "horizon.pages.graphics_advanced.tooltip": "Все графические настройки, включая собственные настройки TML, и их цена.",
   "horizon.pages.controller.tooltip": "Контроллеры: кнопки, стики, вибрация и навигация по меню.",

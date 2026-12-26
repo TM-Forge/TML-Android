@@ -348,8 +348,7 @@ impl<L: LevelAccess + ?Sized> Sim<'_, L> {
             // goes with it, so a broken moving piston leaves no extended piston.
             self.destroy_moving_piston_base(pos, old);
         } else if block_changed
-            && (self.b.has_flag(old, super::data::state_flags::BLOCK_ENTITY)
-                || self.level.has_mod_block_entity(pos))
+            && self.b.has_flag(old, super::data::state_flags::BLOCK_ENTITY)
             && !self.keeps_block_entity(state, old)
         {
             // BlockEntity.preRemoveSideEffects (unless UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS)

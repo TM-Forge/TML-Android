@@ -1325,11 +1325,6 @@ impl Recipes {
     pub fn sources(root: &Path, overlay: &PackOverlay) -> Result<Vec<(String, Value)>> {
         // Vanilla's recipes by bare name, then other namespaces' as `<ns>:<name>`.
         let mut sources: Vec<(String, Vec<u8>)> = Vec::new();
-        // NeoForge's load conditions: `mod_loaded` asks which ids' data is in
-        // this root (`minecraft`, always). It asks which ids are loaded, not
-        // which namespaces they own: an id that also owns a namespace doesn't
-        // make that namespace another id.
-        let mods: Vec<String> = vec!["minecraft".to_owned()];
         for file in &crate::json_folder::read(&root.join("data/minecraft/recipe"))?.files {
             sources.push((file.name.clone(), file.bytes()?.to_vec()));
         }
@@ -1365,9 +1360,7 @@ impl Recipes {
             };
             // A file whose load conditions don't hold is silently absent,
             // as NeoForge's ICondition leaves it out of the manager.
-            if !horizon_world::conditions::conditions_hold(&v, &|id: &str| {
-                mods.iter().any(|m| m == id)
-            }) {
+            if !horizon_world::conditions::conditions_hold(&v) {
                 continue;
             }
             // The data's recipe filters, over the final set.
@@ -1890,7 +1883,7 @@ mod tests {
         let items = Items::for_tests(HashMap::new());
         let json = |s: &str| serde_json::from_str::<Value>(s).unwrap();
         assert!(
-            Ingredient::parse(&json(r#"{"type":"mymod:aspect","aspect":"fire"}"#), &items,)
+            Ingredient::parse(&json(r#"{"type":"example:aspect","aspect":"fire"}"#), &items,)
                 .is_none()
         );
         assert!(
@@ -1989,7 +1982,7 @@ mod tests {
         );
         assert!(empty.is_none());
         let unknown =
-            Ingredient::parse(&json(r#"{"type":"mymod:aspect","aspect":"fire"}"#), &items);
+            Ingredient::parse(&json(r#"{"type":"example:aspect","aspect":"fire"}"#), &items);
         assert!(unknown.is_none());
     }
 
@@ -2044,7 +2037,7 @@ mod tests {
     }
     #[test]
     fn a_recipe_result_can_be_a_bare_item_id() {
-        // `ItemStackTemplate.CODEC` falls back to `Item.CODEC`: `"result": "mod:item"` is one item.
+        // `ItemStackTemplate.CODEC` falls back to `Item.CODEC`: `"result": "example:item"` is one item.
         let result = |json: &str| recipe_result(&serde_json::from_str(json).unwrap());
         let stack = result(r#""ruby:ruby""#).unwrap();
         assert_eq!((&*stack.item, stack.count), ("ruby:ruby", 1));

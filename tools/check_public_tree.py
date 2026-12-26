@@ -46,10 +46,8 @@ def prohibited(path):
     # Original JDK-only tools are an exact allowlist; recovered game Java stays private.
     if path in ORIGINAL_JDK_TOOLS or path in ORIGINAL_ANDROID:
         return False
-    # Original game Java sources under `mods/` may also be tracked.
-    if parsed.suffix == ".java" and path.startswith(
-        ("mods/horizon/src/", "mods/horizon-lab/src/", "crates/horizon-prepare/exporters_java/")
-    ):
+    # Original game Java sources under the preparer's exporters may be tracked.
+    if parsed.suffix == ".java" and path.startswith("crates/horizon-prepare/exporters_java/"):
         return not ("/dev/horizonlab/" in path)
     return (
         bool(parsed.parts and parsed.parts[0] in PRIVATE_ROOTS)

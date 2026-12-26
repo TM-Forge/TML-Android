@@ -236,31 +236,6 @@ impl FallEvent {
     }
 }
 impl MotionWorld<'_, '_, '_> {
-    fn mod_block_fall(
-        &self,
-        state: BlockStateId,
-        position: BlockPos,
-        distance: f64,
-        damage: f32,
-    ) -> f32 {
-        let block = self
-            .assets
-            .registry
-            .state(state)
-            .map(|s| s.name.as_str())
-            .unwrap_or("minecraft:air");
-        crate::block_contact::fall(
-            crate::block_contact::Contact {
-                entity: self.player.entity_id,
-                kind: "minecraft:player",
-                block,
-                state,
-                position,
-            },
-            distance,
-            damage,
-        )
-    }
     fn fall_event(&mut self, event: FallEvent) {
         self.player.events.push(MotionEvent::Fall(event));
     }
@@ -269,14 +244,10 @@ impl MotionWorld<'_, '_, '_> {
         distance: f64,
         multiplier: f32,
         source: LandingDamage,
-        contact: Option<(BlockStateId, BlockPos, f64)>,
     ) -> Result<bool> {
         // Player.causeFallDamage exempts players with the mayfly ability,
         // including creative players who are currently walking.
         if self.player.may_fly {
-            if let Some((state, position, original_distance)) = contact {
-                self.mod_block_fall(state, position, original_distance, 0.0);
-            }
             return Ok(false);
         }
         // Record centimeters before delegating to LivingEntity.
@@ -294,7 +265,6 @@ impl MotionWorld<'_, '_, '_> {
             &mut FallCall {
                 world: self,
                 source,
-                contact,
             },
             distance,
             multiplier,
@@ -320,31 +290,10 @@ impl FallDamageWorld for MotionWorld<'_, '_, '_> {
         self.player.fall_distance = value;
     }
     fn fall_on(&mut self, state: BlockStateId, position: BlockPos, distance: f64) -> Result<()> {
-        let block = self
-            .assets
-            .registry
-            .state(state)
-            .map(|s| s.name.as_str())
-            .unwrap_or("minecraft:air");
-        let previous = self.player.block_landing.take();
-        if !block.starts_with("minecraft:") {
-            self.player.block_landing = Some((state, position, distance));
-        }
-        // Keep template landing rules (hay, honey, slime, etc.) in control.
-        let result = self
-            .resources
+        self.resources
             .landing
             .fall_on(self, state, position, LandingEntityKind::Player, distance)
-            .map_err(|e| e.to_string().into());
-        let pending = self.player.block_landing.take();
-        self.player.block_landing = previous;
-        if result.is_ok()
-            && let Some((state, position, distance)) = pending
-        {
-            // Some landing rules never call causeFallDamage.
-            self.mod_block_fall(state, position, distance, 0.0);
-        }
-        result
+            .map_err(|e| e.to_string().into())
     }
 
     fn position(&self) -> Vec3 {
@@ -477,8 +426,7 @@ impl BlockLandingWorld for MotionWorld<'_, '_, '_> {
         multiplier: f32,
         source: LandingDamage,
     ) -> Result<bool> {
-        let contact = self.player.block_landing.take();
-        self.player_fall_damage(distance, multiplier, source, contact)
+        self.player_fall_damage(distance, multiplier, source)
     }
     fn known_sound(&self, s: LandingSound) -> SceneSound {
         SceneSound::Block(s)
@@ -569,7 +517,6 @@ impl BlockLandingWorld for MotionWorld<'_, '_, '_> {
 struct FallCall<'a, 'p, 'w, 'r> {
     world: &'a mut MotionWorld<'p, 'w, 'r>,
     source: LandingDamage,
-    contact: Option<(BlockStateId, BlockPos, f64)>,
 }
 impl LivingFallWorld for FallCall<'_, '_, '_, '_> {
     type Error = Box<dyn std::error::Error>;
@@ -601,11 +548,6 @@ impl LivingFallWorld for FallCall<'_, '_, '_, '_> {
         self.world
             .player
             .attribute("minecraft:fall_damage_multiplier")
-    }
-    fn modify_fall_damage(&mut self, _distance: f64, damage: f32) -> Result<f32> {
-        Ok(self.contact.map_or(damage, |(state, position, distance)| {
-            self.world.mod_block_fall(state, position, distance, damage)
-        }))
     }
     fn fall_sound(&mut self, big: bool) -> Result<SceneSound> {
         self.world.living_fall_sound(big)

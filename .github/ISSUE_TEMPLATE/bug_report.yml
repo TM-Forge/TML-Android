@@ -41,7 +41,6 @@ body:
         - A server
         - Shader packs
         - Resource packs
-        - Mods
         - Touch controls
         - Something else
   - type: textarea

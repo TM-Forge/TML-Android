@@ -176,10 +176,6 @@ pub(super) struct LanHost {
     /// Far terrain sampled for TML clients (game/lan_far.rs); None when
     /// `horizon-lod-distance` is 0.
     pub far: Option<horizon_client::lod_net::Service>,
-    /// Commands and the level each needs, once asked.
-    pub native_commands: Option<HashMap<String, u8>>,
-    /// The players left out of the sleep count when they aren't in bed.
-    pub sleep_ignored: std::collections::HashSet<u128>,
     /// The entities the guests track, described again every tick
     /// (`lan_entities`) over last tick's states.
     pub(super) states: lan::entity::States,
@@ -1312,8 +1308,6 @@ impl Game<'_> {
             border_sent: None,
             commands: Vec::new(),
             far,
-            native_commands: None,
-            sleep_ignored: Default::default(),
             states: Default::default(),
             states_next_entity: None,
         });
@@ -2246,7 +2240,6 @@ impl Game<'_> {
         self.flush_far_terrain(&mut host);
         lan::flush_all(host.hub.guests.iter().map(|g| &g.sender));
         self.lan = Some(host);
-        self.flush_native_sounds();
         // `tick_server` resets the pass after all dimensions; outside a pass
         // the packet gate is per-tick.
         if self.level_pass.running.is_none() {
@@ -2760,7 +2753,7 @@ mod tests {
 
     /// The names matched on for a broken item's slot (a contract).
     #[test]
-    fn a_broken_items_slot_is_named_for_mods() {
+    fn a_broken_items_slot_is_named() {
         use horizon_world::player_inventory::EquipmentSlot::*;
         let named: Vec<_> = [MainHand, OffHand, Head, Chest, Legs, Feet, Body, Saddle]
             .map(equipment_slot_name)

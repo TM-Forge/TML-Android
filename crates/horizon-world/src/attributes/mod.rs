@@ -240,10 +240,10 @@ impl Instance {
     }
     pub fn add_permanent_many<O: Observer>(
         &mut self,
-        mods: impl IntoIterator<Item = Modifier>,
+        modifiers: impl IntoIterator<Item = Modifier>,
         observer: &mut O,
     ) -> Result<(), AttributeError<O::Error>> {
-        for m in mods {
+        for m in modifiers {
             self.add_permanent(m, observer)?;
         }
         Ok(())

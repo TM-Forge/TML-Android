@@ -1147,7 +1147,7 @@ impl Game<'_> {
         if self.mode == mode {
             return false;
         }
-        // A server player's change is heard by the mods first, who may keep it.
+        // A server player's change is announced first.
         if let Some(uuid) = self.lan_acting_uuid {
             let name = self.acting_player_name().to_owned();
             let mut cancel = false;
@@ -1326,7 +1326,7 @@ impl Game<'_> {
         let count = Self::int(ctx, "count").unwrap_or(1);
         let targets = self.entities(ctx, "targets", true)?;
         let max_stack = self.items().get(&id).map_or(64, |i| i.max_stack) as i32;
-        // A native mod's item can stack far past vanilla's 99: saturate rather
+        // An item can stack far past vanilla's 99: saturate rather
         // than overflow on a size near i32::MAX.
         let limit = max_stack.saturating_mul(100);
         if count > limit {
@@ -1459,7 +1459,7 @@ impl Game<'_> {
                     self.yaw = yaw;
                     self.pitch = pitch.clamp(-90.0, 90.0);
                 }
-                // A server player's teleport is told to the mods once their
+                // A server player's teleport is reported once their
                 // move is in the hub (`leave_guest`).
                 if let (Some(conn), Some(uuid), Some(name), Some(from)) = (
                     self.lan_acting,
@@ -2750,7 +2750,7 @@ impl Game<'_> {
         Ok(count)
     }
     /// Player.giveExperiencePoints including negative amounts.
-    /// The caller reports the level change to the mods.
+    /// The caller reports the level change.
     fn give_points(&mut self, amount: i32) {
         let e = &mut self.experience;
         e.progress += amount as f32 / horizon_client::entities::Experience::needed(e.level) as f32;
@@ -3778,7 +3778,7 @@ pub(super) fn block_input_matches(
             .all(|(k, v)| s.properties.get(k) == Some(v))
 }
 
-/// The names `native_difficulty_changed` hears for a change from `from` to
+/// The names reported for a difficulty change from `from` to
 /// `to`: the four difficulties of `options.difficulty.*`, the index kept in
 /// range as the command and the options keep it.
 fn difficulty_names(from: u8, to: u8) -> (&'static str, &'static str) {

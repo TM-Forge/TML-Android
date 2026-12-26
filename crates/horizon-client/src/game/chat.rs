@@ -21,7 +21,7 @@ use std::{
 
 /// The tree the chat parses and completes with: `Remote::chat_tree`, which is
 /// a server's, once it has sent one (ClientPacketListener.commands), else the
-/// game's own, plus the commands native mods own (`chat_tree_for`).
+/// game's own (`chat_tree_for`).
 pub(super) fn chat_tree(
     remote: &Option<super::remote::Remote>,
 ) -> &horizon_client::command::Dispatcher {
@@ -58,7 +58,7 @@ impl Game<'_> {
     /// The tree the chat box colours, completes and parses with for the
     /// world's connection: `base`, the tree the server sent, or the game's own
     /// before it does. Built where that base changes — once per connection —
-    /// rather than at each keystroke, and asking the mods then, not per key.
+    /// rather than at each keystroke.
     pub(super) fn chat_tree_for(
         &mut self,
         base: Option<&horizon_client::command::Dispatcher>,
@@ -285,7 +285,7 @@ fn resource_ids(root: &Path) -> Arc<ResourceIds> {
     let ids = Arc::new(ResourceIds {
         recipes: ids_under(&data.join("recipe"), "json"),
         damage_types: ids_under(&data.join("damage_type"), "json"),
-        // `/loot ... loot <id>` must find a content mod's tables too.
+        // `/loot ... loot <id>` must find every namespace's tables too.
         loot_tables: json_ids_of_every_namespace(root, "loot_table"),
         templates: templates_under(&root.join("worldgen/structure")),
         entity_types,
@@ -364,7 +364,7 @@ fn ids_under(root: &Path, extension: &str) -> Vec<String> {
 }
 
 /// The ids of the `.json` files in `data/<namespace>/<kind>` of every
-/// namespace of `root` (vanilla's and the content mods'), sorted.
+/// namespace of `root` (vanilla's and other namespaces'), sorted.
 fn json_ids_of_every_namespace(root: &Path, kind: &str) -> Vec<String> {
     let data = root.join("data");
     let mut namespaces: std::collections::BTreeSet<String> = std::fs::read_dir(&data)
@@ -390,8 +390,8 @@ fn json_ids_of_every_namespace(root: &Path, kind: &str) -> Vec<String> {
     out
 }
 
-/// The templates of every namespace folder under `root` (vanilla's and the
-/// content mods'), as `namespace:path`, sorted.
+/// The templates of every namespace folder under `root` (vanilla's and other
+/// namespaces'), as `namespace:path`, sorted.
 fn templates_under(root: &Path) -> Vec<String> {
     let Ok(namespaces) = std::fs::read_dir(root) else {
         return Vec::new();
@@ -591,7 +591,7 @@ impl Game<'_> {
             ]
             .map(String::from),
         );
-        // content mods' thrown types.
+        // Additional thrown types.
         let thrown = horizon_client::projectiles::thrown_types().iter();
         summonable.extend(thrown.map(|t| t.id.to_owned()));
         summonable.sort();
@@ -989,7 +989,7 @@ impl Game<'_> {
         }
         self.ui.chat.add_recent(&message);
         // On a server (single player's own included) the server runs it,
-        // unless a client mod owns the command.
+        // unless a client-side command owns it.
         if self.remote.is_some() {
             self.send_chat(&message);
             return;
@@ -1185,9 +1185,9 @@ impl Game<'_> {
         }
     }
     /// `Screen.clickCommandAction`: run a clicked command as the player
-    /// without adding it to the chat history. A client mod's command goes
-    /// first, as `ClientPacketListener.sendUnattendedCommand` lets client
-    /// commands take it.
+    /// without adding it to the chat history. A client-side command goes first,
+    /// as `ClientPacketListener.sendUnattendedCommand` lets client commands
+    /// take it.
     pub(super) fn click_command(&mut self, command: &str) {
         let command = command.strip_prefix('/').unwrap_or(command);
         if self.remote.is_some() {
@@ -1625,7 +1625,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    /// A content mod's loot tables are listed with vanilla's, so `/loot`
+    /// Loot tables of every namespace are listed with vanilla's, so `/loot`
     /// finds them.
     #[test]
     fn loot_tables_of_every_namespace_are_listed() {

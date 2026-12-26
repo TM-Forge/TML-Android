@@ -90,8 +90,7 @@ impl Game<'_> {
     /// leaves, and `ItemDurabilityTrigger` when some is left (`applyDamage`).
     pub(super) fn wear(&mut self, stack: &ItemStack, amount: u32) -> u32 {
         let mut loss = self.durability_loss(stack, amount);
-        // The mods hear a server player's wear once Unbreaking has had its say,
-        // and may change it or stop it.
+        // A server player's wear is reported once Unbreaking has had its say.
         if loss > 0
             && let (Some(uuid), Some(name)) = (self.lan_acting_uuid, self.lan_acting_name.clone())
         {
@@ -232,7 +231,7 @@ impl Game<'_> {
                 if !ok {
                     continue;
                 }
-                // A mod's own kind: its hook answers, after this loop (the
+                // A kind of its own: queued for after this loop (the
                 // stations borrow is held here).
                 if own {
                     hook_calls.push((id.to_string(), kind_of, e.clone(), *level));

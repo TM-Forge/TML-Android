@@ -75,8 +75,8 @@ impl ChunkFormat {
                 continue;
             }
             // A global section is as wide as the server's registry: 16 bits
-            // from a vanilla server, wider from a TML host with the same
-            // content mods. Read it at that width, then widen it to ours.
+            // from a vanilla server, wider from a TML host with more block
+            // states. Read it at that width, then widen it to ours.
             let ours = block_strategy();
             let strategy = if ours.wire_has_palette(s.states.bits) {
                 ours
@@ -90,7 +90,7 @@ impl ChunkFormat {
             if strategy.global_bits != ours.global_bits {
                 let mut values = [0u32; 4096];
                 blocks.unpack(&mut values);
-                // Ids past our registry (a host with mods we lack) read as air.
+                // Ids past our registry (a host with states we lack) read as air.
                 let limit = 1u64 << ours.global_bits;
                 for v in &mut values {
                     if u64::from(*v) >= limit {

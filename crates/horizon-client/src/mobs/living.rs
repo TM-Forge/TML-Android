@@ -1067,7 +1067,7 @@ impl Mob {
         // AbstractHorse.causeFallDamage hurts the horse first and passes the fall
         // on to its riders only when it was hurt.
         let horse = super::equine::is_equine(self.species());
-        // `Block.fallOn` is told the fall as it was before the mods' changes.
+        // `Block.fallOn` is told the fall as it was before the steps below.
         let landed = distance;
         // Entity.causeFallDamage: nothing happens to a fall immune entity, nor
         // to those on it.

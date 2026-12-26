@@ -6,7 +6,7 @@
 //! `.answer yes` or `.answer no` answers what it asks), collects the chat it is shown, leaves and
 //! writes a JSON report (position, chunks, chat lines, whether it signed its
 //! chat, whether the server kept it connected throughout). With `HORIZON_NET_QUIET` (lines
-//! split by `;`) it then sends them as one batch of a mod's quiet commands
+//! split by `;`) it then sends them as one batch of quiet commands
 //! (`horizon_protocol::quiet`, `tools/quiet_commands_e2e.py`) and waits two
 //! seconds for any chat they bring.
 use super::Game;

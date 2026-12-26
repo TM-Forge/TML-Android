@@ -1361,7 +1361,7 @@ pub struct Renderer {
 /// Every layer's mip levels, layer major (`first` is the first layer's
 /// index into `settings`), made by `MipmapGenerator`.
 /// Block sprite layers per texture array at most: the
-/// `max_texture_array_layers` of most GPUs. Mods add sprites past it into more
+/// `max_texture_array_layers` of most GPUs. Sprites past it go into more
 /// arrays (terrain.wgsl's `sprite`); a GPU with fewer layers per array gets a
 /// smaller split ([`layer_split`]).
 pub(crate) const SPRITE_SPLIT: u32 = 2048;
@@ -5298,12 +5298,6 @@ impl Renderer {
     pub fn section_count(&self) -> usize {
         self.sections.len()
     }
-    /// Whether one of TML's own packs with `[shadow]` draws, whose shadow pass takes the
-    /// frame's `shadow_only` quads.
-    pub fn native_shadow(&self) -> bool {
-        false
-    }
-
     pub fn has_section(&self, key: SectionKey) -> bool {
         self.sections.contains(key)
     }
@@ -8154,8 +8148,8 @@ impl Renderer {
             cull.bind_depth(&self.device, world_depth);
         }
         // The hand draws at the end of the world pass, after a depth reset, when nothing runs
-        // between them (a scaled world's post pass, HDR's world copy, a native mod's
-        // `native_world_drawn`): one render pass fewer, ~10 µs of wgpu's encoding a frame.
+        // between them (a scaled world's post pass, HDR's world copy): one render pass
+        // fewer, ~10 µs of wgpu's encoding a frame.
         let hand_in_world = (frame.hand.len() / 4) > 0
             && !pack_draws_hand
             && scaled.is_none()

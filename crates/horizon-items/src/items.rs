@@ -58,9 +58,8 @@ pub enum ConsumeEffect {
     /// `TeleportRandomlyConsumeEffect`.
     TeleportRandomly(horizon_world::teleport_consume::TeleportConsume),
     PlaySound(String),
-    /// A mod's own kind, kept as the file wrote it (the loader used to drop
-    /// it silently): the game hands it to `native_consume_effect`.
-    /// API 74
+    /// A non-vanilla kind, kept as the file wrote it (the loader used to drop
+    /// it silently).
     Native {
         kind: String,
         data: serde_json::Value,
@@ -70,8 +69,8 @@ pub enum ConsumeEffect {
 /// One `on_consume_effects` entry. A bare type name is minecraft's own, as
 /// a bare item id is: `apply_effects` and `:apply_effects` are
 /// `minecraft:apply_effects`. A
-/// namespaced kind outside `minecraft:` is the mod's own, kept whole for
-/// the hook. An unknown `minecraft:` kind and a missing type are dropped.
+/// namespaced kind outside `minecraft:` is a non-vanilla kind, kept whole.
+/// An unknown `minecraft:` kind and a missing type are dropped.
 fn parse_consume_effect(effect: &serde_json::Value) -> Option<ConsumeEffect> {
     let kind = effect.get("type")?.as_str()?;
     // `Identifier.bySeparator`: no namespace, or an empty one (`:clear_all_effects`), is minecraft's.
@@ -537,7 +536,7 @@ pub(crate) fn load_tag_lists(
         }
         Ok(())
     }
-    // Vanilla's tags; with content mods also the convention (`c`) tags and the mods' own.
+    // Vanilla's tags.
     for namespace in ["minecraft"] {
         let dir = root.join(format!("data/{namespace}/tags/{kind}"));
         if dir.exists() {
@@ -2004,7 +2003,7 @@ mod consume_effect_tests {
     #[test]
     fn a_mods_own_consume_effect_kind_is_kept() {
         let v = |s: &str| serde_json::from_str::<serde_json::Value>(s).unwrap();
-        // A mod's own kind: Native with its JSON.
+        // A non-vanilla kind: Native with its JSON.
         let native =
             parse_consume_effect(&v(r#"{"type":"mymod:energy_boost","amount":42}"#)).unwrap();
         assert!(matches!(&native, ConsumeEffect::Native { kind, data }
@@ -2214,8 +2213,8 @@ mod tests {
         }
     }
 
-    /// A mod's kind nobody claims fails; a reference by name isn't a kind,
-    /// and fails too.
+    /// A non-vanilla kind nobody claims fails; a reference by name isn't a
+    /// kind, and fails too.
     #[test]
     fn an_unclaimed_condition_of_a_mods_kind_fails() {
         let items = Items::for_tests(HashMap::new());

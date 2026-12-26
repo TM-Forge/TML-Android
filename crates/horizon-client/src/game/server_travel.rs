@@ -44,8 +44,8 @@ pub(super) struct Trip {
     finder: Option<PlayerSpawnFinder>,
     /// Sent by a command: the player is already where it goes.
     placed: bool,
-    /// The level the player left for another one: the mods are told they
-    /// changed dimension when the trip ends (`tell_mods_changed_dimension`).
+    /// The level the player left for another one: the dimension change is
+    /// reported when the trip ends.
     pub(super) left: Option<Dim>,
 }
 
@@ -128,8 +128,8 @@ pub(super) struct LevelTeleport {
     pub rotation: Option<[f32; 2]>,
 }
 
-/// A teleport a command made inside a level: told to the mods once it has
-/// reached the hub (`native_player_teleported`).
+/// A teleport a command made inside a level: reported once it has reached the
+/// hub.
 pub(super) struct TeleportNote {
     pub conn: u32,
     pub uuid: u128,
@@ -202,7 +202,7 @@ impl Game<'_> {
         }
     }
 
-    /// Whether this guest's dimension change may start (`native_player_portal`).
+    /// Whether this guest's dimension change may start.
     fn server_player_portal_allowed(
         &mut self,
         host: &LanHost,
@@ -782,8 +782,8 @@ impl Game<'_> {
         self.set_portal_cooldown(id);
     }
 
-    /// Tells the mods of the teleports a command made inside a level, with
-    /// each player's state swapped in: where the move has reached the hub.
+    /// Reports the teleports a command made inside a level, with each
+    /// player's state swapped in: where the move has reached the hub.
     pub(super) fn flush_teleport_notes(&mut self, host: &mut LanHost) {
         for note in std::mem::take(&mut self.teleport_notes) {
             let TeleportNote {
@@ -833,7 +833,7 @@ impl Game<'_> {
                 .change_level(i, t.at, yaw, Some(pitch), false, cooldown, &ctx);
             self.as_guest(host, t.conn, |g| {
                 g.trigger_dimension(source, t.dim, origin);
-                // The mods hear the teleport into another level, with the
+                // The teleport into another level is reported, with the
                 // player's state swapped in.
             });
             self.server_trips.retain(|trip| !trip.is(t.conn));
@@ -860,10 +860,10 @@ impl Game<'_> {
         }
     }
 
-    /// `native_player_changed_dimension` for a guest who has ended a move
-    /// from the level `left` to the one in place, `to`, with their state
-    /// swapped in so that the helpers reach them. Nothing is heard when they
-    /// did not leave a level, or ended where they started.
+    /// Reports a guest's dimension change who has ended a move from the level
+    /// `left` to the one in place, `to`, with their state swapped in so that
+    /// the helpers reach them. Nothing is reported when they did not leave a
+    /// level, or ended where they started.
     pub(super) fn tell_mods_changed_dimension(
         &mut self,
         host: &mut LanHost,

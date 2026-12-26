@@ -665,10 +665,9 @@ impl Game<'_> {
         }
         // A totem that saved the guest this turn (its hurt set it off).
         let totem = self.apply_totem();
-        // The mods hear the food level the turn changed (eating, hunger,
-        // starving...), once for the change it made as a whole, with the
-        // guest's state still swapped in; they may change or undo it before it
-        // reaches the guest.
+        // The food level the turn changed (eating, hunger, starving...), once
+        // for the change it made as a whole, with the guest's state still
+        // swapped in; it may be changed or undone before it reaches the guest.
         if let Some(now) = self.player.as_ref().map(|p| p.health.food.food)
             && let Some(g) = host.hub.guests.get(swap.i)
             && g.food != now
@@ -1048,7 +1047,7 @@ impl Game<'_> {
         if let Some(mob) = guest_mount {
             self.lan_open_mount(host, conn, mob);
         }
-        // The turn's teleports are in the hub now: the mods hear them.
+        // The turn's teleports are in the hub now: report them.
         self.flush_teleport_notes(host);
     }
 
@@ -1123,9 +1122,8 @@ impl Game<'_> {
         self.creative = self.mode == GameMode::Creative;
     }
 
-    /// Whether the mods let the guest open the menu `kind` (`native_container_opened`),
-    /// heard with the guest's state swapped in. Asked before the menu that
-    /// was open closes.
+    /// Whether the guest may open the menu `kind`, with the guest's state
+    /// swapped in. Asked before the menu that was open closes.
     pub(super) fn guest_may_open(
         &mut self,
         host: &mut LanHost,
@@ -1214,8 +1212,6 @@ impl Game<'_> {
                 };
                 horizon_client::containers::display_name(custom(k), &key)
             }
-            // Opened by a mod (`native_open_menu`), never here.
-            Slots::Native => return false,
         };
         let Some(items) = host
             .hub
@@ -1287,7 +1283,7 @@ impl Game<'_> {
             );
             return false;
         }
-        // The mods may stop the menu; the click is spent.
+        // The menu may be stopped; the click is spent.
         if !self.guest_may_open(host, conn, menu, Some([pos.0, pos.1, pos.2])) {
             return true;
         }
@@ -1344,7 +1340,7 @@ impl Game<'_> {
         else {
             return false;
         };
-        // The mods may stop the menu; the click is spent.
+        // The menu may be stopped; the click is spent.
         if !self.guest_may_open(host, conn, menu, None) {
             return true;
         }
@@ -1634,10 +1630,9 @@ impl Game<'_> {
         );
     }
 
-    /// A guest's client started or stopped flying (the hub applied it): the
-    /// mods hear it with the guest's state swapped in, and when one cancels,
-    /// the guest keeps what they had and is sent their abilities again, as
-    /// vanilla answers what it refuses.
+    /// A guest's client started or stopped flying (the hub applied it), with
+    /// the guest's state swapped in. When refused, the guest keeps what they
+    /// had and is sent their abilities again, as vanilla answers a refusal.
     pub(super) fn lan_flight_toggled(&mut self, host: &mut LanHost, conn: u32, flying: bool) {
         let Some((uuid, name)) = host.hub.guest(conn).map(|g| (g.uuid, g.name.clone())) else {
             return;
@@ -1714,9 +1709,9 @@ impl Game<'_> {
                         return;
                     }
                     let face = direction(i32::from(a.direction));
-                    // Native mods, once the dig may start: a canceled click
-                    // attacks, digs and breaks nothing (the ack puts the
-                    // block back on the client).
+                    // Once the dig may start: a canceled click attacks, digs
+                    // and breaks nothing (the ack puts the block back on the
+                    // client).
                     let canceled = self.as_guest(host, conn, |g| {
                         let state = g.world.block(a.pos[0], a.pos[1], a.pos[2]);
                         let mut canceled = false;
@@ -2571,8 +2566,8 @@ impl Game<'_> {
         }
     }
 
-    /// Whether the mods let a creative player set `slot` to `stack`
-    /// (`native_creative_slot`), heard with the guest's state swapped in.
+    /// Whether a creative player may set `slot` to `stack`, with the guest's
+    /// state swapped in.
     fn guest_may_set_creative_slot(
         &mut self,
         host: &mut LanHost,
@@ -2600,8 +2595,8 @@ impl Game<'_> {
     /// What ServerboundSetCreativeModeSlotPacket asks of a stack. Its codec
     /// (`ItemStack.validatedStreamCodec`) encodes the stack with `ItemStack.CODEC`, whose count is
     /// 1 to 99: more fails the packet and disconnects the player, as vanilla's decoder error does.
-    /// A native mod can raise an item's stack size past 99 (`item_defaults::MAX_STACK_SIZE`), so
-    /// the count is held to what the wire carries instead. handleSetCreativeModeSlot's `validData`
+    /// An item's stack size can be raised past 99 (`item_defaults::MAX_STACK_SIZE`), so the
+    /// count is held to what the wire carries instead. handleSetCreativeModeSlot's `validData`
     /// then ignores a stack beyond its own stack size.
     fn creative_stack_valid(&self, host: &mut LanHost, gi: usize, s: &ItemStack) -> bool {
         let max = horizon_world::item_defaults::MAX_STACK_SIZE as u32;
@@ -2890,8 +2885,7 @@ impl Game<'_> {
         {
             return;
         }
-        // Native mods, where Player.attack starts: a canceled blow does
-        // nothing (game/native_hooks.rs).
+        // A canceled blow does nothing.
         let aimed = if let Some(g) = host
             .hub
             .guests
@@ -3417,11 +3411,11 @@ impl Game<'_> {
         }
         // PlayerRespawnEvent, at the end of PlayerList.respawn: the player is
         // placed, in their respawn level, with their state swapped in so the
-        // helpers reach them (as for native_perform_command).
+        // helpers reach them.
         let (respawned, name) = (host.hub.guests[i].uuid, host.hub.guests[i].name.clone());
         self.as_guest(host, conn, |g| {});
         // The player left another level for the respawn point's: placed for
-        // good they tell the mods now, else the trip that is still carrying
+        // good they are reported now, else the trip that is still carrying
         // them (a bed or anchor in another level, the world spawn's free
         // column) does when it arrives (`arrive_server_trips`).
         if away {
@@ -3568,7 +3562,6 @@ impl Game<'_> {
                 g.tick_advancements();
                 g.update_player_attributes();
                 g.record_player_scores(&mut recorded);
-                // Native mods, at the end of ServerPlayer.tick.
             });
             host.play.entry(conn).or_default().score_recorded = recorded;
             self.lan_map_updates(host, conn);
@@ -3777,7 +3770,7 @@ impl Game<'_> {
             count(self.sleeping.is_some(), self.sleep_timer);
         }
         if let Some(host) = self.lan.as_ref() {
-            // A native mod's ignored players count only once in bed.
+            // Ignored players count only once in bed.
             for g in host.hub.guests.iter().filter(|g| {
                 g.placed
                     && !g.spectator()
@@ -4642,7 +4635,7 @@ impl Game<'_> {
         let index = touching[pick];
         let mut orb = self.orbs[index].clone();
         let mut canceled = false;
-        // Swapping the guest in costs: only when a mod hears the pickup.
+        // Swapping the guest in costs: only when the pickup is reported.
         let mut listened = false;
         if self.serving.is_some() || self.options.dedicated.is_some() {
         }

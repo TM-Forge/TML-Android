@@ -148,9 +148,9 @@ impl Macros {
         m.define("MC_SPECULAR_MAP", "");
         // No `IS_IRIS`, `IRIS_VERSION` or `IRIS_HAS_*`: TML is not that loader and does not
         // claim its identity (spec OQ-2, docs/cleanroom/README.md). Packs take their other path.
-        // Distant Horizons' block materials, which Iris defines with or without the mod (packs
+        // Distant Horizons' block materials, which Iris defines with or without it (packs
         // compare ids with them unguarded: Exposa's `blockID == DH_BLOCK_LEAVES`), numbered as
-        // the mod's `EDhApiBlockMaterial` numbers them.
+        // Distant Horizons' `EDhApiBlockMaterial` numbers them.
         for (i, material) in DH_BLOCK_MATERIALS.iter().enumerate() {
             m.define(format!("DH_BLOCK_{material}"), i.to_string());
         }

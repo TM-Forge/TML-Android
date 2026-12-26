@@ -56,7 +56,7 @@ pub trait LivingFallWorld {
     ) -> Result<(), Self::Error>;
     fn safe_fall_distance(&mut self) -> Result<f64, Self::Error>;
     fn fall_damage_multiplier(&mut self) -> Result<f64, Self::Error>;
-    /// A host may adjust a mod block's landing damage before sounds and hurt.
+    /// A host may adjust a block's landing damage before sounds and hurt.
     fn modify_fall_damage(&mut self, _distance: f64, damage: f32) -> Result<f32, Self::Error> {
         Ok(damage)
     }

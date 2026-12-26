@@ -769,9 +769,8 @@ enum Screen {
     DebugOptions,
 }
 impl Screen {
-    /// The id native mods see for this screen (`NativeScreenView.id`, the
-    /// `screen_render_post` hook): one per variant, and a hook's contract, so
-    /// it stays the same from release to release. A new variant must add one.
+    /// The id of this screen: one per variant, stable from release to release.
+    /// A new variant must add one.
     fn id(self) -> &'static str {
         match self {
             Screen::Playing => "playing",
@@ -1307,7 +1306,7 @@ impl LevelAccess for GameLevel<'_> {
     }
     fn is_valid_bonemeal_target(&self, pos: BlockPos, state: BlockStateId) -> Option<bool> {
         // Asked on both sides, as vanilla asks `isValidBonemealTarget`: a
-        // client predicts the use with it. Only a mod answers.
+        // client predicts the use with it.
         let mut valid = None;
         valid
     }
@@ -1796,8 +1795,8 @@ struct WorldRest {
 /// recipes, loot tables and tags from the world's pack stack, over the
 /// resource root's own. Worlds without packs use `Resources.rest` directly.
 struct WorldTables {
-    /// The pack files the tables were built from (a native mod's among
-    /// them), for the advancement tree reload and the loot data.
+    /// The pack files the tables were built from, for the advancement tree
+    /// reload and the loot data.
     files: Vec<(String, Vec<Vec<u8>>)>,
     items: Items,
     recipes: Recipes,
@@ -2100,8 +2099,8 @@ fn drop_whole_stack(modifiers: winit::keyboard::ModifiersState) -> bool {
     modifiers.control_key()
 }
 
-/// The modifier `modifiers` stands for, as GLFW words it in the native mods'
-/// input hooks: `GLFW_MOD_SHIFT` 1, `GLFW_MOD_CONTROL` 2, `GLFW_MOD_ALT` 4,
+/// The modifier `modifiers` stands for, as GLFW words it: `GLFW_MOD_SHIFT` 1,
+/// `GLFW_MOD_CONTROL` 2, `GLFW_MOD_ALT` 4,
 /// `GLFW_MOD_SUPER` 8 — the word a NeoForge listener reads off its event
 /// (`getModifiers`). The lock keys are not modifiers there.
 fn glfw_modifiers(modifiers: winit::keyboard::ModifiersState) -> u32 {
@@ -2121,8 +2120,8 @@ fn glfw_modifiers(modifiers: winit::keyboard::ModifiersState) -> u32 {
     bits
 }
 
-/// The GLFW mouse button index `button` is, as the native mods' mouse hooks
-/// hand it over: 0 left, 1 right, 2 middle, 3 back, 4 forward. `Other(n)` is
+/// The GLFW mouse button index `button` is: 0 left, 1 right, 2 middle, 3 back,
+/// 4 forward. `Other(n)` is
 /// winit's n, the platform's own number (X11 or evdev on Linux), so a button
 /// past 4 is not GLFW's index everywhere. Buttons 0–4 are the numbering
 /// `keybinds::mouse_name` names (`key.mouse.<index + 1>`) and vanilla's
@@ -2210,7 +2209,7 @@ struct Game<'a> {
     /// The biome table the world plays with: the game's own with the world's
     /// packs over it (`Biomes::with_packs`), `None` before a world opens.
     world_biomes: Option<Arc<Biomes>>,
-    /// `world_biomes` as the biome files made it, before `native_biome_colors`.
+    /// `world_biomes` as the biome files made it.
     world_biomes_base: Option<Arc<Biomes>>,
     streaming: Streaming,
     lod: Option<horizon_client::lod::Lod>,
@@ -2406,7 +2405,7 @@ struct Game<'a> {
     session_lock: Option<horizon_client::save::SessionLock>,
     audio: Audio,
     music: horizon_client::music::MusicManager,
-    /// The tracks native mods play over the music (`native_music_layers`).
+    /// The music layers played over the music.
     music_layers: horizon_client::music::MusicLayers,
     /// `ToastManager.nowPlayingToast`: there while Music Toast is not Never.
     now_playing: Option<horizon_client::toasts::NowPlayingToast>,
@@ -2476,7 +2475,7 @@ struct Game<'a> {
     /// it was by connection (None: the host).
     last_hurt_by_player: HashMap<u32, Option<u32>>,
     /// Leashed mobs a player killed, with the killer's UUID: the lead drops
-    /// on the corpse's next tick (`Leashable.tickLeash`), for the mods. With
+    /// on the corpse's next tick (`Leashable.tickLeash`). With
     /// the corpse's dimension: each level's tick prunes only its own.
     lead_killers: HashMap<u32, (u128, Dim)>,
     /// Animals a player fed into love (`Animal.loveCause`), with the guest it was by
@@ -2489,14 +2488,14 @@ struct Game<'a> {
     be_anims: horizon_client::block_entity_anim::BlockEntityAnims,
     /// Item being used (eaten): hotbar slot and ticks used.
     using: Option<(usize, u32)>,
-    /// `getUseDuration` when that use started, as a mod left it
-    /// (`game/item_use.rs`): consumables and mod items count to it.
+    /// `getUseDuration` when that use started (`game/item_use.rs`):
+    /// consumables and non-vanilla items count to it.
     use_duration: i32,
-    /// A mod's `Start` or `Tick` set that use's ticks left (`game/item_use.rs`).
+    /// Whether that use's ticks left were set (`game/item_use.rs`).
     use_ticks_set: bool,
     /// The crossbow charge's start and middle loading sounds played so far
     /// (`game/crossbow.rs`): each charge plays each of them once, however
-    /// far a mod's tick moved the charge at a time.
+    /// far the charge moved at a time.
     crossbow_sounds: [bool; 2],
     /// Camera.oldFovModifier / fovModifier.
     /// `Camera` (eye height and field-of-view easing, view placement).
@@ -2598,8 +2597,8 @@ struct Game<'a> {
     server_trips: Vec<server_travel::Trip>,
     /// Players a command sends to another level, once it has run.
     level_teleports: Vec<server_travel::LevelTeleport>,
-    /// Teleports a command made inside a level, for `native_player_teleported`
-    /// once the player's move has reached their client (`leave_guest`).
+    /// Teleports a command made inside a level, reported once the player's
+    /// move has reached their client (`leave_guest`).
     teleport_notes: Vec<server_travel::TeleportNote>,
     /// A server's levels other than the one in place (game/levels.rs).
     levels: levels::Levels,
@@ -2662,7 +2661,7 @@ struct Game<'a> {
     /// Models drawn only once such an entity shows up (lead knots, wind charges...).
     entity_models: EntityModels,
     carts: Vec<minecarts::Minecart>,
-    /// The boats and minecarts `native_vehicle_moved` follows (lan_vehicles.rs).
+    /// The boats and minecarts followed (lan_vehicles.rs).
     watched_vehicles: Vec<lan_vehicles::WatchedVehicle>,
     /// Songs playing from jukeboxes (tracked sound handles).
     jukebox_sounds: HashMap<(i32, i32, i32), u64>,
@@ -2945,7 +2944,7 @@ struct Game<'a> {
     lan_acting_name: Option<String>,
     /// Their UUID (`Player.getUUID`).
     lan_acting_uuid: Option<u128>,
-    /// Where the mods refused to prime TNT: the sound and game event the level
+    /// Where TNT priming was refused: the sound and game event the level
     /// queued right after the prime are dropped (`prime_tnt_event`).
     tnt_refused: Option<BlockPos>,
     /// Their permission level: an op's above 0 (`PlayerList.isOp`).
@@ -3176,7 +3175,7 @@ impl Game<'_> {
         ])
     }
     /// Where targeting starts and points: the eyes along the view. Every
-    /// crosshair target (blocks, fluids, entities, mod raycasts) is found
+    /// crosshair target (blocks, fluids, entities, extra raycasts) is found
     /// along this ray, so a tracked controller can stand in for it, and so
     /// does a finger with tap to interact (game/touch.rs).
     fn aim(&self) -> Option<([f64; 3], [f64; 3])> {
@@ -3727,16 +3726,15 @@ impl Game<'_> {
             self.spawn_item(stack, at, v, 40);
         }
     }
-    /// Item entity `i` leaves the level (`Entity.discard`); mods hear it.
+    /// Item entity `i` leaves the level (`Entity.discard`).
     pub(super) fn remove_dropped(&mut self, i: usize) -> ItemEntity {
         self.dropped.remove(i)
     }
-    /// Experience orb `i` leaves the level (`Entity.discard`); mods hear it.
+    /// Experience orb `i` leaves the level (`Entity.discard`).
     pub(super) fn remove_orb(&mut self, i: usize) -> ExperienceOrb {
         self.orbs.remove(i)
     }
-    /// The item entity `spawn_item` just added, unless a native mod kept it
-    /// out of the level (`native_entity_join_level`).
+    /// The item entity `spawn_item` just added.
     pub(super) fn just_spawned_item(&mut self) -> Option<&mut ItemEntity> {
         let id = self.next_entity;
         self.dropped.last_mut().filter(|d| d.id == id)
@@ -3879,7 +3877,6 @@ impl Game<'_> {
             yaw.cos() * pitch.cos() * 0.3 + spread.sin() * strength,
         ];
         self.spawn_item(thrown, [eye[0], eye[1] - 0.3, eye[2]], v, 40);
-        // A native mod can keep the item out of the level (native_entity_join_level).
         if thrown_from_hand {
             let uuid = self.acting_player_uuid();
             if let Some(item) = self.just_spawned_item() {
@@ -4271,14 +4268,14 @@ impl Game<'_> {
         }
         result
     }
-    pub(super) fn native_block_ignite_allowed(
+    pub(super) fn block_ignite_allowed(
         &mut self,
         pos: BlockPos,
         cause: &'static str,
     ) -> bool {
         self.with_level(|_, level, _| level.allow_block_ignite(pos, cause))
     }
-    pub(super) fn native_cauldron_level_change_allowed(
+    pub(super) fn cauldron_level_change_allowed(
         &mut self,
         pos: BlockPos,
         from: i32,
@@ -5014,7 +5011,7 @@ impl Game<'_> {
                         _ => {}
                     }
                 }
-                // A prime the mods refused is silent: no fuse sound, no game event.
+                // A refused prime is silent: no fuse sound, no game event.
                 LevelEvent::Sound { pos, ref sound, .. }
                     if self.tnt_refused == Some(pos)
                         && &**sound == "minecraft:entity.tnt.primed" => {}
@@ -5665,8 +5662,8 @@ impl Game<'_> {
         }
         // ServerPlayerGameMode.destroyBlock.
         let state = self.world.block(pos[0], pos[1], pos[2]);
-        // Native mods, once the game allowed the break: a canceled one keeps
-        // the block, and a guest's acknowledgement puts it back in its world.
+        // Once the game allowed the break: a canceled one keeps the block, and
+        // a guest's acknowledgement puts it back in its world.
         let mut canceled = false;
         if canceled {
             return Ok(());
@@ -5874,7 +5871,7 @@ impl Game<'_> {
             _ if self.entity_targeted() => None,
             _ => self.pick(),
         };
-        // A content mod's crank takes the use: held, it turns, and nothing is
+        // Interactive blocks take the use: held, they turn, and nothing is
         let hands = match guest {
             Some(GuestUse::OnBlock(hand) | GuestUse::Item(hand) | GuestUse::Entity(hand, _)) => {
                 vec![hand]
@@ -5909,8 +5906,8 @@ impl Game<'_> {
     /// use as it is; the local player picks from the crosshair instead, the
     /// way `Minecraft.hitResult` does.
     fn interact_entity(&mut self, target: Option<InteractTarget>) -> Result<bool> {
-        // Native mods, where Player.interactOn starts: before the entity's
-        // own interact and the item's interactLivingEntity. The entity is the
+        // `Player.interactOn` starts here: before the entity's own interact
+        // and the item's interactLivingEntity. The entity is the
         // one the packet named, or the one the crosshair picked.
         let named = match target {
             Some(t) => Some(t.id),
@@ -5976,8 +5973,8 @@ impl Game<'_> {
         let sneaking = self.keys.contains(&KeyCode::ShiftLeft);
         let hands_full = self.stack_in(self.selected).is_some() || self.offhand.is_some();
         let mut anchor_passed = false;
-        // Native mods, where ServerPlayerGameMode.useItemOn starts: a
-        // canceled click does nothing (a guest's block is sent back).
+        // `ServerPlayerGameMode.useItemOn` starts here: a canceled click does
+        // nothing (a guest's block is sent back).
         if let Some(hit) = block_hit {
             let mut canceled = false;
             if canceled {
@@ -6183,8 +6180,8 @@ impl Game<'_> {
         {
             return Ok(false);
         }
-        // Native mods, where ItemStack.useOn and Item.use start: the block
-        // aimed at had its turn, and the item is off cooldown. A guest's
+        // `ItemStack.useOn` and `Item.use` start here: the block aimed at had
+        // its turn, and the item is off cooldown. A guest's
         // UseItemOn reaches only useOn, its UseItem only use.
         let on_block = matches!(self.guest_use, Some(GuestUse::OnBlock(_)));
         let mut claimed = false;
@@ -6250,8 +6247,8 @@ impl Game<'_> {
         {
             return Ok(true);
         }
-        // a mod's item used over time: its Item.use, once a block item's
-        // useOn had its turn.
+        // An item used over time: its Item.use, once a block item's useOn had
+        // its turn.
         if !on_block && (info.block.is_none() || block_hit.is_none()) && self.start_mod_use(&stack)
         {
             return Ok(true);
@@ -6445,9 +6442,8 @@ impl Game<'_> {
         }
         Ok(true)
     }
-    /// Asks the mods whether the acting guest may empty `stack` at `pos`
-    /// (`native_bucket_empty`): true when one cancelled it. A game's own
-    /// player is not asked.
+    /// Whether the acting guest may empty `stack` at `pos`: true when
+    /// cancelled. A game's own player is not asked.
     fn bucket_empty_cancelled(&mut self, stack: &ItemStack, pos: [i32; 3]) -> bool {
         let (Some(uuid), Some(name)) = (self.lan_acting_uuid, self.lan_acting_name.clone()) else {
             return false;
@@ -6580,7 +6576,7 @@ impl Game<'_> {
                 });
                 self.audio.play(sound, at, 1.0, 1.0);
             }
-            // A mod's own kind: the owning mod's hook answers.
+            // A non-vanilla kind: no effect here.
             ConsumeEffect::Native { kind, data } => {
             }
         }
@@ -6625,8 +6621,8 @@ impl Game<'_> {
             self.using = None;
             return;
         };
-        // a mod's tick ran the use out: finished now, or frozen until let go
-        // for an item used on release (CrossbowItem.useOnRelease).
+        // A tick ran the use out: finished now, or frozen until let go for an
+        // item used on release (CrossbowItem.useOnRelease).
         if !self.use_item_ticked(&stack, ticks) {
             if &*stack.item != "minecraft:crossbow" {
                 self.complete_using_item(slot, &stack, &info);
@@ -6666,7 +6662,7 @@ impl Game<'_> {
             return;
         }
         if &*stack.item == "minecraft:spyglass" {
-            // SpyglassItem.getUseDuration (1200, as a mod left it), then
+            // SpyglassItem.getUseDuration (1200), then
             // completeUsingItem: finishUsingItem lowers it, and the finish hook.
             match item_use::count_down(ticks, self.use_duration) {
                 Some(ticks) => self.using = Some((slot, ticks)),
@@ -6702,8 +6698,7 @@ impl Game<'_> {
         };
         // ItemStack.onUseTick: Consumable.shouldEmitParticlesAndSounds with
         // the remaining ticks before this tick counts them down.
-        // the duration is getUseDuration's when the use started, as a mod's
-        // Start and Tick left it.
+        // the duration is getUseDuration's when the use started.
         let remaining = self.use_duration - ticks as i32;
         if consumable.should_emit(remaining) {
             self.emit_consume(consumable, &stack, 5);
@@ -6763,8 +6758,8 @@ impl Game<'_> {
     }
     /// `LivingEntity.releaseUsingItem` (`Item.releaseUsing`) for `stack`,
     /// used for `ticks`, its hand acting: a bow or a trident lets go (not
-    /// when its hand changed), a spyglass stops scoping, and a mod's own
-    /// release follows. A mod's `Stop` may skip the release.
+    /// when its hand changed), and a spyglass stops scoping. A stopped use may
+    /// skip the release.
     pub(super) fn release_used_item(&mut self, stack: &ItemStack, ticks: u32, hand_changed: bool) {
         let canceled = !hand_changed && !self.use_item_stopped(stack, ticks);
         let (release, spyglass) = item_use::release_parts(canceled, hand_changed);
@@ -7887,7 +7882,7 @@ impl Game<'_> {
         let mut bar = horizon_client::bundle::Contents::of(self.items(), stack)
             .map(|c| c.bar())
             .unwrap_or_else(|| hud_overlays::damage_bar(stack.damage as i32, max_damage));
-        // Client-only: a mod may replace or hide the bar vanilla just chose.
+        // Client-only: the bar vanilla just chose may be replaced or hidden.
         let decorations = hud_overlays::ItemDecorations {
             count: stack.count,
             count_text,
@@ -7906,7 +7901,7 @@ impl Game<'_> {
         draws.push(hud_layout::GuiDraw::Pop);
         hud_layout::paint(batch, &self.gui.atlas, &draws);
     }
-    // A function of its own: native mods can't hook one with a `cfg` in its body, and mods hook `hud`.
+    // Separate from the main HUD drawing because of the `cfg` in its body.
     #[cfg(target_os = "android")]
     fn draw_phone_offers(&mut self, batch: &mut HudBatch) {
         self.draw_files_offer(batch);
@@ -8007,9 +8002,8 @@ impl Game<'_> {
                 );
             }
             self.draw_title_player(&mut batch);
-            // ScreenEvent.Render.Post over the title's own screens: a mod draws
-            // over them here (a pack browser over Create New World, say), and the
-            // toasts still come after, as over any screen.
+            // ScreenEvent.Render.Post over the title's own screens: toasts come
+            // after, as over any screen.
             self.draw_toasts(&mut batch, false);
             self.draw_tutorial_toasts(&mut batch, false);
             self.draw_pack_toasts(&mut batch, false);
@@ -8207,15 +8201,14 @@ impl Game<'_> {
                     vehicle_hearts,
                 };
                 let at = [p.position.x, p.position.y, p.position.z];
-                // The native mods' health HUD (`native_health_hud`): a mod
-                // that answers draws every row instead.
+                // The health HUD rows come from the local layout.
                 let mut native_health_hud = None;
                 let draws = match native_health_hud {
                     Some(draws) => draws,
                     None => self.health_hud.layout(&inputs, wi, hi),
                 };
-                // The rows draw in one pass here, so a mod's `player_health`
-                // layer stands for the armor, food and air rows too.
+                // The rows draw in one pass here, so the `player_health` layer
+                // stands for the armor, food and air rows too.
                 self.gui_layer("minecraft:player_health", &mut batch, |g, batch| {
                     hud_layout::paint(batch, &g.gui.atlas, &draws);
                 });
@@ -8329,9 +8322,8 @@ impl Game<'_> {
             Screen::Playing | Screen::Options | Screen::Win => {}
         }
         // ScreenEvent.Render.Post: the open screen has drawn itself and its
-        // tooltips, so a native mod draws over it here. Never `Playing`: the
-        // prompts, books and sign editors drawn over gameplay keep it, draw
-        // after this point and so over what a mod drew.
+        // tooltips. Never `Playing`: the prompts, books and sign editors drawn
+        // over gameplay keep it, and draw after this point.
         self.draw_saving_indicator(&mut batch);
         // ToastManager.extractRenderState: F1 hides the toasts too.
         self.draw_toasts(&mut batch, !show_hud);
@@ -9933,7 +9925,7 @@ impl Game<'_> {
         }
     }
     /// The open screen's window (`leftPos`, `topPos`, `imageWidth`, `imageHeight`): the touch
-    /// slots' and the mods' name for `container_image`.
+    /// slots' name for `container_image`.
     fn window_image(&self, batch: &HudBatch) -> horizon_client::container_screen::Image {
         self.container_image(batch)
     }
@@ -10208,8 +10200,7 @@ impl Game<'_> {
                     }
                 }
                 crafted += 1;
-                // `ResultSlot.onTake`: the recipe and the stack taken
-                // (native_item_crafted).
+                // `ResultSlot.onTake`: the recipe and the stack taken.
                 let player = self.acting_player_id();
                 self.award_stat("crafted", &made.0, made.1 as i32);
                 self.award_crafted(&[(format!("minecraft:{recipe}"), ingredients)]);
@@ -11048,8 +11039,8 @@ impl Game<'_> {
     }
     /// `Player.attack` after a target that is not a mob took the hit:
     /// the sprint knockback sound, a living target's critical hit (`living`:
-    /// its entity id; `crit`: whether `melee_damage` decided the hit critical,
-    /// mods' `critical_hit` included), the sweep around the target's box `area`
+    /// its entity id; `crit`: whether `melee_damage` decided the hit critical),
+    /// the sweep around the target's box `area`
     /// and the strong or weak sound.
     pub(super) fn attack_effects(
         &mut self,
@@ -11758,8 +11749,6 @@ impl Game<'_> {
         self.streaming.sky_light = dim != Dim::Nether;
         self.streaming.nether_shading = dim == Dim::Nether;
         self.load_world_state();
-        // The level the world opens in, before any of its chunks.
-        self.native_level_opened(dim);
         Ok(())
     }
     /// PortalShape: an obsidian frame around 2..=21 by 3..=21 empty blocks.
@@ -12505,7 +12494,7 @@ impl Game<'_> {
         let Some(new_state) = registry.state(new).cloned() else {
             return;
         };
-        if !self.native_cauldron_level_change_allowed(
+        if !self.cauldron_level_change_allowed(
             pos,
             level(&old),
             level(&new_state),
@@ -12661,8 +12650,8 @@ impl Game<'_> {
             let target = self.bucket_target(content, &hit);
             let mut canceled = false;
             // `mayUseItemAt(blockPos2)`: a block that refuses the fluid passes
-            // it to the block beside, so a mod hears that block too (powder
-            // snow places like a block and never goes there).
+            // it to the block beside, so that block is tried too (powder snow
+            // places like a block and never goes there).
             let beside_too = content != BucketContent::Powder && hit.beside() != target;
             if !canceled && beside_too {
             }
@@ -12864,7 +12853,7 @@ impl Game<'_> {
         }
     }
     /// Whether orb `into` takes orb `from` (0: a spawning orb of `from_value`),
-    /// given vanilla's `canMerge` answer: the mods may flip it, then cancel the merge.
+    /// given vanilla's `canMerge` answer.
     fn orb_merges(
         &mut self,
         into: u32,
@@ -13338,7 +13327,7 @@ impl Game<'_> {
             }
             let (mut x, mut y, mut z, mut pitch, mut yaw, mut roll, mut pose_scale) =
                 (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0);
-            // No mod moved the hand (always so without one): no matrices to build.
+            // The hand is unmoved: no matrices to build.
             let pose = [x, y, z, pitch, yaw, roll, pose_scale];
             let to_world = if pose == [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0] {
                 to_world
@@ -14010,8 +13999,8 @@ impl Game<'_> {
             if self.ui.rules.bool("advance_time") {
                 let t = self.world.day_time;
                 let mut target = t + 24000 - t.rem_euclid(24000);
-                // SleepFinishedTimeEvent: the mods may move the wake-up time,
-                // never before now (`setTimeAddition` refuses a lower one).
+                // SleepFinishedTimeEvent: the wake-up time may move, never
+                // before now (`setTimeAddition` refuses a lower one).
                 let mut asked = target;
                 if asked >= t {
                     target = asked;
@@ -14091,9 +14080,9 @@ impl Game<'_> {
         let shift = CREATIVE_SHIFT.get().abs();
         (x - shift, x + Creative::WIDTH + shift)
     }
-    /// A creative tab's title: `itemGroup.*` for vanilla's; a mod tab's
-    /// `itemGroup.<mod>.<name>`, else its `title` as a lang key (a mod's own
-    /// `itemGroup.<mod>`), else `title` as English text.
+    /// A creative tab's title: `itemGroup.*` for vanilla's; a non-vanilla tab's
+    /// `itemGroup.<namespace>.<name>`, else its `title` as a lang key, else
+    /// `title` as English text.
     fn creative_tab_title(&self, tab: &horizon_client::creative::Tab) -> String {
         match horizon_client::creative::item_group_key(&tab.id) {
             Some(key) => self.translate(key, &tab.title),
@@ -14508,7 +14497,7 @@ impl Game<'_> {
         let (ox, oy) = Self::creative_origin(&batch);
         let (cx, cy) = self.cursor;
         let panel = self.bedrock_items.is_some();
-        // NeoForge's page buttons, when mods add tabs.
+        // NeoForge's page buttons, when there are extra tabs.
         if let Some(step) =
             Self::creative_page_button(ox, oy, (cx, cy), self.creative_screen.pages())
                 .filter(|_| !panel)
@@ -16882,10 +16871,9 @@ impl Game<'_> {
         // ScreenEvent.KeyPressed.Pre: the open screen hears of the key before
         // it acts on it, and a cancelled press goes no further — no focus
         // move, no Escape-close, no inventory or hotbar key, no typing by the
-        // key itself, no `native_key`. It fires after the window's own
-        // shortcuts (fullscreen, screenshot, the debug keys, the narrator) so
-        // those keep working with a mod that cancels; the key's release still
-        // comes through.
+        // key itself. It fires after the window's own shortcuts (fullscreen,
+        // screenshot, the debug keys, the narrator) so those keep working when a
+        // key is cancelled; the key's release still comes through.
         //
         // A key's characters are a separate callback of GLFW's, and it comes
         // after the key callback (`KeyboardHandler.charTyped`): they are taken
@@ -19012,8 +19000,7 @@ impl Game<'_> {
     /// packs, and `Resources.rest` stays in use). This re-reads the tables,
     /// so it runs once per world open and on `/reload`.
     fn build_world_tables(&self) -> Option<WorldTables> {
-        // The ask of this load, both here and on `/reload`: a native mod
-        // recomputes the pack files it contributes every time.
+        // The contributed files for this load, both here and on `/reload`.
         let mut contributed = Vec::new();
         let files = functions::overlay_files(
             &self.world_root,
@@ -19154,8 +19141,7 @@ const STAGE_LINES: [&str; 10] = [
 struct Progress {
     value: Arc<AtomicU32>,
     lines: &'static [&'static str],
-    /// A line in place of the stage's, while a step outside the stages runs (a content mods'
-    /// build).
+    /// A line in place of the stage's, while a step outside the stages runs.
     note: Arc<std::sync::Mutex<Option<String>>>,
 }
 impl Progress {
@@ -20106,7 +20092,7 @@ fn loading_frame(hud: &HudBatch) -> Frame<'_> {
 }
 
 /// The post-load setup once the resources are ready: `Game::new` and the
-/// options, packs, mods, control socket, benchmark and world selection the
+/// options, packs, control socket, benchmark and world selection the
 /// old `run` did after loading. `None` means a harness or dedicated run
 /// finished here instead.
 #[allow(clippy::too_many_arguments)]
@@ -21051,7 +21037,7 @@ impl ApplicationHandler for App {
                     return;
                 }
                 // Keep the boot menu responsive while the world tables load. Client
-                // model publication needs them even for a start without mods.
+                // model publication needs them even for a start without packs.
                 let rest_loading = loading
                     .options
                     .as_ref()
@@ -21717,10 +21703,9 @@ mod tests {
         assert_eq!(autosave_interval(0.0), 100);
     }
 
-    /// `NativeScreenView.id` (the `screen_render_post` hook) is a mod's
-    /// contract: every `Screen` has its own id, and it does not change.
-    /// `Screen::id`'s match makes a new variant give itself one; this list
-    /// makes the test cover it too.
+    /// Every `Screen` has its own id, and it does not change. `Screen::id`'s
+    /// match makes a new variant give itself one; this list makes the test
+    /// cover it too.
     #[test]
     fn screen_ids_are_distinct_and_stable() {
         use std::collections::BTreeSet;
@@ -21755,14 +21740,14 @@ mod tests {
                 "{id} is not a snake_case id"
             );
         }
-        // The ones a mod can match on in the hook's docs.
+        // The screen's id names.
         assert_eq!(Screen::Playing.id(), "playing");
         assert_eq!(Screen::Inventory.id(), "inventory");
         assert_eq!(Screen::Win.id(), "win");
     }
 
-    /// The `modifiers` a native mod's input hooks hand over are GLFW's bits
-    /// (`GLFW_MOD_SHIFT` 1, `GLFW_MOD_CONTROL` 2, `GLFW_MOD_ALT` 4,
+    /// The `modifiers` are GLFW's bits (`GLFW_MOD_SHIFT` 1,
+    /// `GLFW_MOD_CONTROL` 2, `GLFW_MOD_ALT` 4,
     /// `GLFW_MOD_SUPER` 8), each on its own and all together.
     #[test]
     fn glfw_modifier_bits_are_glfw_modifier_bits() {
@@ -21790,8 +21775,8 @@ mod tests {
         assert_eq!(glfw_modifiers(ModifiersState::all()), 15);
     }
 
-    /// The `button` a native mod's mouse hooks hand over is GLFW's index (0
-    /// left, 1 right, 2 middle, 3 back, 4 forward, else the button's number),
+    /// The `button` is GLFW's index (0 left, 1 right, 2 middle, 3 back,
+    /// 4 forward, else the button's number),
     /// the one `keybinds::mouse_name` names (`key.mouse.<index + 1>` from the
     /// back button on).
     #[test]

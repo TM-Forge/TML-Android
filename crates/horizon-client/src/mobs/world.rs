@@ -424,7 +424,7 @@ pub(crate) fn with_built_test_world_rules(
         .join(horizon_core::VANILLA_VERSION);
     with_resource_test_world(&root, others, mob_griefing, build, f)
 }
-/// The same mob world loaded from a content mod's resource root.
+/// The same mob world loaded from another resource root.
 #[cfg(test)]
 pub(crate) fn with_resource_test_world(
     root: &std::path::Path,

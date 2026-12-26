@@ -1,4 +1,4 @@
-//! Transport for native modifier chains and a feature callback sharing the RNG.
+//! Transport for placement modifier chains and a feature callback sharing the RNG.
 use crate::support::placement_queries as queries;
 use horizon_core::random::{LegacyRandom, RandomSource, XoroshiroRandom};
 use horizon_world::worldgen::{

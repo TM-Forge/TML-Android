@@ -32,7 +32,7 @@ impl Game<'_> {
         if !self.player.as_ref()?.health.totem_used {
             return None;
         }
-        // The mods hear a server player's totem before it is used up.
+        // A server player's totem is reported before it is used up.
         if let (Some(uuid), Some(name)) = (self.lan_acting_uuid, self.lan_acting_name.clone()) {
         }
         let p = self.player.as_mut()?;

@@ -1,4 +1,4 @@
-//! Wavefront OBJ meshes, as NeoForge's OBJ model loader (`"loader": "neoforge:obj"`) gives mods'
+//! Wavefront OBJ meshes, as NeoForge's OBJ model loader (`"loader": "neoforge:obj"`) gives
 //! blocks their shapes: vertices in block units, faces of three or four corners (more are fanned
 //! into triangles), each face's material from the MTL file, whose `map_Kd` names a texture slot
 //! of the model (`#planks`).

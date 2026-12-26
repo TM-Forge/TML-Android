@@ -125,9 +125,8 @@ impl Game<'_> {
                 .iter()
                 .any(|o| o.id != f.id && o.facing == f.facing && overlaps(o.bounds()))
     }
-    /// Asks the mods whether the acting guest may place a hanging entity
-    /// of type `kind` at `pos` (`native_hanging_place`): true when one
-    /// cancelled it. A game's own player is not asked.
+    /// Whether the acting guest may place a hanging entity of type `kind` at
+    /// `pos`: true when cancelled. A game's own player is not asked.
     pub(super) fn hanging_place_cancelled(&mut self, kind: &str, pos: [i32; 3]) -> bool {
         let (Some(uuid), Some(name)) = (self.lan_acting_uuid, self.lan_acting_name.clone()) else {
             return false;
@@ -135,10 +134,9 @@ impl Game<'_> {
         let mut cancel = false;
         cancel
     }
-    /// Asks the mods whether a hanging entity of type `kind` at `pos` may
-    /// break (`native_hanging_break`): true when one cancelled it. A break by
-    /// a player is asked only for the acting guest, with them as the player;
-    /// a break by anything else is asked with none.
+    /// Whether a hanging entity of type `kind` at `pos` may break: true when
+    /// cancelled. A break by a player is asked only for the acting guest,
+    /// with them as the player; a break by anything else is asked with none.
     pub(super) fn hanging_break_cancelled(
         &mut self,
         kind: &str,

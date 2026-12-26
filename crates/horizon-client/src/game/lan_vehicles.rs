@@ -38,8 +38,7 @@ fn corners(b: Aabb) -> ([f64; 3], [f64; 3]) {
     ([lo.x, lo.y, lo.z], [hi.x, hi.y, hi.z])
 }
 
-/// A boat or minecart a server player rode, followed for
-/// `native_vehicle_moved`.
+/// A boat or minecart a server player rode, followed.
 pub(super) struct WatchedVehicle {
     id: u32,
     dim: Dim,

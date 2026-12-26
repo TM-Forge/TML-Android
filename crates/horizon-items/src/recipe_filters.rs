@@ -16,7 +16,7 @@
 //!
 //! Filters run on each recipe after the data packs are merged and its load
 //! conditions held, so they see the final set and reach every recipe type,
-//! mods' own included: they work on the recipe's JSON. Files apply in id
+//! non-vanilla ones included: they work on the recipe's JSON. Files apply in id
 //! order, each file's filters in order. A pack's file replaces a file of the
 //! same id, as any data file does. A filter with an unknown key or no action
 //! is skipped with a warning, so a typo never matches every recipe.
@@ -53,7 +53,7 @@ pub struct RecipeFilters {
 }
 
 impl RecipeFilters {
-    /// The filters of the content root's mods (`data/<ns>/recipe_filter/`)
+    /// The filters of the content root's namespaces (`data/<ns>/recipe_filter/`)
     /// with the world's packs' files over them.
     pub fn load(root: &Path, overlay: &PackOverlay) -> Self {
         let mut files: std::collections::BTreeMap<String, Vec<u8>> = Default::default();

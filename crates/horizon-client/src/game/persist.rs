@@ -40,14 +40,13 @@ pub struct EntityMemory {
     /// player's file: their chunk copies must not spawn a second one. Cleared
     /// with the rest when a world closes.
     restored: HashSet<[i32; 4]>,
-    /// Entities a native mod kept out of the level (`native_entity_join_level`),
-    /// counted so `/summon` can fail as vanilla's refused add does.
+    /// Entities kept out of the level, counted so `/summon` can fail as
+    /// vanilla's refused add does.
     pub(super) joins_canceled: u32,
-    /// The highest entity id `native_entity_join_level` has been told of.
+    /// The highest entity id reported so far.
     pub(super) joined_mark: u32,
-    /// The entities mods were told of and that have not left since: id (in
-    /// increasing order), type, and whether the last leave sweep saw it.
-    /// Only filled while a mod is loaded.
+    /// The entities reported and that have not left since: id (in increasing
+    /// order), type, and whether the last leave sweep saw it.
     pub(super) live: Vec<(u32, String, bool)>,
 }
 

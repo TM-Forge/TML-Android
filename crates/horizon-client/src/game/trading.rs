@@ -466,8 +466,8 @@ impl Game<'_> {
     }
     /// `MerchantResultSlot.onTake` for each trade made (`offers`, as each
     /// was right after its trade): the statistic, `AbstractVillager.notifyTrade`'s
-    /// `villager_trade` trigger, then the mods' `native_trade_with_villager`
-    /// for a server's player (when the trader is still in the level).
+    /// `villager_trade` trigger, then the trade event for a server's player
+    /// (when the trader is still in the level).
     pub(super) fn merchant_traded(&mut self, mob: Option<u32>, offers: &[MerchantOffer]) {
         for offer in offers {
             self.award_custom_stat("traded_with_villager", 1);

@@ -26,8 +26,8 @@ import java.io.OutputStream;
 
 /**
  * What runs before the game (StarlingActivity) when it is handed something, in a process and a
- * task of its own: a file opened with TML or shared to it (a resource pack, a world, a mod,
- * the prepared resources) is copied into the game's import inbox, which the game installs from
+ * task of its own: a file opened with TML or shared to it (a resource pack, a world, the
+ * prepared resources) is copied into the game's import inbox, which the game installs from
  * (crates/horizon-client/src/import.rs); and a restart the game asked for starts it again once
  * its old process has ended.
  */
@@ -117,8 +117,8 @@ public final class LauncherActivity extends Activity {
     }
 
     /**
-     * While the game starts again (a world whose mods are not the running ones): a screen of its
-     * own, dark, landscape and without bars as the game is, so the phone does not show what is
+     * While the game starts again (on a world the running process does not hold): a screen of
+     * its own, dark, landscape and without bars as the game is, so the phone does not show what is
      * under this see-through activity between the two processes, as if the game had closed.
      */
     @SuppressWarnings("deprecation")

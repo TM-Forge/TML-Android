@@ -250,7 +250,7 @@ fn text(nbt: &Compound, key: &str) -> Option<String> {
 /// hands the template's block entity NBT to `loadWithComponents`, which is
 /// what a chunk load does with a saved one.
 fn generated_block_entity(block: &str, nbt: &Compound) -> Option<BlockEntity> {
-    // A mod sign has no vanilla block name; its saved entity id is still vanilla's.
+    // A non-vanilla sign has no vanilla block name; its saved entity id is still vanilla's.
     let fallback = BlockEntity::for_block(block).or_else(|| {
         let id = text(nbt, "id")?;
         if !block.starts_with("minecraft:")

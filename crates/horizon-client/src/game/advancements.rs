@@ -327,10 +327,8 @@ impl Game<'_> {
             return;
         }
         let data = self.options.resources.join("data");
-        // The world's packs' advancements go over the game's own, and a
-        // native mod's contributed files are already among them: the tables
-        // were built for this open (`build_world_tables`), so the hook is
-        // asked once, not again here.
+        // The world's packs' advancements go over the game's own: the tables
+        // were built for this open (`build_world_tables`).
         let files = match &self.world_tables {
             Some(tables) => tables.files.clone(),
             None => super::functions::content_overlay(

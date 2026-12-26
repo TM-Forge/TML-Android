@@ -230,8 +230,8 @@ impl Game<'_> {
     /// A click on the guest's open furnace, blast furnace, smoker or brewing stand:
     /// the host's `AbstractFurnaceMenu` (fuel slot, take-only result, quick moves by
     /// recipe and fuel), `BrewingStandMenu` (one bottle per slot, ingredient and
-    /// blaze powder slots) or a content mod's menu type (`Kind::Mod`) over the
-    /// block entity's slots. False for other windows.
+    /// blaze powder slots) or a generic menu type over the block entity's
+    /// slots. False for other windows.
     pub(super) fn lan_machine_click(
         &mut self,
         host: &mut LanHost,

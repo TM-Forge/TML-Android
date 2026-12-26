@@ -26,7 +26,7 @@ pub fn breathe(vanilla: Breath) -> Breath {
     }
 }
 
-/// A drowning tick as the mods left it.
+/// A drowning tick.
 pub struct Drowning {
     pub damage: Option<f32>,
 }
@@ -88,7 +88,7 @@ mod tests {
         assert_eq!(apply(300, 300, drowning), (299, false));
         assert_eq!(apply(-18, 300, drowning), (-19, false));
         assert_eq!(apply(-19, 300, drowning), (0, true));
-        // The oxygen bonus can spare a tick, and a mod can take more.
+        // The oxygen bonus can spare a tick, and the rate can take more.
         let spared = Breath {
             consume: 0,
             ..drowning

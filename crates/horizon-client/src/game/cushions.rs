@@ -347,8 +347,8 @@ impl Game<'_> {
         // `Entity.startRiding`: a passenger first gets off what it rides
         // (`stopRiding`), so a seated player moves to this cushion.
         self.stop_riding();
-        // startRiding stops when stopRiding left the passenger seated (a mod
-        // canceled the dismount).
+        // startRiding stops when stopRiding left the passenger seated (the
+        // dismount was canceled).
         if self.riding.is_some() {
             return true;
         }

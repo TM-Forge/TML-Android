@@ -271,8 +271,8 @@ impl Cache {
         }
         made
     }
-    /// A corner's mask, at most [`CORNER_MAX`] pixels a side: a larger one (a mod's big touch
-    /// button) is that one stretched, so a few large radii cannot fill the region (and empty
+    /// A corner's mask, at most [`CORNER_MAX`] pixels a side: a larger one (a big touch
+    /// control) is that one stretched, so a few large radii cannot fill the region (and empty
     /// the whole cache) frame after frame, each recomputed at 16 samples a pixel.
     fn corner(&mut self, atlas: &HudAtlas, r: u16, ring: bool) -> Option<Rect> {
         let r = r.min(CORNER_MAX);

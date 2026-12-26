@@ -116,12 +116,11 @@ pub(super) fn content_overlay(
 }
 
 /// The files the content tables load from: the world's enabled packs'
-/// (`content_overlay`) with what native mods contribute for this load
-/// (`native_data_pack_files`) below them. `PackOverlay::top` is a path's last
-/// file, so a pack's file still overrides a mod's for the same path, and a
-/// later contribution overrides an earlier one, as packs do. `Game` builds
-/// its tables through here on a world's first open and on `/reload`, so the
-/// mods are asked once per load.
+/// (`content_overlay`) with the `contributed` files for this load below them.
+/// `PackOverlay::top` is a path's last file, so a pack's file still overrides
+/// a contributed file for the same path, and a later contribution overrides
+/// an earlier one, as packs do. `Game` builds its tables through here on a
+/// world's first open and on `/reload`.
 pub(super) fn overlay_files(
     world_root: &std::path::Path,
     resources: &std::path::Path,
@@ -133,13 +132,13 @@ pub(super) fn overlay_files(
     if contributed.is_empty() {
         return files;
     }
-    // A path's mod files in contribution order, under the pack files.
+    // A path's contributed files in contribution order, under the pack files.
     let mut mods: std::collections::BTreeMap<String, Vec<Vec<u8>>> = Default::default();
     for (path, bytes) in contributed {
         // One bad file would fail its whole table and drop the world's pack
         // content with it, so it is skipped alone: every kind is JSON.
         if let Err(e) = serde_json::from_slice::<serde_json::Value>(&bytes) {
-            log::warn!("TML: a native mod's data pack file {path} is not JSON, skipped: {e}");
+            log::warn!("TML: data pack file {path} is not JSON, skipped: {e}");
             continue;
         }
         mods.entry(path).or_default().push(bytes);
@@ -152,7 +151,7 @@ pub(super) fn overlay_files(
         merged.append(versions);
         *versions = merged;
     }
-    // The paths only a mod has.
+    // The paths only a contribution has.
     files.extend(mods);
     files
 }
@@ -1013,11 +1012,10 @@ mod tests {
         }
     }
 
-    /// What a native mod contributes (`native_data_pack_files`) joins the load
-    /// the tables are built from, a world's first open and `/reload` alike
-    /// (`Game::build_world_tables` is both), and sits below the world's own
-    /// packs. Each load asks again, so it is the current contribution that
-    /// counts.
+    /// Contributed files join the load the tables are built from, a world's
+    /// first open and `/reload` alike (`Game::build_world_tables` is both),
+    /// and sit below the world's own packs. Each load asks again, so it is
+    /// the current contribution that counts.
     #[test]
     fn contributed_files_join_the_load_below_the_worlds_packs() {
         let dir = std::env::temp_dir().join(format!("horizon-contributed-{}", std::process::id()));
@@ -1044,7 +1042,7 @@ mod tests {
             ],
         );
         // The pack's file is the path's last (`PackOverlay::top`), and its
-        // `replace` drops what the mod put below it.
+        // `replace` drops what the contribution put below it.
         let (_, versions) = files
             .iter()
             .find(|(id, _)| id == "tags/pkg:item/both")
@@ -1054,7 +1052,7 @@ mod tests {
         let tags = horizon_items::items::load_tags(&dir, "item", &overlay).unwrap();
         assert!(tags["pkg:both"].contains("pkg:from_pack"));
         assert!(!tags["pkg:both"].contains("pkg:from_mod"));
-        // A path only the mod has reaches the tables too.
+        // A path only the contribution has reaches the tables too.
         assert_eq!(
             tags["pkg:mod_only"].iter().collect::<Vec<_>>(),
             ["pkg:only_mod"]

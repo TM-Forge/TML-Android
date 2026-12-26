@@ -1,4 +1,4 @@
-//! Typed native-mod data attached to server-owned holders.
+//! Typed server-owned data attached to holders.
 use std::{
     any::Any,
     collections::{BTreeMap, BTreeSet},
@@ -61,7 +61,7 @@ pub struct AttachmentCodec<T> {
     pub decode: fn(&Compound) -> Result<T, AttachmentError>,
 }
 
-/// A mod-defined attachment key and its value's behavior.
+/// An attachment key chosen by a data pack and its value's behavior.
 pub struct AttachmentType<T: 'static> {
     pub namespace: &'static str,
     pub name: &'static str,

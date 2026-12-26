@@ -996,8 +996,8 @@ mod tests {
     }
 
     /// A shift-click trades several times in one session: each `Traded`
-    /// event keeps the offer as it was right after its own trade, which is
-    /// what the mods hear (`TradeWithVillagerEvent` per `onTake`).
+    /// event keeps the offer as it was right after its own trade
+    /// (`TradeWithVillagerEvent` per `onTake`).
     #[test]
     fn each_trade_event_keeps_its_own_offer() {
         let items = items();

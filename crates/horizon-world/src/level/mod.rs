@@ -324,9 +324,9 @@ pub trait LevelAccess {
     fn allow_hopper_pickup_item(&self, _pos: BlockPos, _item: &str, _count: u32) -> bool {
         true
     }
-    /// Whether `kind` may spread from `from` to `to`: a native mod may refuse
-    /// (land claims), and the block at `to` stays as it is. Fire asks after
-    /// its random draws, which a refusal doesn't change. The default allows.
+    /// Whether `kind` may spread from `from` to `to`: a refusal leaves the
+    /// block at `to` as it is. Fire asks after its random draws, which a
+    /// refusal doesn't change. The default allows.
     fn allow_spread(&self, _kind: Spread, _from: BlockPos, _to: BlockPos) -> bool {
         true
     }
@@ -427,20 +427,20 @@ pub trait LevelAccess {
     ) {
     }
     /// `BonemealableBlock.isValidBonemealTarget` for the block `state` at
-    /// `pos`, a block the port knows no `BonemealableBlock` for: a native mod
+    /// `pos`, a block the port knows no `BonemealableBlock` for: an override
     /// answers it for its own blocks, and bone meal is then used up on one as
     /// vanilla uses it up (the caller fires the growth particles and consumes
     /// the meal). Asked on both sides, as vanilla asks it on both (a client
-    /// predicts the use with it), so a mod that can only grow on a server says
-    /// so with `is_client_side`. `Some(false)` refuses it, even a block whose
-    /// template takes bone meal; `None` (the default) leaves the block its own
-    /// `BonemealableBlock`, or none.
+    /// predicts the use with it), so a block that can only grow on a server
+    /// says so with `is_client_side`. `Some(false)` refuses it, even a block
+    /// whose template takes bone meal; `None` (the default) leaves the block
+    /// its own `BonemealableBlock`, or none.
     fn is_valid_bonemeal_target(&self, _pos: BlockPos, _state: BlockStateId) -> Option<bool> {
         None
     }
     /// `BonemealableBlock.isBonemealSuccess` for the block `state` at `pos`,
     /// after `is_valid_bonemeal_target` said yes: whether it grows this time.
-    /// Vanilla draws the level's random here, so a mod's draws through
+    /// Vanilla draws the level's random here, so an override's draws through
     /// [`LevelAccess::random`] stay in vanilla's order. The default says no.
     fn is_bonemeal_success(&mut self, _pos: BlockPos, _state: BlockStateId) -> bool {
         false
@@ -471,7 +471,7 @@ pub trait LevelAccess {
     }
     /// `Block.getStateForPlacement(BlockPlaceContext)` for the block whose
     /// default state is `state`, before the block computes the state it is
-    /// placed in: a native mod chooses it for its own blocks (a block that
+    /// placed in: an override may choose it for its own blocks (a block that
     /// faces the player, sits on the clicked face, or comes waterlogged).
     /// `context` is vanilla's `BlockPlaceContext`, `fluid` the fluid in the
     /// position the block would go in. `answer` starts empty: `Some(Some(s))`
@@ -719,9 +719,9 @@ pub trait LevelAccess {
     ) -> u8 {
         0
     }
-    /// Whether a block entity a mod made lives at `pos` (`native_block_entity`),
-    /// whatever its block's template: it is removed with its block and no piston
-    /// moves it, as for a template that has one.
+    /// Whether a non-vanilla block entity lives at `pos`, whatever its block's
+    /// template: it is removed with its block and no piston moves it, as for a
+    /// template that has one.
     fn has_mod_block_entity(&self, _pos: BlockPos) -> bool {
         false
     }

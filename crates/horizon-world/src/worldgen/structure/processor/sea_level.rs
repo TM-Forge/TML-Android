@@ -99,7 +99,7 @@ impl Waterlog {
 }
 
 /// `horizon:keep_world_block`: StructureVoidProcessor. The block entity
-/// stays the template's, as the mod's does.
+/// stays the template's.
 #[derive(Clone, Debug)]
 pub struct KeepWorldBlock {
     blocks: BTreeSet<String>,
@@ -141,7 +141,7 @@ impl KeepWorldBlock {
 /// In the chunk being generated, a block that can be waterlogged takes
 /// `waterlogged` from the world's fluid there (water, still or flowing, or a
 /// waterlogged block), so a template's wet block placed on land is dry; a
-/// block placed in water gets a block tick, as the mod schedules one.
+/// block placed in water gets a block tick, as the source schedules one.
 pub struct WaterlogInWorldWater;
 impl WaterlogInWorldWater {
     pub(super) fn process<W: PlacementContext>(
@@ -157,8 +157,8 @@ impl WaterlogInWorldWater {
             return Ok(Some(info));
         }
         let water = world_water(world, registry, info.pos)?;
-        // The mod's height check (min to max build height) holds for every
-        // block of the chunk.
+        // The height check (min to max build height) holds for every block of
+        // the chunk.
         if water && world.inside_build_height(info.pos)? {
             world.schedule_block_tick(info.pos, info.state, 0)?;
         }

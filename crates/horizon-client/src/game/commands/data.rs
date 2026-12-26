@@ -29,7 +29,7 @@ fn set_key(tag: &mut Tag, key: &str, value: Tag) {
     }
 }
 /// `EntityType.loadEntityRecursive` snaps every entity of the stack,
-/// passengers included, to the position (`/summon`, `native_summon`).
+/// passengers included, to the position (`/summon`).
 pub(in crate::game) fn place_summoned(tag: &mut Tag, pos: [f64; 3]) {
     let p = pos.map(|v| Tag::Double(v.to_bits()));
     set_key(tag, "Pos", Tag::List(p.to_vec()));
@@ -382,7 +382,7 @@ impl Game<'_> {
             }
             "block" => {
                 let p = self.block_pos_arg(ctx, &format!("{prefix}Pos"))?;
-                // A content mod's machine keeps its block entity as a saved tag (read only here).
+                // A block's block entity must exist in the world (read only here).
                 let machine = false;
                 if !self.world.block_entities.contains_key(&(p[0], p[1], p[2])) && !machine {
                     return Err(err("commands.data.block.invalid", &[]));
@@ -892,7 +892,7 @@ impl Game<'_> {
         let from = self.mobs.len();
         let canceled = self.persist.joins_canceled;
         let target = self.spawn_entity_from_nbt(tag);
-        // A mod kept the entity out: tryAddFreshEntityWithPassengers is false.
+        // The entity was kept out: tryAddFreshEntityWithPassengers is false.
         if self.persist.joins_canceled != canceled
             && target.is_none_or(|t| self.target_position(t).is_none())
         {

@@ -64,7 +64,7 @@ pub struct CuboidModel {
     pub textures: BTreeMap<String, TextureSlot>,
     pub elements: Option<Vec<Option<Element>>>,
     pub display: Option<ItemTransforms>,
-    /// NeoForge's OBJ loader (mods' blocks): the mesh file it names; its faces, once read beside
+    /// NeoForge's OBJ loader: the mesh file it names; its faces, once read beside
     /// the model (`mesh`), are drawn with the elements.
     pub obj: Option<ObjSource>,
     pub mesh: Option<std::sync::Arc<Vec<crate::obj::MeshFace>>>,
@@ -147,7 +147,7 @@ impl CuboidModel {
     /// trailing input unread. The pinned native entry point uses strict JSON.
     pub fn from_json(json: &str) -> Result<Self> {
         let json = json.strip_prefix('\u{feff}').unwrap_or(json);
-        // NeoForge's composite models (mods' blocks): one model of their children's elements.
+        // NeoForge's composite models: one model of their children's elements.
         if json.contains("composite")
             && let Some(flat) = flatten_composite(json)
         {

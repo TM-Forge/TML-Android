@@ -711,7 +711,7 @@ mod tests {
         }
     }
 
-    /// A flying speed a mod set goes out in every abilities packet (a game
+    /// A flying speed set for the player goes out in every abilities packet (a game
     /// mode change's, a respawn's), is saved as vanilla's `abilities.flySpeed`
     /// and comes back when the player does; a file without one is vanilla's 0.05.
     #[test]

@@ -1,4 +1,4 @@
-//! Start rules a carried structure mod adds on top of vanilla's jigsaw.
+//! Start rules a carried structure adds on top of vanilla's jigsaw.
 //!
 //! Repurposed Structures and Moog's Structure Lib give their jigsaw
 //! structures checks that run before the pieces are laid out: every biome
@@ -156,7 +156,7 @@ impl StartChecks {
         }
         if let Some(check) = self.liquid {
             let (filled, solid) = queries.liquid_column(x0 + 7, z0 + 7);
-            // From the top down to the block above the bottom, as the mods loop.
+            // From the top down to the block above the bottom, as the source loops.
             let index = match check {
                 LiquidCheck::Top => (1..filled.len()).rev().find(|&i| filled[i]),
                 LiquidCheck::Lowest => Some(1).filter(|&i| i < filled.len()),
@@ -176,7 +176,7 @@ impl StartChecks {
                     let height = queries.first_free_height((cx << 4) + 7, (cz << 4) + 7, kind);
                     highest = highest.max(height);
                     lowest = lowest.min(height);
-                    // Both bounds test the lowest height so far, as the mods do.
+                    // Both bounds test the lowest height so far, as the source does.
                     if self.min_y.is_some_and(|m| lowest < m)
                         || self.max_y.is_some_and(|m| lowest > m)
                     {

@@ -1,6 +1,6 @@
 //! Items' default components, as everything in the game reads them: the
-//! resource root's `items.json` (vanilla's default-component report, with a
-//! content mod's items).
+//! resource root's `items.json` (vanilla's default-component report, with
+//! items from every namespace).
 //! The item table, loot, enchanting, item models and the other readers all
 //! come through [`read`].
 
@@ -45,7 +45,7 @@ mod tests {
     use std::fs;
 
     /// A data pack's stack size is kept to vanilla's 1..=99, so stack
-    /// arithmetic never sees a 0, and a mod may raise it above 99 (up to the
+    /// arithmetic never sees a 0, and a pack may raise it above 99 (up to the
     /// count the wire and the save carry).
     #[test]
     fn data_pack_sizes_stay_in_vanilla_range() {

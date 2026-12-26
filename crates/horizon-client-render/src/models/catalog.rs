@@ -262,7 +262,7 @@ impl StateModels {
             }
         }
         for block in blocks.iter().copied().collect::<BTreeSet<_>>() {
-            // Vanilla blocks come bare; content mods' blocks with their namespace.
+            // Vanilla blocks come bare; other blocks with their namespace.
             let (namespace, path) = block.split_once(':').unwrap_or(("minecraft", block));
             let name = format!("{namespace}:{path}");
             let facts = facts.get(&name).ok_or("missing block model state schema")?;

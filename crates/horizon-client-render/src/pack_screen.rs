@@ -362,7 +362,7 @@ pub struct PackScreen {
     pub changed: bool,
     /// The packs' icons by their [`icon_texture`].
     icons: HashMap<String, Arc<[u8]>>,
-    /// Data packs and world mods (Create New World's) rather than resource packs.
+    /// Data packs (Create New World's) rather than resource packs.
     pub data: bool,
 }
 
@@ -420,8 +420,8 @@ impl PackScreen {
     }
     fn title(&self) -> Text {
         if self.data {
-            // TML: the world's content mods are chosen here too.
-            Text::literal("Select Mods and Data Packs")
+            // TML: the world's packs are chosen here too.
+            Text::literal("Select Data Packs")
         } else {
             self.title.clone()
         }

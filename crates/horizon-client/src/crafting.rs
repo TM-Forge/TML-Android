@@ -26,7 +26,7 @@ pub struct Ingredient {
     /// The same items in `HolderSet` order (`display`).
     pub order: Vec<String>,
     /// NeoForge's shapes, with their children parsed: matching a concrete
-    /// stack asks each child its own `test` (a mod's kind among them),
+    /// stack asks each child its own `test` (a non-vanilla kind among them),
     /// as on NeoForge — the flat list above only names items.
     pub children: Option<(Shape, Vec<Self>)>,
 }
@@ -1319,17 +1319,16 @@ impl Recipes {
         Self::from_sources(root, items, overlay, sources)
     }
     /// The recipe files the tables are built from, each id once: vanilla's by
-    /// bare name, then the content mods' as `<ns>:<name>`, the world's packs'
+    /// bare name, then other namespaces' as `<ns>:<name>`, the world's packs'
     /// over them (`overlay`), parsed, and only those whose load conditions
     /// hold. A server sends some of them to its clients (`recipe_content`).
     pub fn sources(root: &Path, overlay: &PackOverlay) -> Result<Vec<(String, Value)>> {
-        // Vanilla's recipes by bare name, then content mods' as `<ns>:<name>`.
+        // Vanilla's recipes by bare name, then other namespaces' as `<ns>:<name>`.
         let mut sources: Vec<(String, Vec<u8>)> = Vec::new();
-        // NeoForge's load conditions: `mod_loaded` asks which mods' data is
-        // in this root (`minecraft`, always, and the content mods').
-        // `mod_loaded` asks which mods are loaded, not which namespaces
-        // they own: a mod that also owns a namespace doesn't make that
-        // namespace another mod.
+        // NeoForge's load conditions: `mod_loaded` asks which ids' data is in
+        // this root (`minecraft`, always). It asks which ids are loaded, not
+        // which namespaces they own: an id that also owns a namespace doesn't
+        // make that namespace another id.
         let mods: Vec<String> = vec!["minecraft".to_owned()];
         for file in &crate::json_folder::read(&root.join("data/minecraft/recipe"))?.files {
             sources.push((file.name.clone(), file.bytes()?.to_vec()));
@@ -1850,8 +1849,8 @@ mod tests {
         }
     }
 
-    /// A mod's recipe whose ingredient is one of NeoForge's standard shapes
-    /// loads and carries the resolved items, where the plain string parser
+    /// A recipe whose ingredient is one of NeoForge's standard shapes loads
+    /// and carries the resolved items, where the plain string parser
     /// used to drop the file whole.
     #[test]
     fn a_neoforge_ingredient_recipe_loads() {

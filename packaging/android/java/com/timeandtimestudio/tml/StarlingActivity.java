@@ -571,8 +571,8 @@ public class StarlingActivity extends NativeActivity {
                 return true;
             }
         }
-        // A folder the Files app can't show at all (the app's own native mods) is the game's to
-        // explain: it offers the TML folder.
+        // A folder the Files app can't show at all is the game's to explain: it offers the
+        // TML folder.
         if (id != null || shared) {
             runOnUiThread(new Runnable() {
                 @Override

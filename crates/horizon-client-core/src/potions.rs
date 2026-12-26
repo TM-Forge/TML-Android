@@ -9,7 +9,7 @@ pub enum Category {
     Harmful,
     Neutral,
 }
-/// A `MobEffect`: id (vanilla's without namespace, a mod's `<ns>:<path>`),
+/// A `MobEffect`: id (vanilla's without namespace, non-vanilla `<ns>:<path>`),
 /// colour, category, instantaneous.
 #[derive(Clone, Copy, Debug)]
 pub struct EffectDef {
@@ -85,9 +85,9 @@ pub const EFFECTS: &[EffectDef] = &[
     fx("infested", 9214860, H),
     fx("breath_of_the_nautilus", 65518, B),
 ];
-/// The effects content mods declare, registered after vanilla's.
+/// The effects registered beyond vanilla's, after them.
 static MOD_EFFECTS: OnceLock<Vec<EffectDef>> = OnceLock::new();
-/// Registers the content mods' effects, `<ns>:<path>` ids in registry order.
+/// Registers non-vanilla effects, `<ns>:<path>` ids in registry order.
 /// The list is set once per process: false when it already was, and the
 /// effects stay those of the first call until the game restarts.
 pub fn register_mod_effects(effects: impl IntoIterator<Item = (String, u32, Category)>) -> bool {
@@ -103,11 +103,11 @@ pub fn register_mod_effects(effects: impl IntoIterator<Item = (String, u32, Cate
         .collect();
     MOD_EFFECTS.set(defs).is_ok()
 }
-/// The content mods' effects, in registry order.
+/// The registered non-vanilla effects, in registry order.
 pub fn mod_effects() -> &'static [EffectDef] {
     MOD_EFFECTS.get().map_or(&[], Vec::as_slice)
 }
-/// Every registered effect: vanilla's, then the content mods'.
+/// Every registered effect: vanilla's, then the non-vanilla ones.
 pub fn all_effects() -> impl Iterator<Item = &'static EffectDef> {
     EFFECTS.iter().chain(mod_effects())
 }
@@ -118,7 +118,7 @@ pub fn effect(id: &str) -> Option<&'static EffectDef> {
         None => mod_effect(id),
     }
 }
-/// A content mod's effect id (`<ns>:<path>`), not vanilla's with or
+/// A non-vanilla effect id (`<ns>:<path>`), not vanilla's with or
 /// without `minecraft:`.
 #[inline]
 pub fn is_mod_effect(id: &str) -> bool {
@@ -138,7 +138,7 @@ pub fn description_id(id: &str) -> String {
 }
 /// The effect's sprite in the GUI atlas (`Hud.getMobEffectSprite`: the key
 /// with `mob_effect/` before its path): `mob_effect/<path>` for vanilla's,
-/// `<ns>:mob_effect/<path>` for a mod's.
+/// `<ns>:mob_effect/<path>` for a non-vanilla effect.
 pub fn sprite(id: &str) -> String {
     let mut out = String::new();
     push_sprite(&mut out, id);
@@ -158,7 +158,7 @@ pub fn push_sprite(out: &mut String, id: &str) {
     out.push_str("mob_effect/");
     out.push_str(path);
 }
-/// Namespaced effect ids for mob effect storage; a mod's id already is.
+/// Namespaced effect ids for mob effect storage; a non-vanilla id already is.
 pub fn namespaced(id: &'static str) -> &'static str {
     static IDS: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
     let key = id.strip_prefix("minecraft:").unwrap_or(id);

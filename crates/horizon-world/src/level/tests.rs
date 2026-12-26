@@ -3138,7 +3138,7 @@ fn the_level_chooses_the_state_a_block_is_placed_in() {
     let stone = f.registry.default_state("minecraft:stone").unwrap();
     let furnace = f.registry.default_state("minecraft:furnace").unwrap();
     let furnace_block = b.block(furnace);
-    // The same block facing another way: what a mod block's hook answers.
+    // The same block facing another way: what the placement hook answers.
     let facing = |direction: &str| {
         let mut s = f.registry.state(furnace).unwrap().clone();
         s.properties.insert("facing".into(), direction.into());
@@ -3369,7 +3369,7 @@ fn survive_hooks_answer_for_the_block() {
         place(&mut level, &mut ticks, "minecraft:dandelion"),
         PlaceOutcome::Failed
     );
-    // A mod's mayPlaceOn names stone: placed, through the dandelion's own canSurvive.
+    // `mayPlaceOn` names stone: placed, through the dandelion's own canSurvive.
     level.ground = Some((b.block(dandelion), b.block(stone)));
     assert!(matches!(
         place(&mut level, &mut ticks, "minecraft:dandelion"),

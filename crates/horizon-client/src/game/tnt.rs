@@ -142,14 +142,13 @@ impl PrimedTnt {
 }
 
 impl Game<'_> {
-    /// Asks the mods whether the TNT at `pos` may be primed
-    /// (`native_tnt_primed`); the acting guest, if any, is its player.
+    /// Whether the TNT at `pos` may be primed.
     pub(super) fn tnt_prime_allowed(&mut self, pos: BlockPos) -> bool {
         let mut cancel = false;
         !cancel
     }
-    /// Primes TNT a level event announced, or, when the mods refuse, puts
-    /// back the block the fire or signal had already taken out.
+    /// Primes TNT a level event announced, or, when refused, puts back the
+    /// block the fire or signal had already taken out.
     pub(super) fn prime_tnt_event(&mut self, pos: BlockPos, rot: f64) {
         if self.tnt_prime_allowed(pos) {
             self.add_primed_tnt(pos, rot, 80, None, None);

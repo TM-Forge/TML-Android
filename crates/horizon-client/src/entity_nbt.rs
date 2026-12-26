@@ -2454,7 +2454,7 @@ const THROWABLE_ITEMS: [&str; 6] = [
     "minecraft:lingering_potion",
     "minecraft:experience_bottle",
 ];
-/// The item a throwable flies as: its stack (a potion's), the mod type's
+/// The item a throwable flies as: its stack (a potion's), the custom type's
 /// item, or the item its entity type is named after.
 fn throwable_item(kind: &ProjectileKind) -> Option<&str> {
     match kind {
@@ -2464,7 +2464,7 @@ fn throwable_item(kind: &ProjectileKind) -> Option<&str> {
     }
 }
 
-/// The thrown kind an entity id names: vanilla's, or a content mod's type.
+/// The thrown kind an entity id names: vanilla's, or a registered type.
 /// A potion flies as the item its entity type names, which is the item a
 /// summoned one has when it names none (`getDefaultItem`).
 pub fn throwable_kind(id: &str) -> Option<ProjectileKind> {
@@ -4456,7 +4456,7 @@ mod sheep_nbt_tests {
         assert_eq!(back.extra.description, D::Custom(own));
     }
 
-    /// The only lib test that registers mod effects (once per process).
+    /// The only lib test that registers custom effects (once per process).
     #[test]
     fn a_mob_keeps_a_mod_effect() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -5596,7 +5596,7 @@ mod mod_thrown_nbt_tests {
         p.no_gravity = true;
         let tag = throwable_to_nbt(&p, [1; 4], None, None).unwrap();
         assert!(throwable_from_nbt(&tag, None).unwrap().no_gravity);
-        // a type no mod declares now is not a thrown kind.
+        // a type not declared now is not a thrown kind.
         assert!(throwable_kind("gone:bolt").is_none());
     }
     fn summoned(id: &str, extra: &[(&str, Tag)]) -> Tag {

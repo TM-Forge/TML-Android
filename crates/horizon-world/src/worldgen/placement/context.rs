@@ -74,7 +74,7 @@ pub trait PlacementContext {
     }
     /// ChunkAccess.setBlockState(pos, state, false) in generation (a
     /// ProtoChunk write with its heightmaps, no neighbour or block-entity
-    /// effects), as mods' structure processors write past their template.
+    /// effects), as structure processors write past their template.
     /// Worlds without generation chunks write the section.
     fn set_chunk_block(
         &mut self,

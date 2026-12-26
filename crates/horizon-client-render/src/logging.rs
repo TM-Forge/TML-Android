@@ -73,7 +73,7 @@ static PLAYER: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 /// What is a player's own goes there: `options.txt` and the settings files beside it,
 /// `logs/`, `crash-reports/`, `horizon-player.txt`, `servers.dat`, `hotbar.nbt` and
 /// `screenshots/`. What the game folder's players share stays in it: saves, resource and
-/// shader packs, mods and their config, caches.
+/// shader packs, caches.
 pub fn set_player_dir(dir: PathBuf) {
     let _ = fs::create_dir_all(&dir);
     let _ = PLAYER.set(dir);
@@ -94,7 +94,7 @@ pub fn player_dir_override() -> Option<&'static Path> {
 }
 
 /// Where the files all players share live, for settings kept beside `options.txt` in
-/// `options_dir` (the enabled mods): that folder, unless `--player-dir` moved `options.txt`
+/// `options_dir` (the enabled packs): that folder, unless `--player-dir` moved `options.txt`
 /// out of the game folder.
 pub fn shared_dir(options_dir: &Path) -> PathBuf {
     shared_dir_of(PLAYER.get().map(PathBuf::as_path), options_dir, || {
@@ -753,7 +753,7 @@ mod tests {
     #[test]
     fn a_player_dir_keeps_the_shared_files_in_the_game_folder() {
         let (game, player) = (Path::new("/games/shared"), Path::new("/games/players/alex"));
-        // options.txt moved to the player's folder: the enabled mods stay the game folder's.
+        // options.txt moved to the player's folder: shared settings stay in the game folder.
         assert_eq!(shared_dir_of(Some(player), player, || game.into()), game);
         // No --player-dir, or a splitscreen profile's own folder: beside options.txt as before.
         assert_eq!(shared_dir_of(None, game, || unreachable!()), game);

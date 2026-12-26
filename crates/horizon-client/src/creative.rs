@@ -23,8 +23,8 @@ pub struct Tab {
     /// `CreativeModeTab.Type.HOTBAR`: the saved toolbars, filled when the
     /// tab is selected (`set_saved_hotbars`).
     pub hotbar: bool,
-    /// The page of tabs it is on: vanilla's are 0, mods' after, as NeoForge
-    /// pages them.
+    /// The page of tabs it is on: vanilla's are 0, extra tabs after, as
+    /// NeoForge pages them.
     pub page: u32,
 }
 impl Tab {
@@ -501,7 +501,7 @@ impl Creative {
             self.search.reset_blink();
         }
     }
-    /// How many pages of tabs there are (1 without mods' tabs).
+    /// How many pages of tabs there are (1 without extra tabs).
     pub fn pages(&self) -> u32 {
         self.tabs.iter().map(|t| t.page + 1).max().unwrap_or(1)
     }

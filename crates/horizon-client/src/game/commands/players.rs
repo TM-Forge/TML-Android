@@ -62,8 +62,8 @@ impl Game<'_> {
     }
 
     /// `PlayerList.getPlayerByName`: names are not case sensitive. TML:
-    /// on a server where a mod gave players nicknames
-    /// (`native_set_nickname`), a name no player has finds the player going
+    /// on a server where a player has a nickname, a name no player has finds
+    /// the player going
     /// by it, without its `~` or with it (quoted), so `/msg` and `/tell`
     /// reach a player by the name chat shows. No nickname, no change.
     pub(super) fn player_named(&self, name: &str) -> Option<Target> {

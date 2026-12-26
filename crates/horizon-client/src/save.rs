@@ -2354,7 +2354,7 @@ struct LodRegion {
 /// it was read show in the far view this long after.
 const LOD_REGION_TTL: std::time::Duration = std::time::Duration::from_secs(10);
 impl SaveDir {
-    /// This dimension's server-owned mod attachments: `data/horizon/attachments.dat`, TML's
+    /// This dimension's server-owned attachments: `data/horizon/attachments.dat`, TML's
     /// own namespace. A file that doesn't read is moved aside to `attachments.dat.corrupt`, with
     /// a warning, and the level opens without them (as vanilla's `SavedDataStorage` starts a
     /// saved data over when its file is broken), so the next save can't overwrite it.
@@ -2372,7 +2372,7 @@ impl SaveDir {
             .unwrap_or_else(|why| {
                 let aside = path.with_extension("dat.corrupt");
                 log::warn!(
-                    "{}: {why}; mod attachments start over, the file is kept as {}",
+                    "{}: {why}; attachments start over, the file is kept as {}",
                     path.display(),
                     aside.display()
                 );
@@ -2381,7 +2381,7 @@ impl SaveDir {
             })
     }
 
-    /// Save this dimension's server-owned mod attachments; nothing while it has none and never had.
+    /// Save this dimension's server-owned attachments; nothing while it has none and never had.
     pub fn save_attachments(
         &self,
         attachments: &horizon_world::attachments::Attachments,
@@ -7326,7 +7326,7 @@ mod tests {
         save.save_attachments(&Attachments::default()).unwrap();
         assert!(
             !root.join("data").exists(),
-            "a level without mod data writes nothing"
+            "a level without attachments writes nothing"
         );
         let data = Compound::from_iter([("example:count".into(), Tag::Int(3))]);
         save.save_attachments(&Attachments::from_nbt(data.clone()))

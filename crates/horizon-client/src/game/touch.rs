@@ -142,7 +142,7 @@ pub(super) struct Touch {
     custom_down: Vec<String>,
     /// The custom button a picture was asked for: the next one the inbox gets is its.
     import_image: Option<u32>,
-    /// The mods' buttons as last offered to the layout.
+    /// The extra buttons as last offered to the layout.
     faces: Vec<ModFace>,
     /// The Sneak button holds sneak now (`touch_sync_sneak`).
     sneaking: bool,
@@ -288,7 +288,7 @@ fn text_r(shape: Shape, r: f32) -> f32 {
 
 /// The layout editor over whatever is behind it (the world, the title, the setup's settings):
 /// every control where it will be, the selected one's chips, the opacity slider, and Done, Reset
-/// and the movement control. `face` names a button or a mod's button (and gives the latter its
+/// and the movement control. `face` names a button or an extra button (and gives the latter its
 /// icon); `shape` is a button's; `skin` is a sprite drawn whole in a control's place (TML's
 /// look, packaging/touch, or a pack's).
 pub(super) fn draw_editor(
@@ -343,7 +343,7 @@ pub(super) fn draw_editor(
         } else {
             ink(1.0)
         };
-        // A mod's button with an icon shows it, as while playing (its name is on the opacity
+        // An extra button with an icon shows it, as while playing (its name is on the opacity
         // slider once picked).
         let drawn = match target {
             Target::Extra(_) if !matches!(shape, Shape::Wide(_)) => sprite,
@@ -616,8 +616,7 @@ impl Game<'_> {
         Some((self.yaw + turn, pitch))
     }
 
-    /// A block, with no mob before it, under the finger (or the crosshair), that a press breaks:
-    /// a content mod's crank too, which a tap turns.
+    /// A block, with no mob before it, under the finger (or the crosshair), that a press breaks.
     fn touch_on_block(&self) -> bool {
         self.pick_entity_hit().is_none() && self.pick().is_some()
     }
@@ -847,7 +846,7 @@ impl Game<'_> {
             self.touch.config =
                 Some(text.map_or_else(LayoutConfig::default, |t| LayoutConfig::from_json(&t)));
         }
-        // The mods' buttons, where the player put them (or their mods do).
+        // The extra buttons, where the player put them (or their source does).
         if self.touch_shown() {
             let (faces, offered): (Vec<_>, Vec<_>) = self
                 .custom_touch_buttons()
@@ -1030,7 +1029,7 @@ impl Game<'_> {
     }
 
     /// Use the widget's focus report, not a list of screen names. Called after GUI drawing,
-    /// so the very tap that focused a mod's EditBox can open the keyboard too.
+    /// so the very tap that focused an EditBox can open the keyboard too.
     pub(super) fn touch_text_field(&mut self, field: Option<[f32; 4]>) {
         self.touch.focused_field = field;
         if let Some([px, py]) = self.touch.field_tap.take()
@@ -1378,7 +1377,7 @@ impl Game<'_> {
         }
         let layout = self.touch_layout();
         let mut ui = Ui::new(&self.gui.atlas, batch, (-1.0, -1.0));
-        // A mod's button: its plate, its icon or its label.
+        // An extra button: its plate, its icon or its label.
         let face_of = |key: &str| self.touch.faces.iter().find(|f| f.key == key);
         if closable {
             let (c, r) = layout.close;
@@ -1915,7 +1914,7 @@ pub(super) fn custom_button_size(w: f32, h: f32) -> f32 {
 }
 
 impl Game<'_> {
-    /// The atlas key of a GUI sprite: `<namespace>:my_icon` (a content mod's or a pack's,
+    /// The atlas key of a GUI sprite: `<namespace>:my_icon` (a pack's,
     /// `assets/<namespace>/textures/gui/sprites/my_icon.png`) or a plain path.
     pub(super) fn mod_sprite(&self, sprite: &str) -> Option<String> {
         let atlas = &self.gui.atlas;

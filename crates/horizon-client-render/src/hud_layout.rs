@@ -836,7 +836,7 @@ pub fn paint(batch: &mut crate::hud::HudBatch, atlas: &crate::hud::HudAtlas, dra
                 blend,
             } => {
                 // Effect sprites belong to the mob_effect atlas directory (a
-                // content mod's under its namespace); the other blitSprite
+                // non-vanilla namespace under its name); the other blitSprite
                 // ids refer to GUI sprites.
                 name.clear();
                 let effect = sprite.starts_with("mob_effect/")

@@ -148,7 +148,7 @@ pub struct LanSettings {
 
 pub(super) struct LanHost {
     pub hub: Hub,
-    /// The mods heard that everyone still here leaves with the server.
+    /// Everyone still here was told the server is leaving.
     pub players_told_left: bool,
     pub settings: LanSettings,
     pub play: HashMap<u32, super::lan_actions::GuestPlay>,
@@ -157,8 +157,7 @@ pub(super) struct LanHost {
     /// Hurt time, death and swing time (while swinging) of the mobs guests
     /// see; the players' hurt time by entity id.
     mob_state: HashMap<super::Dim, HashMap<u32, (i32, bool, Option<i32>)>>,
-    /// Each placed guest's pose as the mods last heard it
-    /// (`native_entity_pose_change`), by connection.
+    /// Each placed guest's pose as last reported, by connection.
     /// The guest each mob sees as its player, when not the host (game/lan_mobs.rs).
     /// Looked up per mob each tick: a fast hasher (never iterated).
     pub mob_players: horizon_client::fast_hash::FxHashMap<u32, u32>,
@@ -177,11 +176,9 @@ pub(super) struct LanHost {
     /// Far terrain sampled for TML clients (game/lan_far.rs); None when
     /// `horizon-lod-distance` is 0.
     pub far: Option<horizon_client::lod_net::Service>,
-    /// Native mods' commands and the level each needs, once asked
-    /// (game/native_server.rs).
+    /// Commands and the level each needs, once asked.
     pub native_commands: Option<HashMap<String, u8>>,
-    /// The players a native mod leaves out of the sleep count when they
-    /// aren't in bed (`native_sleep_ignored`).
+    /// The players left out of the sleep count when they aren't in bed.
     pub sleep_ignored: std::collections::HashSet<u128>,
     /// The entities the guests track, described again every tick
     /// (`lan_entities`) over last tick's states.
@@ -193,7 +190,7 @@ pub(super) struct LanHost {
 
 impl Game<'_> {
     /// `PlayerList.remove`: `player.awardStat(Stats.LEAVE_GAME)` before the
-    /// player is saved, heard by native mods first. Once per guest, however
+    /// player is saved. Once per guest, however
     /// often they are saved.
     pub(super) fn award_leave_game(
         &mut self,
@@ -2451,7 +2448,7 @@ impl Game<'_> {
             EquipmentSlot::Body => 65,
             EquipmentSlot::Saddle => 68,
         };
-        // The mods hear a server player's break (a creative player's gear takes no wear).
+        // A server player's break is reported (creative gear takes no wear).
         if !self.creative
             && let (Some(uuid), Some(name)) = (self.lan_acting_uuid, self.lan_acting_name.clone())
         {
@@ -2731,7 +2728,7 @@ pub(super) fn living_flags(using: Option<(usize, u32)>) -> i8 {
     using.map_or(0, |(slot, _)| if slot == OFFHAND_SLOT { 3 } else { 1 })
 }
 
-/// The name a mod hears for an equipment slot (the armor stand hook's names, plus
+/// The name reported for an equipment slot (the armor stand names, plus
 /// the two slots a mount's gear uses).
 fn equipment_slot_name(slot: horizon_world::player_inventory::EquipmentSlot) -> &'static str {
     use horizon_world::player_inventory::EquipmentSlot;
@@ -2761,7 +2758,7 @@ mod tests {
         assert_eq!(living_flags(Some((OFFHAND_SLOT, 12))), 3);
     }
 
-    /// The names a mod matches on for a broken item's slot (a contract).
+    /// The names matched on for a broken item's slot (a contract).
     #[test]
     fn a_broken_items_slot_is_named_for_mods() {
         use horizon_world::player_inventory::EquipmentSlot::*;

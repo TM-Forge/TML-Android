@@ -216,7 +216,7 @@ impl Riding {
 /// What a level's clients were last told about one entity (ServerEntity's
 /// fields), shared by every client that tracks it.
 struct ServerEntity {
-    /// What the mods hear of it when a client starts or stops tracking it.
+    /// What the clients were told when one starts or stops tracking it.
     tracked: Arc<Tracked>,
     /// The registry id of its type (None: a type the clients don't know,
     /// never paired).
@@ -681,7 +681,7 @@ impl ServerEntity {
     }
 }
 
-/// An entity a client tracks, as the mods hear of it.
+/// An entity a client tracks, as its clients were told.
 #[derive(Debug)]
 pub struct Tracked {
     pub uuid: u128,
@@ -755,8 +755,8 @@ pub struct Viewer<'a> {
     pub entity_id: i32,
     /// Its player is in spectator mode: it tracks the other spectators too.
     pub spectator: bool,
-    /// Its player's permission level: players a native mod hid from lower
-    /// levels are not tracked by it.
+    /// Its player's permission level: players hidden from lower levels are
+    /// not tracked by it.
     pub permission: u8,
     /// It accepted a move since the last tick (ChunkMap.move): every pair
     /// of it is checked again.

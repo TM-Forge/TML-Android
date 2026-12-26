@@ -69,7 +69,7 @@ impl Game<'_> {
         let Some((menu_type, kind, _)) = menu_of(station.kind) else {
             return false;
         };
-        // The mods may stop the menu; the click is spent.
+        // The menu may be stopped; the click is spent.
         if !self.guest_may_open(host, conn, menu_type, Some(station.pos)) {
             return true;
         }
@@ -80,7 +80,7 @@ impl Game<'_> {
             return true;
         };
         let mut menu = Box::new(Menu::new(kind));
-        // Without a mod the take runs AnvilMenu.onTake's order in the click itself.
+        // The take runs AnvilMenu.onTake's order in the click itself.
         if let Some(g) = host.hub.guests.iter_mut().find(|g| g.conn == conn)
             && kind == Kind::Enchanting
         {
@@ -143,7 +143,7 @@ impl Game<'_> {
                 undo = hook.then(|| menu.anvil_undo());
                 op(menu, env);
             });
-            // AnvilCraftEvent.Pre: the taken result's onTake waits for the mods.
+            // AnvilCraftEvent.Pre: the taken result's onTake runs first.
             let mut anvil_craft = gs.menu.anvil_craft.take();
             let mut cancelled = false;
             if let Some(craft) = &anvil_craft {
@@ -330,8 +330,8 @@ impl Game<'_> {
 
     /// The rest of a taken anvil or smithing result's `onTake`: the guest
     /// pays the levels, the anvil wears (level event 1030 or 1029), the
-    /// smithing table sounds (1044). An anvil's `craft` is then reported to
-    /// the mods (`AnvilCraftEvent.Post`).
+    /// smithing table sounds (1044). An anvil's `craft` is then reported
+    /// (`AnvilCraftEvent.Post`).
     fn lan_station_combined(
         &mut self,
         host: &mut LanHost,
@@ -376,7 +376,7 @@ impl Game<'_> {
         let mut costs = offers.costs;
         let mut clues = offers.clues;
         for i in 0..3 {
-            // A cost a mod changed shows the clue of the list it will give.
+            // A changed cost shows the clue of the list it will give.
             if costs[i] != offers.costs[i]
                 && let Some(stack) = gs.menu.slot(0)
             {

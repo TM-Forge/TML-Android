@@ -52,7 +52,7 @@ impl DirtySections {
     }
 }
 pub struct World {
-    /// Server-owned mod data attached to this dimension.
+    /// Server-owned data attached to this dimension.
     pub attachments: horizon_world::attachments::Attachments,
     /// The level's build range and skylight (its dimension type); its
     /// chunks hold `shape.column()`.
@@ -73,7 +73,7 @@ pub struct World {
     /// Saved entities of chunks that just loaded, spawned by the game.
     pub loaded_entities: Vec<((i32, i32), Vec<horizon_world::nbt::Tag>)>,
     /// Chunks that just came into this level from a worker, and whether each
-    /// was generated rather than read from the save: the game tells native mods.
+    /// was generated rather than read from the save.
     pub loaded_chunks: Vec<(i32, i32, bool)>,
     /// Chunks changed since the last save.
     pub modified: FxHashSet<(i32, i32)>,

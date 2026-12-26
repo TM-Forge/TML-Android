@@ -256,7 +256,7 @@ impl Containers<'_> {
             .slots()
             .get(i)?
             .as_ref()
-            // A mod can leave an empty stack in its own slots.
+            // A slot can hold an empty stack.
             .filter(|s| s.count > 0)
     }
     fn is_empty(&self, view: &View) -> bool {
@@ -371,7 +371,7 @@ impl Containers<'_> {
             }
         }
         total /= view.len().max(1) as f32;
-        // Mth.lerpDiscrete(total, 0, 15). A mod can write a stack over its own
+        // Mth.lerpDiscrete(total, 0, 15). A stack can be over its own
         // limit, so the ratio itself is clamped, as vanilla's invariant does.
         (total.min(1.0) * 14.0).floor() as i32 + i32::from(total > 0.0)
     }
@@ -576,7 +576,7 @@ impl Game<'_> {
         let Some(target) = self.slot_mut_at(view, slot) else {
             return (Some(stack), false);
         };
-        // An empty stack a mod left in its slot: the slot is free (`isEmpty`).
+        // An empty stack in a slot: the slot is free (`isEmpty`).
         if target.as_ref().is_some_and(|s| s.count == 0) {
             *target = None;
         }
@@ -933,7 +933,7 @@ impl Game<'_> {
     fn eject_into_machine(&mut self, _front: Pos, _hopper: &View) -> Option<bool> {
         None
     }
-    /// Where a container is in the world for the mods: its block, or the block a chest
+    /// Where a container is in the world: its block, or the block a chest
     /// boat or minecart is in (its view sits under a placeholder key).
     fn container_world_pos(&self, view: &View) -> [i32; 3] {
         let (x, y, z) = view.parts[0].0;
@@ -1014,7 +1014,7 @@ impl Game<'_> {
         }
         self.suck_item_entities(Some(pos), hopper, min, max)
     }
-    /// One item from the outputs of the content mod's machine above (processing.rs), when one
+    /// One item from the outputs of the machine above (processing.rs), when one
     /// with an inventory is there.
     fn suck_from_machine(&mut self, _above: Pos, _hopper: &View) -> Option<bool> {
         None

@@ -453,7 +453,7 @@ pub struct Blocks {
     pub on_face: u32,
     pub danger: u32,
     pub success: u32,
-    /// "Partly": a mod or pack that runs in part.
+    /// "Partly": a pack that runs in part.
     pub warn: u32,
     pub dark: bool,
 }

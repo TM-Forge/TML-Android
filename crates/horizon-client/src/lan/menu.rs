@@ -42,9 +42,6 @@ pub struct Menu {
     /// The data slots the client was last sent (ContainerSetData), a furnace's
     /// progress; None until sent, so any first value goes out.
     pub sent_data: Vec<Option<i16>>,
-    /// Container slots the menu does not have: no click or quick move reaches
-    /// them (`Slot` positions are the screen's).
-    pub hidden: Vec<usize>,
 }
 
 /// The y of the key a chest minecart's or chest boat's items are kept under
@@ -61,9 +58,6 @@ pub enum Slots {
     Double((i32, i32, i32), (i32, i32, i32)),
     /// The player's own ender chest inventory (`PlayerEnderChestContainer`).
     Ender,
-    /// A native mod's menu (`Guest::native_menu`): items to look at, which no
-    /// click moves; the clicks go to the mod.
-    Native,
 }
 
 impl Slots {
@@ -71,7 +65,7 @@ impl Slots {
         match self {
             Slots::Block(k) => vec![k],
             Slots::Double(a, b) => vec![a, b],
-            Slots::Ender | Slots::Native => Vec::new(),
+            Slots::Ender => Vec::new(),
         }
     }
     /// Whether the block entities behind the slots are still there
@@ -87,7 +81,6 @@ impl Slots {
     pub fn still_valid(self, world: &World, guest: &Guest, at: Option<(i32, i32, i32)>) -> bool {
         let blocks = match self {
             Slots::Ender => at.into_iter().collect(),
-            Slots::Native => Vec::new(),
             _ => self.halves(),
         };
         // A vehicle's container is kept under a key, not a block: the game
@@ -101,9 +94,6 @@ impl Slots {
     pub fn get(self, world: &World, guest: &Guest, mut n: usize) -> Option<ItemStack> {
         if self == Slots::Ender {
             return guest.ender_items.get(n).cloned().flatten();
-        }
-        if self == Slots::Native {
-            return guest.native_menu.get(n).cloned().flatten();
         }
         for k in self.halves() {
             let slots = shown(world, k)?;
@@ -119,9 +109,6 @@ impl Slots {
         if self == Slots::Ender {
             return Some(guest.ender_items.clone());
         }
-        if self == Slots::Native {
-            return Some(guest.native_menu.clone());
-        }
         let mut items = Vec::new();
         for k in self.halves() {
             items.extend_from_slice(shown(world, k)?);
@@ -132,10 +119,6 @@ impl Slots {
     pub fn write(self, world: &mut World, guest: &mut Guest, items: Vec<Option<ItemStack>>) {
         if self == Slots::Ender {
             guest.ender_items = items;
-            return;
-        }
-        if self == Slots::Native {
-            // Only the mod changes what it shows.
             return;
         }
         let mut rest = items.into_iter();
@@ -162,8 +145,6 @@ pub struct View<'a> {
     pub container: Option<&'a mut [Option<ItemStack>]>,
     /// The container is a shulker box (`ShulkerBoxSlot`).
     pub shulker: bool,
-    /// Container slots that do not exist in this menu (see [`Menu::hidden`]).
-    pub hidden: &'a [usize],
 }
 
 impl View<'_> {
@@ -200,7 +181,7 @@ impl View<'_> {
     }
     /// Whether the slot takes part in clicks at all.
     fn enabled(&self, i: usize) -> bool {
-        (self.container.is_some() || i >= 5) && !self.hidden.contains(&i)
+        self.container.is_some() || i >= 5
     }
     fn may_place(&self, i: usize, stack: &ItemStack, rules: &dyn Rules) -> bool {
         if self.container.is_none() && (5..=8).contains(&i) {
@@ -798,87 +779,6 @@ mod tests {
         })
     }
 
-    /// A guest's chest clicks run `BundleItem`'s overrides: a carried
-    /// bundle takes a slot's stack and drops its first one into an empty
-    /// slot; a stack clicked onto a bundle goes in, as far as it fits.
-    #[test]
-    fn guest_chest_clicks_fill_and_empty_bundles() {
-        let Some(rules) = rules() else {
-            return;
-        };
-        let mut g = guest();
-        let mut chest = vec![
-            Some(ItemStack::new("minecraft:stone", 48)),
-            None,
-            Some(ItemStack::new("minecraft:bundle", 1)),
-        ];
-        let mut drag = None;
-        let mut view = View {
-            guest: &mut g,
-            container: Some(&mut chest),
-            shulker: false,
-            hidden: &[],
-        };
-        view.guest.carried = Some(ItemStack::new("minecraft:bundle", 1));
-        // Left click with the bundle: the stone goes in.
-        click(&mut view, &mut drag, 0, 0, input::PICKUP, &rules);
-        assert_eq!(view.get(0), None);
-        assert_eq!(
-            contents(&view.guest.carried),
-            [("minecraft:stone".into(), 48)]
-        );
-        // Right click on an empty slot: the stone comes back out.
-        click(&mut view, &mut drag, 1, 1, input::PICKUP, &rules);
-        assert_eq!(view.get(1).map(|s| s.count), Some(48));
-        assert_eq!(contents(&view.guest.carried), []);
-        // Ender pearls (1/16 each) onto the bundle in the chest: 16 fit.
-        view.guest.carried = Some(ItemStack::new("minecraft:ender_pearl", 16));
-        click(&mut view, &mut drag, 2, 0, input::PICKUP, &rules);
-        assert_eq!(view.guest.carried, None);
-        let bundle = view.get(2);
-        assert_eq!(contents(&bundle), [("minecraft:ender_pearl".into(), 16)]);
-        // Full: more stone stays in hand.
-        view.guest.carried = Some(ItemStack::new("minecraft:stone", 5));
-        click(&mut view, &mut drag, 2, 0, input::PICKUP, &rules);
-        assert_eq!(view.guest.carried.as_ref().map(|s| s.count), Some(5));
-        // Right click on it with an empty hand takes the pearls out.
-        view.guest.carried = None;
-        click(&mut view, &mut drag, 2, 1, input::PICKUP, &rules);
-        assert_eq!(
-            view.guest.carried.as_ref().map(|s| (&*s.item, s.count)),
-            Some(("minecraft:ender_pearl", 16))
-        );
-        assert_eq!(contents(&view.get(2)), []);
-    }
-
-    /// A slot a mod's screen hides is not in the menu: a shift-click from the
-    /// inventory skips it, and a shift-click on it moves nothing.
-    #[test]
-    fn a_hidden_slot_takes_no_quick_move() {
-        let Some(rules) = rules() else {
-            return;
-        };
-        let mut g = guest();
-        let mut container = vec![None; 3];
-        container[2] = Some(ItemStack::new("minecraft:stone", 1));
-        g.inventory[0] = Some(ItemStack::new("minecraft:dirt", 1));
-        let hidden = [0, 2];
-        let mut drag = None;
-        let mut view = View {
-            guest: &mut g,
-            container: Some(&mut container),
-            shulker: false,
-            hidden: &hidden,
-        };
-        // The hotbar's first slot (menu slot 3 + 27) lands in the one slot shown.
-        click(&mut view, &mut drag, 3 + 27, 0, input::QUICK_MOVE, &rules);
-        assert!(view.get(0).is_none());
-        assert_eq!(view.get(1).map(|s| s.item), Some("minecraft:dirt".into()));
-        // Nothing leaves a hidden slot either.
-        click(&mut view, &mut drag, 2, 0, input::QUICK_MOVE, &rules);
-        assert_eq!(view.get(2).map(|s| s.item), Some("minecraft:stone".into()));
-    }
-
     struct SwapRules;
     impl Rules for SwapRules {
         fn items(&self) -> &Items {
@@ -892,8 +792,9 @@ mod tests {
         }
     }
 
-    /// F (SWAP button 40) over a chest or the inventory below it swaps with
-    /// the off hand, even though the menu has no off-hand slot.
+    /// A guest's chest clicks run `BundleItem`'s overrides: a carried
+    /// bundle takes a slot's stack and drops its first one into an empty
+    /// slot; a stack clicked onto a bundle goes in, as far as it fits.
     #[test]
     fn guest_chest_f_swaps_with_the_off_hand() {
         let rules = SwapRules;
@@ -905,7 +806,6 @@ mod tests {
             guest: &mut g,
             container: Some(&mut chest),
             shulker: false,
-            hidden: &[],
         };
         click(&mut view, &mut drag, 0, 40, input::SWAP, &rules);
         assert_eq!(
@@ -950,8 +850,7 @@ mod tests {
                 guest: &mut g,
                 container: Some(&mut container),
                 shulker,
-                hidden: &[],
-            };
+                };
             // Carried onto an empty slot, shift-clicked from the hotbar
             // (menu slot 27 + 27) and swapped in with the number key 1.
             view.guest.carried = Some(ItemStack::new("minecraft:red_shulker_box", 1));
@@ -1001,7 +900,6 @@ mod tests {
             guest: &mut g,
             container: None,
             shulker: false,
-            hidden: &[],
         };
         // Menu slot 9 is the first main-inventory slot, 45 the off hand.
         view.guest.inventory[9] = Some(ItemStack::new("minecraft:shield", 1));

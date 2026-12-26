@@ -52,7 +52,7 @@ use std::{
     sync::Arc,
 };
 
-/// Which mod's copy of the code: they differ in a few post-layout steps.
+/// Which library's copy of the code: they differ in a few post-layout steps.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Library {
     Moogs,
@@ -223,7 +223,7 @@ pub fn assemble(
     random.set_large_feature_seed(context.seed(), chunk.x, chunk.z);
     let rotation = Rotation::random(&mut random);
     let pool = pools.get(config.start_pool, resources, bindings)?;
-    // An empty start pool crashes the mod's generation; nothing starts.
+    // An empty start pool would crash generation; nothing starts.
     if pool.templates.is_empty() {
         return None;
     }
@@ -378,7 +378,7 @@ fn adjust(
     let center = pieces[0].bounding_box.center();
     let d = [start[0] - center[0], 0, start[2] - center[2]];
     for p in pieces.iter_mut() {
-        // Centring uses StructurePiece.move in both mods.
+        // Centring uses StructurePiece.move in both libraries.
         p.position = std::array::from_fn(|i| p.position[i] + d[i]);
         p.bounding_box = p.bounding_box.moved(d);
     }
@@ -487,7 +487,7 @@ fn mineshaft_top(
 ) -> i32 {
     let (x, z) = (start[0] + 7, start[2] + 7);
     let mut terrain = floor(x, z) - 1;
-    // Plane.HORIZONTAL's order; the mod takes one more off after each.
+    // Plane.HORIZONTAL's order; the source takes one more off after each.
     for (dx, dz) in [(0, -16), (16, 0), (0, 16), (-16, 0)] {
         terrain = terrain.min(floor(x + dx, z + dz)) - 1;
     }
@@ -508,7 +508,7 @@ fn average_land(
     let c = b.center();
     let (lx, lz) = (b.max[0] - b.min[0], b.max[2] - b.min[2]);
     let radius = (f64::from(lx * lx + lz * lz).sqrt() as i32) / 2;
-    // The mod's loop never ends with a step of 0; one block apart instead.
+    // The loop never ends with a step of 0; one block apart instead.
     let step = (radius / 2).max(1);
     let (min, max) = (
         limits.min_y.unwrap_or(i32::MIN),
@@ -539,7 +539,7 @@ fn average_land(
     if limits.no_liquid && !ocean_floor {
         average = average.max(f64::from(context.sea_level()));
         if let Some(max) = limits.max_y {
-            // Math.max, as the mod has it.
+            // Math.max, as the source has it.
             average = average.max(f64::from(max));
         }
     }

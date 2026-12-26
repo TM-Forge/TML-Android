@@ -92,7 +92,7 @@ const ZOOM_YAW_STEP: f32 = 5.0;
 ///
 /// `Plan::visit`'s falloff keeps a tile's cells roughly the same size on
 /// screen, which silently assumes the field of view never changes. A spyglass
-/// (`SpyglassItem`, a tenth of it) or the zoom mod breaks that: the same tile
+/// (`SpyglassItem`, a tenth of it) or another zoom breaks that: the same tile
 /// covers many times more pixels, so its cells look as coarse as a tile ten
 /// times nearer would. This asks the tiles the zoom actually magnifies to
 /// split further.
@@ -6495,7 +6495,7 @@ mod tests {
         }
     }
 
-    /// A spyglass or the zoom mod magnifies only what the narrowed view
+    /// A spyglass or another zoom magnifies only what the narrowed view
     /// covers, so `ZoomAim` asks for finer tiles there and nowhere else. Without
     /// that cone the same request would reach the whole circle, which at the
     /// measured quads a tile is gigabytes of vertices.

@@ -10,7 +10,7 @@
 //!
 //! Where the controls are is a [`LayoutConfig`] the player edits in place ([`LayoutEditor`]):
 //! a long press on pause opens it. It is kept as JSON beside options.txt (touch-layout.json).
-//! Mods add buttons of their own ([`Extra`]), placed and edited as the game's.
+//! Extra buttons ([`Extra`]) are placed and edited as the game's.
 //!
 //! This is the state machine only: positions are window pixels, and the game turns the
 //! [`Action`]s into its virtual pad, mouse motion and hotbar (game/touch.rs). Off the playing
@@ -292,7 +292,7 @@ const fn place_off(x: f32, y: f32, size: f32) -> Place {
 
 /// The lowest opacity the editor sets: an invisible control is a ghost.
 pub const MIN_OPACITY: f32 = 0.1;
-/// The smallest a control gets, and a mod's button (a keybind's is as tall as a vanilla button,
+/// The smallest a control gets, and an extra button (a keybind's is as tall as a vanilla button,
 /// less than that on a large screen).
 const MIN_SIZE: f32 = 0.3;
 const MIN_EXTRA_SIZE: f32 = 0.2;
@@ -328,21 +328,21 @@ impl Shape {
     }
 }
 
-/// The name of the player's own buttons among the mods' in the layout: `<this>:<id>`.
+/// The name of the player's own buttons among the extras in the layout: `<this>:<id>`.
 pub const CUSTOM_BUTTONS: &str = "starling.custom";
 
-/// A button a mod put on the touch controls (one of its keybinds, or its own).
+/// An extra button on the touch controls (one of its keybinds, or its own).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Extra {
-    /// `<mod id>:<button id>`: its name in touch-layout.json.
+    /// `<namespace>:<button id>`: its name in touch-layout.json.
     pub key: String,
     pub place: Place,
     pub shape: Shape,
-    /// Its mod runs and offers it now; otherwise it only keeps its place for when it does.
+    /// It is offered now; otherwise it only keeps its place for when it is.
     pub live: bool,
 }
 
-/// The player's layout: the stick's resting place and every button's (the mods' too), and the
+/// The player's layout: the stick's resting place and every button's (extras too), and the
 /// opacity of them all.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LayoutConfig {
@@ -504,7 +504,7 @@ impl LayoutConfig {
                 toggle: v["toggle"].as_bool().unwrap_or(false),
             });
         }
-        // The mods' buttons, those of mods not running now too (they keep their places).
+        // The extra buttons, those not offered now too (they keep their places).
         if let Some(mods) = value["mods"].as_object() {
             for (key, v) in mods.iter().filter(|(_, v)| v.is_object()).take(256) {
                 let mut place = place(0.5, 0.5, 0.5);
@@ -623,7 +623,7 @@ impl LayoutConfig {
         serde_json::to_string_pretty(&value).unwrap_or_default()
     }
 
-    /// The mods' buttons this frame (`<mod id>:<button id>`, the place its mod gives it, its
+    /// The extra buttons this frame (`<namespace>:<button id>`, its offered place, its
     /// shape): each keeps the place the player gave it, if any; the rest are no longer live.
     pub fn offer(&mut self, offered: &[(String, Place, Shape)]) {
         for e in &mut self.extra {
@@ -737,7 +737,7 @@ pub struct Layout {
     pub tap: bool,
     /// The buttons that work: centre, radius, and how opaque they are drawn (0 for a ghost).
     pub buttons: Vec<(Button, [f32; 2], f32, f32)>,
-    /// The mods' buttons that work, the same way: their index in [`LayoutConfig::extra`], and
+    /// The extra buttons that work, the same way: their index in [`LayoutConfig::extra`], and
     /// their shape.
     pub extra: Vec<(usize, [f32; 2], f32, f32, Shape)>,
     /// The hotbar: its left edge, top, slot width (vanilla's 182x22 at the GUI scale).
@@ -906,7 +906,7 @@ impl Layout {
     pub fn close_at(&self, p: [f32; 2]) -> bool {
         dist(p, self.close.0) <= self.close.1 * 1.2
     }
-    /// The mod button `p` presses, by its index in [`LayoutConfig::extra`] (drawn last, so the
+    /// The extra button `p` presses, by its index in [`LayoutConfig::extra`] (drawn last, so the
     /// topmost).
     pub fn extra_at(&self, p: [f32; 2]) -> Option<usize> {
         self.extra
@@ -1370,7 +1370,7 @@ impl TouchControls {
 pub enum Target {
     Stick,
     Button(Button),
-    /// A mod's button, by its index in [`LayoutConfig::extra`].
+    /// An extra button, by its index in [`LayoutConfig::extra`].
     Extra(usize),
 }
 
@@ -1476,7 +1476,7 @@ impl LayoutEditor {
         }
     }
 
-    /// Every control of the interaction mode, ghosts and those off too (the running mods'
+    /// Every control of the interaction mode, ghosts and those off too (offered extra
     /// buttons last), with its centre and radius in pixels.
     pub fn targets(
         config: &LayoutConfig,
@@ -2095,7 +2095,7 @@ mod tests {
         let mut editor = LayoutEditor::default();
         editor.event(&mut config, w, h, 1, TouchPhase::Started, reset);
         assert_eq!(config.custom, custom);
-        // One that goes takes its place along; a mod's stays.
+        // One that goes takes its place along; an extra stays.
         let extra = |key: &str| Extra {
             key: key.to_owned(),
             place: place(0.5, 0.5, 0.5),
@@ -2612,18 +2612,18 @@ mod tests {
         let zoom = find("zoom:zoom");
         assert!(zoom.live && zoom.shape == Shape::Square);
         assert!((zoom.place.x - 0.7).abs() < 1e-5 && (zoom.place.y - 0.4).abs() < 1e-5);
-        // A mod that stopped keeps its place (a small size too) but takes no fingers and is not
-        // edited.
+        // An extra no longer offered keeps its place (a small size too) but takes no fingers
+        // and is not edited.
         let sprint = find("sprint:toggle");
         assert!(!sprint.live && (sprint.place.size - 0.24).abs() < 1e-5);
         let layout = Layout::from_config(&back, w, h, 6.0);
         assert_eq!(layout.extra.len(), 1);
-        // The stick, the buttons but Attack and Use (tap to interact), the running mod's.
+        // The stick, the buttons but Attack and Use (tap to interact), the offered extra's.
         assert_eq!(
             LayoutEditor::targets(&back, w, h).len(),
             1 + Button::ALL.len() - 2 + 1
         );
-        // Reset brings back the mods' own places.
+        // Reset brings back the extras' own places.
         let mut reset = LayoutConfig::default();
         reset.offer(&offered);
         assert_eq!(reset.extra[0].place, offered[0].1);

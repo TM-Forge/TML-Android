@@ -22,18 +22,18 @@ pub fn own_random(shooter: &crate::mobs::Mob) -> horizon_core::random::LegacyRan
     )
 }
 
-/// a content mod's thrown item projectile, a copy of `Snowball` that deals
+/// A thrown item projectile, a copy of `Snowball` that deals
 /// `damage` and flies as its `item`.
 #[derive(Debug, PartialEq)]
 pub struct ThrownType {
-    /// `<mod id>:<path>`.
+    /// `<namespace>:<path>`.
     pub id: &'static str,
     pub item: &'static str,
     pub damage: f32,
 }
-/// the thrown types content mods declare, in registry order.
+/// The registered thrown types, in registry order.
 static THROWN_TYPES: std::sync::OnceLock<Vec<ThrownType>> = std::sync::OnceLock::new();
-/// registers the content mods' thrown types, `(id, item, damage)`, a list
+/// Registers thrown types, `(id, item, damage)`, a list
 /// set once per process (false when it already was).
 pub fn register_thrown_types(types: impl IntoIterator<Item = (String, String, f32)>) -> bool {
     if THROWN_TYPES.get().is_some() {
@@ -47,23 +47,23 @@ pub fn register_thrown_types(types: impl IntoIterator<Item = (String, String, f3
     });
     THROWN_TYPES.set(types.collect()).is_ok()
 }
-/// the content mods' thrown types, in registry order.
+/// The registered thrown types, in registry order.
 pub fn thrown_types() -> &'static [ThrownType] {
     THROWN_TYPES.get().map_or(&[], Vec::as_slice)
 }
-/// the lib's tests' one mod type, `ruby:bolt` thrown from `ruby:gem`: the
+/// the lib's tests' one custom type, `ruby:bolt` thrown from `ruby:gem`: the
 /// registry is set once per process, so every test registers the same.
 #[cfg(test)]
 pub(crate) fn register_test_types() {
     let _ = register_thrown_types([("ruby:bolt".into(), "ruby:gem".into(), 2.0)]);
 }
-/// the mod type with entity type `id`; out of line, as vanilla's never are.
+/// the custom type with entity type `id`; out of line, as vanilla's never are.
 #[cold]
 #[inline(never)]
 pub fn thrown_type(id: &str) -> Option<&'static ThrownType> {
     thrown_types().iter().find(|t| t.id == id)
 }
-/// the mod type `item` throws (the first in registry order).
+/// the custom type `item` throws (the first in registry order).
 #[cold]
 #[inline(never)]
 pub fn thrown_by_item(item: &str) -> Option<&'static ThrownType> {
@@ -119,7 +119,7 @@ pub enum ProjectileKind {
     Potion(Box<crate::items::ItemStack>, bool),
     /// `ThrownExperienceBottle`: its own entity type, gravity 0.07.
     ExperienceBottle,
-    /// a content mod's type.
+    /// A registered thrown type.
     Thrown(&'static ThrownType),
 }
 impl ProjectileKind {
@@ -255,7 +255,7 @@ pub trait ProjectileWorld {
     /// block's surface reaches the bottom of the box (deflated by 0.001).
     fn in_water(&self, bounds: Aabb) -> bool;
     fn targets(&self) -> &[(Who, Aabb)];
-    /// Server-only mod-block contacts along the completed movement.
+    /// Server-only block contacts along the completed movement.
     fn block_contacts(&self, _entity: i32, _kind: &str, _from: Vec3, _to: Vec3, _bounds: Aabb) {}
     /// `Level.isEmptyBlock`.
     fn empty(&self, _p: [i32; 3]) -> bool {
@@ -1012,7 +1012,7 @@ impl Projectile {
         }
         damage as f32
     }
-    /// the item a thrown potion or a mod's type is drawn as with its model
+    /// the item a thrown potion or a registered type is drawn as with its model
     /// (`ThrownItemRenderer`): the potion stack itself, or the type's item.
     pub fn drawn_item(&self) -> Option<crate::items::ItemStack> {
         match &self.kind {

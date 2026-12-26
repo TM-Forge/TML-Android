@@ -174,7 +174,7 @@ pub fn apply_saved(attributes: &mut Live, saved: Option<&Tag>) -> io::Result<()>
 }
 
 /// A saved base as a load takes it (#3728): one outside the attribute's
-/// bounds, saved while a mod had widened them, is clamped into them, and the
+/// bounds, saved while they were widened, is clamped into them, and the
 /// first such base of each attribute in a world load is logged
 /// ([`LOAD_CLAMPS`]). Any other base, NaN included, stays as saved, as
 /// vanilla's `AttributeInstance.load` keeps it.
@@ -197,7 +197,7 @@ fn loaded_base_in(log: &ClampLog, name: &str, definition: Definition, base: f64)
     let logged = log.first(name);
     if logged {
         log::warn!(
-            "a saved {name} base of {base} is outside its bounds (a mod that widened them is not loaded): clamped to {clamped}"
+            "a saved {name} base of {base} is outside its bounds: clamped to {clamped}"
         );
     }
     (clamped, logged)
@@ -247,7 +247,7 @@ pub struct LivingAttributes {
     worn: Option<Box<[Option<ItemStack>; 8]>>,
     /// The loaded `attributes` entries, applied when the map is built.
     saved: Option<Box<[Tag]>>,
-    /// The transient modifiers mods added, by attribute: not saved, and put
+    /// The transient modifiers added, by attribute: not saved, and put
     /// back when the map is built again.
     transient: Option<Box<Vec<(Arc<str>, Modifier)>>>,
 }
@@ -375,7 +375,7 @@ impl LivingAttributes {
         Some(out)
     }
 
-    /// Keeps a mod's transient modifier on `name` for the next build, or
+    /// Keeps a transient modifier on `name` for the next build, or
     /// with `None` forgets the one with id `id`.
     pub fn keep_transient(&mut self, name: &str, id: &str, modifier: Option<Modifier>) {
         if modifier.is_none() && self.transient.is_none() {
@@ -391,7 +391,7 @@ impl LivingAttributes {
         }
     }
 
-    /// Whether a mod's transient modifier with id `id` is on `name`.
+    /// Whether a transient modifier with id `id` is on `name`.
     pub fn has_transient(&self, name: &str, id: &str) -> bool {
         self.transient
             .as_ref()
@@ -586,7 +586,7 @@ mod tests {
         new_live(&catalog, "minecraft:player").unwrap()
     }
 
-    /// #3728: with a mod's widened bounds, a base past vanilla's survives a
+    /// #3728: with widened bounds, a base past vanilla's survives a
     /// save and a load; without them, the load clamps the base itself.
     #[test]
     fn a_saved_base_past_the_bounds_survives_only_with_them() {

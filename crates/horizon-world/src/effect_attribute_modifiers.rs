@@ -1,4 +1,4 @@
-//! MobEffect attribute templates and native modifier traversal/evaluation order.
+//! MobEffect attribute templates and Java's modifier traversal/evaluation order.
 use crate::{
     attributes::{Modifier, Operation},
     object_open_map::{ObjectOpenMap, TraversalError},

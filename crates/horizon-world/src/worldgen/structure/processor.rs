@@ -77,7 +77,7 @@ enum Modifier {
     AppendLoot(String),
     AppendStatic(Compound),
     /// `horizon:edit`: `remove`'s keys taken out of the block entity, then
-    /// `data` merged in as append_static does. The data form of the mods'
+    /// `data` merged in as append_static does. The data form of the source's
     /// processors that copy a block entity and change parts of it (Moog's
     /// trial spawners and vaults drop their saved state).
     Edit {
@@ -371,7 +371,7 @@ const SPAWNER_FIELDS: [(&str, &str, i16); 7] = [
     ("spawn_range", "SpawnRange", 4),
 ];
 
-/// `horizon:pick`, which `horizon-port-pack` writes for the mods' processors
+/// `horizon:pick`, which `horizon-port-pack` writes for ported processors
 /// that turn a placeholder block into one of several (YUNG's, written in
 /// Java): a block of `block` takes the first of `picks` whose `below` is past
 /// one `settings.getRandom(pos).nextFloat()`, else `default` (no float is
@@ -526,11 +526,11 @@ impl Pick {
 }
 
 /// `horizon:count_cap`, which `horizon-port-pack` writes for Better
-/// Dungeons' chest processor (Java in the mod): of the `blocks` one
-/// placement meets, the first `min` stay, the rest each stay when
+/// Dungeons' chest processor: of the `blocks` one placement meets, the first
+/// `min` stay, the rest each stay when
 /// `settings.getRandom(pos).nextFloat() <= chance` until `max` have, and the
-/// others become `replacement`. The count is the placement's (the mod's
-/// DungeonContext, set up per StructureTemplate.placeInWorld: one chunk of
+/// others become `replacement`. The count is the placement's (its
+/// `DungeonContext`, set up per StructureTemplate.placeInWorld: one chunk of
 /// the piece), shared by every such processor in it.
 #[derive(Clone, Debug)]
 pub struct CountCap {
@@ -577,7 +577,7 @@ impl CountCap {
 
 /// `horizon:spawner_mobs`, which `horizon-port-pack` writes for the spawner
 /// randomizing processors of Moog's Structure Lib and Repurposed Structures
-/// (Java code in the mods): a spawner gets one mob of a weighted list,
+/// (ported Java code): a spawner gets one mob of a weighted list,
 /// picked with `settings.getRandom(pos).nextFloat()` as theirs do, and the
 /// spawner NBT they write. With no mob to pick it becomes `replacement`.
 #[derive(Clone, Debug)]
@@ -612,7 +612,7 @@ impl SpawnerMobs {
             .collect::<Result<_, _>>()?;
         let mut fields = [0; 7];
         for (field, (key, _, default)) in fields.iter_mut().zip(SPAWNER_FIELDS) {
-            // The mods' codecs read ints; the spawner saves them as shorts.
+            // The source codecs read ints; the spawner saves them as shorts.
             *field = value
                 .get(key)
                 .map_or(Some(default), |v| v.as_i64().map(|v| v as i16))
@@ -972,7 +972,7 @@ impl<'a> PlaceSettings<'a> {
 
 /// Block.withPropertiesOf: `block`'s default state with each property of
 /// `from` it has too (by name, when the value is one of its own). None for
-/// a block the registry does not know (the mod keeps the block then).
+/// a block the registry does not know (the source keeps the block then).
 fn with_properties_of(
     registry: &crate::registry::BlockRegistry,
     block: &str,

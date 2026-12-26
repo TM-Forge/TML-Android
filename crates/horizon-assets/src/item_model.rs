@@ -529,7 +529,7 @@ impl ItemModelNode {
                 }
             }
             "minecraft:special" if SpecialModel::is_foreign(required(m, "model")?) => {
-                // The mod's own renderer is not run: the base model stands in.
+                // The foreign model's own renderer is not run: the base model stands in.
                 Self::Model(ModelLeaf {
                     model: ident(required(m, "base")?)?,
                     transformation: optional_transformation(m)?,
@@ -634,7 +634,7 @@ impl TintSource {
             "minecraft:firework" => Self::Firework(default()?),
             "minecraft:potion" => Self::Potion(default()?),
             "minecraft:team" => Self::Team(default()?),
-            // A mod's own tint source, which its Java code computes: untinted here.
+            // A non-vanilla tint source, which its Java code computes: untinted here.
             other if foreign::is_foreign(other) => Self::Constant(-1),
             _ => return Err(err("unknown item tint source")),
         })

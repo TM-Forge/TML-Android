@@ -28,8 +28,8 @@ pub fn note_start_marker(marker: &Path) {
         .push(marker.to_owned());
 }
 /// For the panic hook (`crash::install`): the markers go, as a panic is the game's, which the
-/// hook just caught, not the driver's. A start that panicked before its first frame (a mod's hook
-/// asking for what had not loaded yet, 2026-11-16) sent every start after it to OpenGL ES.
+/// hook just caught, not the driver's. A start that panicked before its first frame (asking
+/// for what had not loaded yet, 2026-11-16) sent every start after it to OpenGL ES.
 pub fn forget_start_markers_after_panic() {
     let markers = std::mem::take(
         &mut *START_MARKERS

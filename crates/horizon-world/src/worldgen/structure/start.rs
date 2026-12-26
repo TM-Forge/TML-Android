@@ -57,7 +57,7 @@ pub struct JigsawDef {
     aliases: Vec<Value>,
     padding: [i32; 2],
     waterlogging: bool,
-    /// A carried mod's start rules (`"horizon:start_checks"`).
+    /// Carried start rules (`"horizon:start_checks"`).
     checks: super::start_checks::StartChecks,
     /// Vanilla's draws, or YUNG's API's for `yungsapi:yung_jigsaw`.
     draws: super::jigsaw::Draws,
@@ -149,7 +149,7 @@ pub struct StructureSet {
     frequency: f32,
     reduction: Reduction,
     exclusion: Option<(String, i32)>,
-    /// A carried mod's placement rules: no start nearer the world origin
+    /// Carried placement rules: no start nearer the world origin
     /// than this many blocks (`"horizon:min_distance_from_world_origin"`),
     /// and none within `chunk_count` chunks of any of several sets
     /// (`"horizon:exclusion_zone"`: `other_sets`, `chunk_count`).
@@ -992,7 +992,7 @@ pub trait StartContext: JigsawContext {
     /// base_column for several heightmap kinds from one noise-column pass.
     fn base_columns(&mut self, x: i32, z: i32, kinds: &[HeightmapType]) -> Vec<Vec<bool>>;
     /// ChunkGenerator.getBaseColumn's blocks: the noise column's states, as
-    /// mods' placements test them (Formations').
+    /// ported placements test them (Formations').
     fn noise_column(&mut self, x: i32, z: i32) -> NoiseColumn;
     /// Biome.coldEnoughToSnow at a position.
     fn cold_enough_to_snow(&mut self, biome: BiomeId, pos: [i32; 3]) -> bool;
@@ -1025,7 +1025,7 @@ pub fn create_starts(
         if !registry.is_structure_chunk(set, seed, chunk.x, chunk.z, rings) {
             continue;
         }
-        // Part of the set's placement in YUNG's mods; checked here, where the
+        // Part of the set's placement in YUNG's code; checked here, where the
         // biome source is at hand, so another set's exclusion zone naming
         // this one does not see it.
         if set
@@ -1100,8 +1100,8 @@ pub(crate) fn try_generate(
                 .start_height
                 .sample(&mut random, context.generation())
                 .ok()?;
-            // A carried mod's own start rules keep the structure's biome set:
-            // they read it directly, not through the context's predicate.
+            // The ported checks keep the structure's biome set: they read it
+            // directly, not through the context's predicate.
             if !jigsaw
                 .checks
                 .pass(context, &def.biomes, chunk, height, jigsaw.project_to)

@@ -218,7 +218,7 @@ impl Game<'_> {
                     }
                 }
                 for (i, t) in self.creative_screen.tabs.iter().enumerate() {
-                    // A tab of another page of mods' tabs isn't drawn: its place is another's.
+                    // A tab on another page isn't drawn: its place is another's.
                     if !self.creative_screen.on_page(t) {
                         continue;
                     }
@@ -341,8 +341,7 @@ impl Game<'_> {
 
     /// The event being handled is one the pad or the keyboard's focus made
     /// up (`pad_synthetic_event`), not the window's. A controller's click or
-    /// a focused widget's is not the mouse, so the native mods' mouse hooks
-    /// skip it.
+    /// a focused widget's is not the mouse, so mouse handling skips it.
     pub(super) fn pad_synthetic_input(&self) -> bool {
         self.pad.menu.synthetic
     }
@@ -733,8 +732,8 @@ impl Game<'_> {
     }
 
     /// Select the next or previous creative tab (wrapping), as clicking it does. A tab on
-    /// another page of mods' tabs shows its page: clicking where it would be would hit the
-    /// tab drawn there on this page.
+    /// another page shows its page: clicking where it would be would hit the tab
+    /// drawn there on this page.
     fn pad_creative_tab(&mut self, next: bool) {
         let count = self.creative_screen.tabs.len();
         if count == 0 {
@@ -1024,8 +1023,8 @@ impl Game<'_> {
     }
 
     /// The screen keeps the navigation keys for itself: typing in chat (Tab
-    /// completes a command), a sign, a book, the creative, recipe-book and
-    /// mods searches, the anvil's name, a command block, a dialog, a key or
+    /// completes a command), a sign, a book, the creative and recipe-book
+    /// searches, the anvil's name, a command block, a dialog, a key or
     /// button being bound, the credits, the on-screen keyboard.
     fn key_focus_blocked(&self) -> bool {
         let playing_screen = |screen| self.title.is_none() && self.screen == screen;

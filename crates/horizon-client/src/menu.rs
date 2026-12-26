@@ -356,7 +356,7 @@ pub struct Menu {
     /// went into each, for the caller.
     pub crafted: Vec<(String, Vec<Option<ItemStack>>)>,
     /// A crafting grid's result taken (`ResultSlot.onTake`): the recipe and
-    /// the stack taken, for the caller (`native_item_crafted`).
+    /// the stack taken, for the caller.
     pub item_crafted: Vec<(String, ItemStack)>,
     /// Potions taken from a brewing stand's bottle slots
     /// (`PotionSlot.onTake`), for the caller.
@@ -1517,7 +1517,7 @@ impl Menu {
             Role::Plain if self.kind == Kind::Lectern && self.slots[s].container == MAIN => 1,
             Role::Fuel if Self::is_bucket(stack) => return 1,
             // `Container.getMaxStackSize` is vanilla's 99, which no data pack's
-            // item reaches; a native mod's item may, and its own size is the cap.
+            // item reaches; an item's own size is the cap.
             _ => u32::MAX,
         };
         own.min(Self::max_stack(env, stack))
@@ -3363,7 +3363,7 @@ pub(crate) mod tests {
         });
     }
 
-    /// A crafting grid's result taken is recorded for `native_item_crafted`:
+    /// A crafting grid's result taken is recorded:
     /// the recipe the grid matched and the stack the player took.
     #[test]
     fn taking_a_crafting_result_records_the_crafted_stack() {
@@ -3567,7 +3567,7 @@ pub(crate) mod tests {
             );
             let undo = menu.anvil_undo();
             menu.click(env, 2, 0, input).unwrap();
-            // The take waits for the mods, and the click moved the result.
+            // The take is deferred, and the click moved the result.
             let craft = menu.anvil_craft.take().expect("the take is deferred");
             assert_eq!(craft.output, before.2.clone().unwrap());
             assert_eq!(menu.slot(2), None);

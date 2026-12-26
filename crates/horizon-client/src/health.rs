@@ -492,7 +492,7 @@ pub(crate) struct Environment<'a> {
     /// LivingEntity.checkTotemDeathProtection: a totem is held / was used.
     pub(crate) totem: bool,
     pub(crate) totem_fired: bool,
-    /// A native mod canceled the hit (`living_incoming_damage`).
+    /// The hit was canceled.
     pub(crate) canceled: bool,
 }
 /// `LivingEntity.applyItemBlocking` inputs for a raised `BlocksAttacks` item:
@@ -559,7 +559,7 @@ pub struct BlockOutcome {
     /// The hit knocks the player back (`dealDefaultKnockback`): not one in
     /// the hurt cooldown, nor one the shield took whole.
     pub knockback: bool,
-    /// A native mod canceled the hit: its attacker must not be credited.
+    /// The hit was canceled: its attacker must not be credited.
     pub canceled: bool,
 }
 struct MatchedSets;

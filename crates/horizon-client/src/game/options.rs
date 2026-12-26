@@ -20,7 +20,7 @@ pub(super) const CONTROL_HELP: &[&str] = &[
 ];
 
 impl Game<'_> {
-    /// One of the game's folders (packs, shader packs, mods) in the file manager. On a phone the
+    /// One of the game's folders (packs, shader packs) in the file manager. On a phone the
     /// Files app shows it through TML's own provider, wherever the game keeps it. A folder it
     /// can't show from the app's private files gets the offer of the TML folder instead.
     fn open_game_folder(&mut self, dir: &std::path::Path) {
@@ -156,7 +156,7 @@ impl Game<'_> {
         }
         horizon_client::logging::player_dir().join("options.txt")
     }
-    /// The game folder: what its players share, saves, packs, mods.
+    /// The game folder: what its players share, saves, packs.
     pub(super) fn game_dir() -> std::path::PathBuf {
         crate::logging::game_home()
     }
@@ -679,7 +679,7 @@ impl Game<'_> {
         } else {
             limit
         };
-        // A native mod may only lower it (`native_framerate_limit`).
+        // The resolved cap.
         let mut hooked = limit;
         if hooked >= 1 {
             hooked.min(limit)

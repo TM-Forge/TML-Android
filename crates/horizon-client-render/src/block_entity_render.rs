@@ -1373,7 +1373,7 @@ impl BlockEntityRenderer {
             .unwrap_or_else(PoisonError::into_inner)
             .clone()
     }
-    /// A mod's signs, known by class where vanilla's go by name (`classify`).
+    /// Non-vanilla signs, known by class where vanilla's go by name (`classify`).
     pub fn add_mod_signs(&mut self, facts: &crate::blocks::BlockFacts, registry: &BlockRegistry) {
         for (id, kind) in self.kinds.iter_mut().enumerate() {
             let state = BlockStateId(id as u32);

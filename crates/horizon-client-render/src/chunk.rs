@@ -218,12 +218,12 @@ impl Default for ColumnLayout {
 pub const BIOME_STRATEGY: Strategy = Strategy::biomes(8);
 
 /// Bits of the block states' global palette: 16 for vanilla's 35,723 states
-/// (what vanilla servers and clients send), more when content mods add states
-/// past 65,536 (docs/modpacks.md). Set once, before the first chunk.
+/// (what vanilla servers and clients send), more when the registry holds states
+/// past 65,536. Set once, before the first chunk.
 static BLOCK_BITS: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(16);
 
 /// Block states are `PalettedContainer`s over the registry: vanilla's 16-bit
-/// global palette, wider with enough content mods.
+/// global palette, wider with a larger registry.
 pub fn block_strategy() -> Strategy {
     Strategy::blocks(BLOCK_BITS.load(std::sync::atomic::Ordering::Relaxed))
 }
@@ -835,7 +835,7 @@ impl RolledLoot {
 /// Save data loaded with a chunk that TML keeps but does not simulate.
 #[derive(Clone, Debug, Default)]
 pub struct ChunkExtras {
-    /// Server-owned mod data attached to this chunk.
+    /// Server-owned data attached to this chunk.
     pub attachments: horizon_world::attachments::Attachments,
     /// Attachment maps of the chunk's block entities, on a save snapshot.
     pub block_entity_attachments: Vec<((i32, i32, i32), horizon_world::attachments::Attachments)>,

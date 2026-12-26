@@ -11,7 +11,7 @@ type Color = wgpu::Color;
 /// The largest shadow map side this device makes, of `device_max`: at most 4096 on a phone. An
 /// 8192 map is 256 MiB of depth alone, more than a phone can spare beside the world; 4096 is
 /// what the pack gets instead. Adapted from Vasysik/horizon-android (`max_shadow` in its
-/// `gfx/pack_shadow.rs` and `gfx/native_shadow.rs`), MIT, copyright (c) 2026 Ludovic Marie and
+/// `gfx/pack_shadow.rs`), MIT, copyright (c) 2026 Ludovic Marie and
 /// the Horizon contributors.
 #[cfg(target_os = "android")]
 pub(super) fn shadow_side_limit(device_max: u32) -> u32 {

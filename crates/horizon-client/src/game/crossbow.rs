@@ -194,7 +194,7 @@ impl Game<'_> {
     }
     /// `CrossbowItem.onUseTick` for the charge in progress.
     pub(super) fn tick_crossbow(&mut self, slot: usize, ticks: u32, stack: &ItemStack) {
-        // getUseDuration - the ticks left, as a mod's Start or Tick left them.
+        // getUseDuration minus the ticks left.
         let held = self.ticks_held(stack, ticks);
         self.using = Some((slot, ticks + 1));
         let charge = Self::charge_ticks(stack).max(1) as f32;
@@ -361,9 +361,8 @@ mod tests {
     use super::*;
 
     /// A charge that crosses a point between two ticks plays that point's
-    /// sound, and one a mod's tick jumps over (`native_living_entity_use_item_tick`
-    /// cutting the ticks left) still plays every point it passed, as
-    /// `CrossbowItem.onUseTick`'s two flags do.
+    /// sound, and one that jumps over a point still plays every point it
+    /// passed, as `CrossbowItem.onUseTick`'s two flags do.
     #[test]
     fn a_jumped_charge_still_plays_the_loading_sounds_it_passed() {
         let sounds = [
@@ -387,7 +386,7 @@ mod tests {
         // A charge below the first point is a new charge: both sound again.
         assert_eq!(step(0.1), [None, None]);
         assert_eq!(step(0.6), [Some(sounds[0]), Some(sounds[1])]);
-        // One tick from the start past every point, as a mod's tick makes it.
+        // One tick from the start past every point.
         assert_eq!(step(0.1), [None, None]);
         assert_eq!(step(0.9), [Some(sounds[0]), Some(sounds[1])]);
         // Quick Charge 1 and up have no middle sound.

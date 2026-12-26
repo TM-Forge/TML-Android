@@ -487,7 +487,7 @@ impl Loading {
     }
 
     /// The editor over the setup or the title: the controls as the game lays them out, named
-    /// as the game names them (mods add none before a world).
+    /// as the game names them (no extra tabs before a world).
     pub(super) fn draw_menu_touch_editor(&self, batch: &mut HudBatch, size: [u32; 2]) {
         let (Some(gui), Some((editor, config))) = (&self.gui, &self.menu.touch_editor) else {
             return;

@@ -231,8 +231,8 @@ impl Game<'_> {
             .collect();
         drop(teams);
         for (mob, touched, pushes) in mobs {
-            // By id: a mod's mount hook may have removed mobs since the list
-            // was made, which moves the others' indices.
+            // By id: a removal since the list was made moves the others'
+            // indices.
             let Some(j) = self.mobs.iter().position(|m| m.id == mob) else {
                 continue;
             };
@@ -249,8 +249,7 @@ impl Game<'_> {
                 if boards {
                     // startRiding fails quietly (no push) while the mob's
                     // boarding cooldown runs (Entity.canRide) or the boat
-                    // is under water, or when a mod cancels it
-                    // (EntityMountEvent).
+                    // is under water, or when canceled.
                     let ready = m.extra.boarding_cooldown <= 0;
                     if room
                         && ready

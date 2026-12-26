@@ -30,7 +30,6 @@ pub(super) fn gles_uniforms(source: &str) -> String {
 
 fn gles_source(source: &str) -> String {
     let source = gles_uniforms(source).replace("\r\n", "\n");
-    let source = unroll_emissive_lookup(source);
     let start = source
         .find("fn sprite_grad(")
         .expect("terrain sprite function");
@@ -65,7 +64,6 @@ fn gles_source(source: &str) -> String {
         + 3;
     let mut body = output[fields_end..end].to_owned();
     for (member, packed) in [
-        ("emissive_layer", "codes.w"),
         ("layer", "codes.x"),
         ("emission", "codes.y"),
         ("fade", "codes.z"),
@@ -83,42 +81,6 @@ fn gles_source(source: &str) -> String {
     }
     output.replace_range(start..end, &(PACKED_INTERFACE.to_owned() + &body));
     output
-}
-
-// Adreno 710's compiler fails to link this dynamic uniform-array search in a
-// robust EGL context. Preserve the first match, every entry and the no-match
-// sentinel; constant-index branches also keep robust access enabled.
-fn unroll_emissive_lookup(mut source: String) -> String {
-    let start = source
-        .find("    for (var i = 0u; i < min(globals.emissive_count.x, 128u); i++) {")
-        .expect("terrain emissive lookup");
-    let body = source[start..].find('{').unwrap() + start;
-    let mut depth = 1;
-    let mut end = body + 1;
-    while depth != 0 {
-        match source.as_bytes()[end] {
-            b'{' => depth += 1,
-            b'}' => depth -= 1,
-            _ => {}
-        }
-        end += 1;
-    }
-    source.replace_range(
-        start..end,
-        "    out.emissive_layer = legacy_emissive_layer(sprite_layer);",
-    );
-    // Flat early-return branches preserve the first match without a deeply nested
-    // else-if tree, which exhausted small parser/validator thread stacks at 128 entries.
-    let mut helper = String::from("fn legacy_emissive_layer(layer: u32) -> u32 {\n");
-    for i in 0..128 {
-        helper.push_str(&format!(
-            "    if globals.emissive_count.x <= {i}u {{ return 0xffffffffu; }}\n    if globals.emissive_layers[{i}].x == layer {{ return globals.emissive_layers[{i}].y; }}\n"
-        ));
-    }
-    helper.push_str("    return 0xffffffffu;\n}\n");
-    let at = source.find("fn sprite_grad(").expect("sprite function");
-    source.insert_str(at, &helper);
-    source
 }
 
 const PACKED_INTERFACE: &str = "struct TerrainOut {
@@ -154,9 +116,7 @@ mod tests {
             assert!(source.contains(&format!("array_index == {index}u")));
         }
         assert!(source.contains("let whole = in.codes.y > 4u"));
-        assert!(source.contains("if in.codes.w != 0xffffffffu"));
         assert!(!source.contains("in.height"));
-        assert!(!source.contains("out.emissive_layer"));
         let module = naga::front::wgsl::parse_str(&source).unwrap();
         naga::valid::Validator::new(
             naga::valid::ValidationFlags::all(),

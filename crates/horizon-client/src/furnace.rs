@@ -189,7 +189,8 @@ mod tests {
 
     /// A furnace with `fuel` x `count` burning `test:ore` into `test:ingot`, over a
     /// data root holding that one recipe and an item table with two fuels: `test:coal`
-    /// (no remainder) and `test:cell` (a content mod's item that leaves `test:husk`).
+    /// (no remainder) and `test:cell` (whose `minecraft:crafting_remainder`
+    /// leaves `test:husk`).
     fn burn(fuel: &str, count: u32) -> (Furnace, Vec<ItemStack>) {
         let root = std::env::temp_dir().join(format!(
             "horizon-furnace-remainder-{}-{}-{count}",
@@ -206,16 +207,16 @@ mod tests {
         fs::create_dir_all(root.join("data/minecraft/loot_table")).unwrap();
         let fuel_component =
             r#"{"minecraft:cooking_fuel": {"burn_time": 200, "speed_multiplier": 1.0}}"#;
+        // The same fuel component on a cell that leaves a crafting remainder.
+        let cell = format!(
+            "{{{}, \"minecraft:crafting_remainder\": \"test:husk\"}}",
+            &fuel_component[1..fuel_component.len() - 1]
+        );
         fs::write(
             root.join("items.json"),
             format!(
-                r#"{{"test:ore": {{}}, "test:ingot": {{}}, "test:coal": {fuel_component}, "test:cell": {fuel_component}, "test:husk": {{}}}}"#
+                r#"{{"test:ore": {{}}, "test:ingot": {{}}, "test:coal": {fuel_component}, "test:cell": {cell}, "test:husk": {{}}}}"#
             ),
-        )
-        .unwrap();
-        fs::write(
-            root.join(horizon_items::items::MOD_CRAFT_REMAINDERS),
-            r#"{"test:cell": "test:husk"}"#,
         )
         .unwrap();
         let items = Items::catalog(&root, &PackOverlay::NONE).unwrap();

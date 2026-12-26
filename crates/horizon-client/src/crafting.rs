@@ -1,8 +1,7 @@
 //! Crafting and cooking recipes from the pinned data pack: shaped patterns
 //! (`ShapedRecipePattern.matches`), shapeless recipes (a bipartite match of
 //! ingredients to stacks, as `StackedContents.canCraft`), the special and
-//! transmuting crafting recipes (`CustomRecipe` and friends), and
-//! furnace-type cooking lookups.
+//! transmuting crafting recipes, and furnace-type cooking lookups.
 use crate::{
     Result,
     item_data::StackData,
@@ -321,7 +320,7 @@ pub enum Recipe {
     /// The recipes with code of their own.
     Special(Special),
 }
-/// The custom and transmuting crafting recipes.
+/// The special and transmuting crafting recipes.
 #[derive(Clone, Debug)]
 pub enum Special {
     /// A patterned banner and a blank one of the same colour copy the patterns.
@@ -1206,22 +1205,14 @@ pub struct Cooking {
     pub experience: f32,
     pub time: u32,
 }
-/// A recipe of a type of a mod's own, kept as its file says: the mod reads it.
-#[derive(Clone, Debug, PartialEq)]
-pub struct CustomRecipe {
-    /// `<namespace>:<path>`, its place under `data/<namespace>/recipe/`.
-    pub id: String,
-    pub json: Arc<Value>,
-}
 /// An item stack as a recipe's `result` names it (`ItemStackTemplate`); none
 /// with no `id` or a count outside 1 to 99.
 pub fn recipe_result(v: &Value) -> Option<ItemStack> {
     let template = Template::parse(v)?;
     template.item.is_some().then(|| template.create())
 }
-/// The type of a recipe the game doesn't craft itself: one outside `minecraft`.
 /// A recipe's whole id from its name in the tables: vanilla's are kept bare
-/// (`oak_planks`), everyone else's whole (`mymod:crusher/iron`).
+/// (`oak_planks`), a pack's own whole (`pack:press/iron`).
 pub fn recipe_id(name: &str) -> String {
     if name.contains(':') {
         name.to_owned()
@@ -1229,16 +1220,9 @@ pub fn recipe_id(name: &str) -> String {
         format!("minecraft:{name}")
     }
 }
-fn custom_type(v: &Value) -> Option<&str> {
-    v["type"]
-        .as_str()
-        .filter(|t| t.contains(':') && !t.starts_with("minecraft:"))
-}
 pub struct Recipes {
     pub crafting: Vec<(String, Recipe)>,
     pub cooking: Vec<Cooking>,
-    /// The recipes of types of mods' own, by type, in file order.
-    pub custom: HashMap<String, Vec<CustomRecipe>>,
     /// `category` and `group` of each crafting recipe, by file name.
     pub meta: HashMap<String, (String, String)>,
     facts: HashMap<Arc<str>, Facts>,
@@ -1405,23 +1389,8 @@ impl Recipes {
     ) -> Result<Self> {
         let mut crafting = Vec::new();
         let mut cooking = Vec::new();
-        let mut custom: HashMap<String, Vec<CustomRecipe>> = HashMap::new();
         let mut meta = HashMap::new();
         for (name, v) in sources {
-            if let Some(kind) = custom_type(&v) {
-                let id = if name.contains(':') {
-                    name
-                } else {
-                    format!("minecraft:{name}")
-                };
-                let kind = kind.to_owned();
-                let json = Arc::new(v);
-                custom
-                    .entry(kind)
-                    .or_default()
-                    .push(CustomRecipe { id, json });
-                continue;
-            }
             let text = |k: &str| v[k].as_str().unwrap_or("").to_owned();
             meta.insert(name.clone(), (text("category"), text("group")));
             let ing = |k: &str| Ingredient::parse(&v[k], items);
@@ -1628,7 +1597,6 @@ impl Recipes {
         Ok(Self {
             crafting,
             cooking,
-            custom,
             meta,
             facts,
             curses,
@@ -1761,7 +1729,7 @@ impl Recipes {
                     .collect(),
                 None,
             ),
-            // CustomRecipe.placementInfo: NOT_PLACEABLE.
+            // A recipe with code of its own has no place in a grid.
             Recipe::Special(_) => Placement::default(),
         })
     }
@@ -2060,93 +2028,11 @@ mod tests {
         Recipes {
             crafting: Vec::new(),
             cooking,
-            custom: HashMap::new(),
             meta: HashMap::new(),
             facts: HashMap::new(),
             curses: HashSet::new(),
             cook_index: Default::default(),
         }
-    }
-    #[test]
-    fn only_types_outside_minecraft_are_custom() {
-        let kind = |json: &str| {
-            let v: Value = serde_json::from_str(json).unwrap();
-            custom_type(&v).map(str::to_owned)
-        };
-        assert_eq!(
-            kind(r#"{"type":"mymod:crusher"}"#).as_deref(),
-            Some("mymod:crusher")
-        );
-        assert_eq!(kind(r#"{"type":"minecraft:smelting"}"#), None);
-        assert_eq!(kind(r#"{"type":"minecraft:from_a_later_version"}"#), None);
-        assert_eq!(kind(r#"{"type":"no_namespace"}"#), None);
-        assert_eq!(kind(r#"{"type":7}"#), None);
-        assert_eq!(kind("{}"), None);
-    }
-    /// Recipes of a mod's own types land in `custom` by type, in file order,
-    /// with the id the file has; a data pack overrides by id and adds more; a
-    /// `minecraft` type the game doesn't know is dropped.
-    #[test]
-    fn custom_recipes_load_by_type_with_pack_override() {
-        let root =
-            std::env::temp_dir().join(format!("horizon-custom-recipes-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&root);
-        fs::create_dir_all(root.join("data/minecraft/recipe")).unwrap();
-        let file =
-            |kind: &str, tag: &str| format!(r#"{{"type":"{kind}","tag":"{tag}"}}"#).into_bytes();
-        fs::write(
-            root.join("data/minecraft/recipe/later.json"),
-            file("minecraft:from_a_later_version", "x"),
-        )
-        .unwrap();
-        // Mod recipe types arrive through the pack files.
-        let packs = [
-            ("recipe/mymod:a".to_owned(), vec![file("mymod:crusher", "a")]),
-            ("recipe/mymod:b".to_owned(), vec![file("mymod:crusher", "b")]),
-            ("recipe/mymod:c".to_owned(), vec![file("mymod:mixer", "c")]),
-            (
-                "recipe/mymod:deep/er/d".to_owned(),
-                vec![file("mymod:mixer", "d")],
-            ),
-        ];
-        let items = Items::for_tests(HashMap::new());
-        let recipes = Recipes::load(&root, &items, &PackOverlay { files: &packs }).unwrap();
-        let ids = |kind: &str| -> Vec<String> {
-            recipes.custom[kind].iter().map(|r| r.id.clone()).collect()
-        };
-        assert_eq!(ids("mymod:crusher"), ["mymod:a", "mymod:b"]);
-        assert_eq!(ids("mymod:mixer"), ["mymod:c", "mymod:deep/er/d"]);
-        assert_eq!(recipes.custom.len(), 2);
-        // Not crafted, and no recipe-book meta of their own.
-        assert!(recipes.crafting.is_empty() && recipes.cooking.is_empty());
-        assert!(!recipes.meta.keys().any(|k| k.starts_with("mymod:")));
-        // A pack replaces `mymod:b`, and adds `pack:d` and a `minecraft:p` of its own type.
-        let packs = [
-            ("recipe/mymod:a".to_owned(), vec![file("mymod:crusher", "a")]),
-            (
-                "recipe/mymod:b".to_owned(),
-                vec![file("mymod:crusher", "pack-b")],
-            ),
-            ("recipe/mymod:c".to_owned(), vec![file("mymod:mixer", "c")]),
-            (
-                "recipe/mymod:deep/er/d".to_owned(),
-                vec![file("mymod:mixer", "d")],
-            ),
-            ("recipe/pack:d".to_owned(), vec![file("mymod:crusher", "d")]),
-            (
-                "recipe/minecraft:p".to_owned(),
-                vec![file("pack:press", "p")],
-            ),
-        ];
-        let recipes = Recipes::load(&root, &items, &PackOverlay { files: &packs }).unwrap();
-        let crusher = &recipes.custom["mymod:crusher"];
-        assert_eq!(
-            crusher.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(),
-            ["mymod:a", "mymod:b", "pack:d"]
-        );
-        assert_eq!(crusher[1].json["tag"], "pack-b");
-        assert_eq!(recipes.custom["pack:press"][0].id, "minecraft:p");
-        let _ = fs::remove_dir_all(&root);
     }
     #[test]
     fn a_recipe_result_needs_an_item_and_a_sane_count() {
@@ -2185,42 +2071,49 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
     }
 
-    /// A pack's recipe filter removes a recipe and swaps a mod recipe's input
-    /// in the loaded tables, after the packs are merged.
+    /// A pack's recipe filter removes a recipe and swaps an input in the
+    /// loaded tables, after the packs are merged.
     #[test]
     fn recipe_filters_remove_and_swap() {
         let root = std::env::temp_dir().join(format!("horizon-filters-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(root.join("data/minecraft/recipe")).unwrap();
-        let crusher = |input: &str| {
+        let shaped = |input: &str| {
             format!(
-                r#"{{"type":"mymod:crusher","input":"{input}","result":{{"id":"mymod:dust"}}}}"#
+                r#"{{"type":"minecraft:crafting_shapeless","ingredients":["{input}"],"result":{{"id":"minecraft:stick"}}}}"#
             )
             .into_bytes()
         };
         fs::write(
             root.join("data/minecraft/recipe/iron.json"),
-            crusher("minecraft:iron_ingot"),
+            shaped("minecraft:iron_ingot"),
         )
         .unwrap();
         fs::write(
             root.join("data/minecraft/recipe/gold.json"),
-            crusher("minecraft:gold_ingot"),
+            shaped("minecraft:gold_ingot"),
         )
         .unwrap();
         let filter = br##"{"filters":[
             {"id":"minecraft:gold","remove":true},
-            {"type":"mymod:*","replace_input":{"from":"minecraft:iron_ingot","to":"#c:ingots/iron"}}
+            {"type":"minecraft:crafting_shapeless","replace_input":{"from":"minecraft:iron_ingot","to":"minecraft:copper_ingot"}}
         ]}"##;
         let packs = [("recipe_filter/pack:f".to_owned(), vec![filter.to_vec()])];
         let items = Items::for_tests(HashMap::new());
         let recipes = Recipes::load(&root, &items, &PackOverlay { files: &packs }).unwrap();
-        let crushed = &recipes.custom["mymod:crusher"];
-        assert_eq!(
-            crushed.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(),
-            ["minecraft:iron"]
+        assert!(
+            !recipes.crafting.iter().any(|(id, _)| id == "gold"),
+            "the removed recipe is gone"
         );
-        assert_eq!(crushed[0].json["input"], "#c:ingots/iron");
+        let iron = recipes
+            .crafting
+            .iter()
+            .find(|(id, _)| id == "iron")
+            .map(|(_, r)| r);
+        let Some(Recipe::Shapeless { ingredients, .. }) = iron else {
+            panic!("the kept recipe is still there")
+        };
+        assert!(ingredients[0].items.contains("minecraft:copper_ingot"));
         let _ = fs::remove_dir_all(&root);
     }
     #[test]
@@ -2269,7 +2162,6 @@ mod tests {
         let recipes = Recipes {
             crafting: Vec::new(),
             cooking: Vec::new(),
-            custom: HashMap::new(),
             meta: HashMap::new(),
             facts: HashMap::new(),
             curses: HashSet::new(),

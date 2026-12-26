@@ -1108,13 +1108,13 @@ impl Layout<'_> {
             self.nodes[v].y = mid;
         }
     }
-    fn second_walk(&mut self, v: usize, mod_sum: f32, depth: i32, mut min: f32) -> f32 {
-        self.nodes[v].y += mod_sum;
+    fn second_walk(&mut self, v: usize, offset_sum: f32, depth: i32, mut min: f32) -> f32 {
+        self.nodes[v].y += offset_sum;
         self.nodes[v].x = depth;
         min = min.min(self.nodes[v].y);
         let m = self.nodes[v].modifier;
         for c in self.nodes[v].children.clone() {
-            min = self.second_walk(c, mod_sum + m, depth + 1, min);
+            min = self.second_walk(c, offset_sum + m, depth + 1, min);
         }
         min
     }

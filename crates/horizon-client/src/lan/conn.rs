@@ -904,8 +904,8 @@ fn login_and_configure(
             channel: "minecraft:brand".into(),
             data: {
                 let mut w = horizon_protocol::buf::Writer::new();
-                // MinecraftServer.getServerModName: "vanilla" there; a modded
-                // server names itself, and TML's says "horizon", as its client does.
+                // MinecraftServer.getServerModName: "vanilla" there; a server
+                // names itself, and TML's says "horizon", as its client does.
                 w.string("horizon");
                 w.data
             },

@@ -2001,13 +2001,13 @@ mod consume_effect_tests {
     use super::*;
 
     #[test]
-    fn a_mods_own_consume_effect_kind_is_kept() {
+    fn a_custom_consume_effect_kind_is_kept() {
         let v = |s: &str| serde_json::from_str::<serde_json::Value>(s).unwrap();
         // A non-vanilla kind: Native with its JSON.
         let native =
-            parse_consume_effect(&v(r#"{"type":"mymod:energy_boost","amount":42}"#)).unwrap();
+            parse_consume_effect(&v(r#"{"type":"example:energy_boost","amount":42}"#)).unwrap();
         assert!(matches!(&native, ConsumeEffect::Native { kind, data }
-            if kind == "mymod:energy_boost" && data["amount"] == 42));
+            if kind == "example:energy_boost" && data["amount"] == 42));
         // A bare vanilla name and its namespaced form are the same kind.
         let bare = parse_consume_effect(&v(
             r#"{"type":"apply_effects","effects":[{"id":"minecraft:speed","duration":100}]}"#,
@@ -2171,7 +2171,7 @@ mod tests {
     }
 
     #[test]
-    fn content_mod_blocks_keep_their_namespace_in_loot_table_ids() {
+    fn custom_blocks_keep_their_namespace_in_loot_table_ids() {
         let facts = br#"{"defaults":{"minecraft:air":0,"loot_repro:glowing_amethyst":1},
             "states":[
             ["air",true,false,"","minecraft:air"],
@@ -2216,7 +2216,7 @@ mod tests {
     /// A non-vanilla kind nobody claims fails; a reference by name isn't a
     /// kind, and fails too.
     #[test]
-    fn an_unclaimed_condition_of_a_mods_kind_fails() {
+    fn an_unclaimed_condition_of_a_custom_kind_fails() {
         let items = Items::for_tests(HashMap::new());
         let props = horizon_world::chunk::BlockProperties::new();
         let table = |condition: Value| {
@@ -2229,9 +2229,9 @@ mod tests {
                 .evaluate(&table(condition), &mut random)
                 .len()
         };
-        assert_eq!(drops(json!({"type":"mymod:always"}), "minecraft:stone"), 0);
-        assert_eq!(drops(json!({"type":"mymod:always"}), ""), 0);
-        assert_eq!(drops(json!("mymod:always"), "minecraft:stone"), 0);
+        assert_eq!(drops(json!({"type":"example:always"}), "minecraft:stone"), 0);
+        assert_eq!(drops(json!({"type":"example:always"}), ""), 0);
+        assert_eq!(drops(json!("example:always"), "minecraft:stone"), 0);
         assert_eq!(drops(Value::Null, "minecraft:stone"), 1);
     }
 

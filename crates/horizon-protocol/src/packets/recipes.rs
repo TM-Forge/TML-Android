@@ -683,10 +683,10 @@ mod tests {
     fn update_recipes_reads_custom_sets_and_the_stonecutter_tail() {
         // One custom property with two items, one stonecutter choice whose
         // holder set is the explicit item [4] and whose output is empty.
-        let bytes = b"\x01\x09mod:input\x02\x04\x07\x01\x02\x04\x00";
+        let bytes = b"\x01\x09example:x\x02\x04\x07\x01\x02\x04\x00";
         let mut r = Reader::new(bytes);
         let packet = UpdateRecipes::read(&mut r).unwrap();
-        assert_eq!(packet.properties, vec![("mod:input".into(), vec![4, 7])]);
+        assert_eq!(packet.properties, vec![("example:x".into(), vec![4, 7])]);
         assert_eq!(
             packet.stonecutter,
             vec![(HolderSet::Items(vec![4]), SlotDisplay::Empty)]
@@ -707,7 +707,7 @@ mod tests {
 
     #[test]
     fn a_truncated_update_recipes_is_an_error() {
-        let bytes = b"\x01\x09mod:input\x02\x04\x07\x01\x02\x04\x00";
+        let bytes = b"\x01\x09example:x\x02\x04\x07\x01\x02\x04\x00";
         for end in 0..bytes.len() {
             assert!(UpdateRecipes::read(&mut Reader::new(&bytes[..end])).is_err());
         }

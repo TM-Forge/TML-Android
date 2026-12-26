@@ -34,7 +34,7 @@
   "horizon.pages.settings": "Налаштування TML",
   "horizon.pages.agent": "ШІ-агент",
   "horizon.pages.split_profiles": "Хто грає?",
-  "horizon.pages.settings.tooltip": "Власні налаштування TML: графіка, геймпади, додатки та моди.",
+  "horizon.pages.settings.tooltip": "Власні налаштування TML: графіка, геймпади та додатки.",
   "horizon.pages.graphics.tooltip": "Графіка просто: кожен параметр показує, чого він коштує.",
   "horizon.pages.graphics_advanced.tooltip": "Усі параметри графіки, зокрема з TML, із зазначенням витрат кожного.",
   "horizon.pages.controller.tooltip": "Геймпади: їхні кнопки, стіки, вібрація та навігація в меню.",

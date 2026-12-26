@@ -319,7 +319,7 @@ mod tests {
     use horizon_world::loot::{ExplorationMap, LootStack};
 
     #[test]
-    fn a_saved_mod_sign_uses_its_vanilla_entity_type() {
+    fn a_saved_custom_sign_uses_its_vanilla_entity_type() {
         for hanging in [false, true] {
             let mut sign = crate::signs::SignData {
                 hanging,

@@ -32,7 +32,7 @@
   "horizon.pages.extras": "TML Ekstraları",
   "horizon.pages.settings": "TML Ayarları",
   "horizon.pages.agent": "Yapay Zekâ Asistanı",
-  "horizon.pages.settings.tooltip": "TML'a özel ayarlar: grafikler, kontrolcüler, ekstralar ve modlar.",
+  "horizon.pages.settings.tooltip": "TML'a özel ayarlar: grafikler, kontrolcüler ve ekstralar.",
   "horizon.pages.graphics.tooltip": "Grafik ayarları. Her ayarın performansa ne kadar yük bindirdiği belirtilir.",
   "horizon.pages.graphics_advanced.tooltip": "TML'a özel olanlar da dahil tüm grafik ayarları ve bunların performansa etkileri.",
   "horizon.pages.controller.tooltip": "Kontrolcüler: düğmeler, analog çubuklar, titreşim ve menü gezinmesi.",

@@ -722,7 +722,7 @@ pub(super) fn make_streaming(
             true,
         ) {
             Ok(mut terrain) => {
-                terrain.add_mod_signs(res.facts());
+                terrain.add_custom_signs(res.facts());
                 Some(Arc::new(terrain))
             }
             Err(e) => {
@@ -802,7 +802,7 @@ pub(super) fn make_streaming(
                     format!("{e}\nThe world's data packs change its world generation: one of them may not be made for this version")
                 }
             })?;
-        inner.add_mod_signs(res.facts());
+        inner.add_custom_signs(res.facts());
         let inner = Arc::new(inner);
         if dim == Dim::Overworld && structures {
             inner.search_rings_behind();

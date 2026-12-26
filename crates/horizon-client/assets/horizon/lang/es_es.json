@@ -32,7 +32,7 @@
   "horizon.pages.extras": "Extras de TML",
   "horizon.pages.settings": "Ajustes de TML",
   "horizon.pages.agent": "Agente de IA",
-  "horizon.pages.settings.tooltip": "Los ajustes propios de TML: gráficos, mandos, extras y mods.",
+  "horizon.pages.settings.tooltip": "Los ajustes propios de TML: gráficos, mandos y extras.",
   "horizon.pages.graphics.tooltip": "Gráficos, sin complicaciones: cada ajuste dice lo que cuesta.",
   "horizon.pages.graphics_advanced.tooltip": "Todos los ajustes gráficos, incluidos los de TML, con lo que cuesta cada uno.",
   "horizon.pages.controller.tooltip": "Mandos: sus botones, palancas, vibración y navegación de menús.",

@@ -2577,17 +2577,9 @@ pub struct MobWorld<'a> {
     pub items: Option<&'a crate::items::Items>,
     /// `ChestBlockEntity.getOpenCount`: the players with each chest open.
     pub lid_openers: &'a HashMap<(i32, i32, i32), i32>,
-    /// What non-vanilla effects do, on a server (None on a client).
-    pub mod_effects: Option<&'a dyn ModEffectTicks>,
     /// The level's world border, whose walls stop a mob's moves
     /// (`Entity.collectColliders`); None: nothing stops them there.
     pub border: Option<&'a horizon_core::geometry::border::BorderGeometry>,
-}
-/// `MobEffectInstance.tickServer` for a non-vanilla effect: its
-/// `shouldApplyEffectTickThisTick` and `applyEffectTick`, which the game's
-/// server answers. False removes the effect.
-pub trait ModEffectTicks {
-    fn tick_mod_effect(&self, effect: &str, mob: u32, tick_count: i32, amplifier: i32) -> bool;
 }
 /// `Entity.getTeam` of the player and of the mobs on a team.
 #[derive(Clone, Debug, Default)]

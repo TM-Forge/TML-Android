@@ -51,7 +51,7 @@ const SKIRT: i32 = 8;
 
 /// Where the player names the servers' maps (`Settings::servers`), beside
 /// `horizon-graphics.txt`: kept out of the graphics settings, which shared
-/// instances and modpacks carry, as a map the client asks for tiles around
+/// instances and pack collections carry, as a map the client asks for tiles around
 /// the player (where they stand, which server) is the player's to name, not
 /// a pack's.
 pub const SERVERS_FILE: &str = "horizon-bluemap.txt";
@@ -1668,7 +1668,7 @@ mod tests {
             pick_map(&root.maps, "minecraft:overworld", &chosen).as_deref(),
             Some("survival")
         );
-        assert_eq!(pick_map(&root.maps, "mod:moon", &[]), None);
+        assert_eq!(pick_map(&root.maps, "example:moon", &[]), None);
         assert_eq!(
             base_url(" https://map.example.net/#world:1:2:3 "),
             "https://map.example.net"
@@ -1682,14 +1682,14 @@ mod tests {
     #[test]
     fn player_settings_round_trip() {
         let server = Settings::parse_server(
-            "play.example.net:25566 https://map.example.net nether=world_nether mod:moon=moon",
+            "play.example.net:25566 https://map.example.net nether=world_nether example:moon=moon",
         )
         .unwrap();
         assert_eq!(
             server.maps,
             [
                 ("minecraft:the_nether".to_owned(), "world_nether".to_owned()),
-                ("mod:moon".to_owned(), "moon".to_owned())
+                ("example:moon".to_owned(), "moon".to_owned())
             ]
         );
         let settings = Settings {
@@ -1707,7 +1707,7 @@ mod tests {
             }
         }
         parsed.servers = Settings::parse_servers(
-            "\u{feff}# a comment\r\nblueMap: play.example.net:25566 https://map.example.net nether=world_nether mod:moon=moon\nlodDistance:64\n",
+            "\u{feff}# a comment\r\nblueMap: play.example.net:25566 https://map.example.net nether=world_nether example:moon=moon\nlodDistance:64\n",
         );
         assert_eq!(parsed, settings);
         assert!(settings.server("Play.Example.net:25566").is_some());

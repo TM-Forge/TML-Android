@@ -425,7 +425,7 @@ impl Game<'_> {
                     * 0.2)
                 * 0.7;
             // The packet's explosionSound: a wind charge's burst, a bed's
-            // or anchor's blast, a modded sound.
+            // or anchor's blast, another named sound.
             let sound = self
                 .remote_sound_name(&p.sound)
                 .unwrap_or_else(|| "minecraft:entity.generic.explode".to_owned());
@@ -498,38 +498,6 @@ impl Game<'_> {
                 .sum();
             d < 32.0 * 32.0
         });
-    }
-
-    /// Queued sounds wait until the server host is available. An unknown
-    /// `minecraft:` event is dropped; any other sound goes by name (`sound_packet`).
-    pub(super) fn flush_native_sounds(&mut self) {
-        let Some(host) = &self.lan else { return };
-        for sound in std::mem::take(&mut self.creatures.lan_sounds) {
-            if sound.sound.starts_with("minecraft:")
-                && host
-                    .hub
-                    .registry_id("minecraft:sound_event", &sound.sound)
-                    .is_none()
-            {
-                continue;
-            }
-            let packet = host
-                .hub
-                .sound_packet(
-                    &sound.sound,
-                    sound.at,
-                    sound.volume,
-                    sound.pitch,
-                    sound.source,
-                    host.hub.next_sound_seed(),
-                )
-                .encode();
-            let range = f64::from(sound.volume.max(1.0)) * 16.0;
-            send_native_nearby(host, sound.dimension, packet, |position| {
-                let distance: f64 = (0..3).map(|k| (position[k] - sound.at[k]).powi(2)).sum();
-                distance <= range * range
-            });
-        }
     }
 
     /// `BucketItem.emptyContents` where water evaporates: `sendParticles(

@@ -154,10 +154,6 @@ pub fn map_slot_sprite(slot: usize) -> Option<&'static str> {
 }
 /// The atlas slot the minimap extra draws into.
 pub const MINIMAP_SPRITE: &str = "horizon/minimap";
-/// The extra image slot's sprite for a world map; big enough for 1024 blocks
-/// at a block a pixel.
-pub const MOD_IMAGE_SPRITE: &str = "horizon/modimage";
-pub const MOD_IMAGE_SIZE: u32 = 1024;
 /// Atlas slots for downloaded player skins (`skins/<sha1>`), 64x64 each.
 /// Vanilla registers a texture per skin. Here the slots are shared
 /// (`skins::SkinSlots`): skins drawn in the last frame keep theirs, and a
@@ -970,20 +966,14 @@ impl HudAtlas {
     /// The atlas of a resource root that layers packs over `defaults` (the
     /// game's own resources), whose textures give the sprites' GUI sizes.
     pub fn build_over(root: &Path, defaults: &Path) -> Result<Self> {
-        Self::build_over_with_image(root, defaults, false)
-    }
-    /// The atlas above, with a slot for the extra image (`horizon/modimage`)
-    /// only when `mod_image` asks for it: the slot costs 4 MiB of pixels, so a
-    /// game without one holds none of them.
-    pub fn build_over_with_image(root: &Path, defaults: &Path, mod_image: bool) -> Result<Self> {
-        let mut atlas = Self::pack(root, defaults, WALKED_TEXTURE_FOLDERS, true, mod_image)?;
+        let mut atlas = Self::pack(root, defaults, WALKED_TEXTURE_FOLDERS, true)?;
         atlas.text_shader = pack_text::load(root, defaults);
         Ok(atlas)
     }
     /// Empty slots written at run time: map textures (game/maps.rs), the
-    /// minimap, the extra image, downloaded skins, world and pack
-    /// icons and the on-screen keyboard's text.
-    fn slots(images: &mut Vec<PackedImage>, trim: (u32, u32), mod_image: bool) {
+    /// minimap, downloaded skins, world and pack icons and the on-screen
+    /// keyboard's text.
+    fn slots(images: &mut Vec<PackedImage>, trim: (u32, u32)) {
         for i in 0..MAP_SLOTS {
             let name = map_slot_sprite(i).unwrap_or_default();
             images.push((name.into(), 128, 128, vec![0; 128 * 128 * 4]));
@@ -995,15 +985,6 @@ impl HudAtlas {
             crate::minimap::SIZE as u32,
             vec![0; crate::minimap::SIZE * crate::minimap::SIZE * 4],
         ));
-        // The extra image, only when it is asked for.
-        if mod_image {
-            images.push((
-                MOD_IMAGE_SPRITE.into(),
-                MOD_IMAGE_SIZE,
-                MOD_IMAGE_SIZE,
-                vec![0; (MOD_IMAGE_SIZE * MOD_IMAGE_SIZE * 4) as usize],
-            ));
-        }
         // Downloaded skins (game/scoreboard.rs).
         for i in 0..SKIN_SLOTS {
             images.push((format!("horizon/skin{i}"), 64, 64, vec![0; 64 * 64 * 4]));
@@ -1046,7 +1027,7 @@ impl HudAtlas {
     /// holding its textures. The pixels are dropped once the glyph widths are
     /// read, since nothing uploads them.
     pub fn fonts(root: &Path) -> Result<Self> {
-        let mut atlas = Self::pack(root, root, &["font"], false, false)?;
+        let mut atlas = Self::pack(root, root, &["font"], false)?;
         atlas.pixels = Vec::new();
         Ok(atlas)
     }
@@ -1375,7 +1356,6 @@ impl HudAtlas {
         defaults: &Path,
         folders: &[&str],
         full: bool,
-        mod_image: bool,
     ) -> Result<Self> {
         let textures = root.join("assets/minecraft/textures");
         let default_textures =
@@ -1589,7 +1569,7 @@ impl HudAtlas {
         }
         images.push(("horizon/white".into(), 4, 4, vec![255; 64]));
         if full {
-            Self::slots(&mut images, crate::trims::slot_size(root), mod_image);
+            Self::slots(&mut images, crate::trims::slot_size(root));
             // MissingTextureAtlasSprite.generateMissingImage: 16x16, magenta
             // and black quarters.
             let missing = (0..256)
@@ -3185,16 +3165,6 @@ impl HudRenderer {
 mod tests {
     use super::*;
 
-    /// The extra image slot is paid only when it is asked for.
-    #[test]
-    fn the_mod_image_slot_exists_only_when_a_mod_is_loaded() {
-        let root = Path::new("/nonexistent/horizon-test-assets");
-        let plain = HudAtlas::build(root).unwrap();
-        assert!(!plain.sprites.contains_key(MOD_IMAGE_SPRITE));
-        let with_mod = HudAtlas::build_over_with_image(root, root, true).unwrap();
-        assert!(with_mod.sprites.contains_key(MOD_IMAGE_SPRITE));
-    }
-
     #[test]
     fn dumping_the_atlas_writes_its_pixels_and_sprite_rects() {
         let root = std::env::temp_dir().join("horizon-atlas-dump-test");
@@ -3829,8 +3799,8 @@ mod tests {
     /// Non-vanilla GUI textures join the atlas under their namespace; other
     /// textures and vanilla's names stay as they were.
     #[test]
-    fn a_content_mods_gui_textures_are_sprites_under_its_namespace() {
-        let root = std::env::temp_dir().join(format!("horizon-mod-gui-{}", std::process::id()));
+    fn custom_gui_textures_are_sprites_under_its_namespace() {
+        let root = std::env::temp_dir().join(format!("horizon-custom-gui-{}", std::process::id()));
         write_png(&root, "gui/container/furnace", 256, 256);
         let png = |rel: &str, w: u32, h: u32| {
             let path = root.join(rel);
@@ -3845,13 +3815,13 @@ mod tests {
                 .write_image_data(&pixels)
                 .unwrap();
         };
-        png("assets/mymod/textures/gui/container/machine.png", 176, 166);
-        png("assets/mymod/textures/block/machine.png", 16, 16);
+        png("assets/example/textures/gui/container/machine.png", 176, 166);
+        png("assets/example/textures/block/machine.png", 16, 16);
         let atlas = HudAtlas::build(&root).unwrap();
         let _ = fs::remove_dir_all(&root);
-        assert_eq!(atlas.sprites["mymod:gui/container/machine"].w, 176);
+        assert_eq!(atlas.sprites["example:gui/container/machine"].w, 176);
         assert!(atlas.sprites.contains_key("gui/container/furnace"));
-        assert!(!atlas.sprites.contains_key("mymod:block/machine"));
+        assert!(!atlas.sprites.contains_key("example:block/machine"));
     }
     #[test]
     fn the_default_textures_keep_a_4096_wide_atlas() {

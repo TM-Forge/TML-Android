@@ -17,7 +17,7 @@ static STANDALONE: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new()
 /// beside the block models ([`StateModels::standalone`]): once, at start,
 /// as vanilla's `ModelEvent.RegisterStandalone` is posted once per model
 /// discovery. Names are sorted and deduplicated; one without a namespace
-/// (`mymod:block/shaft_half`) is dropped. False when already set.
+/// (`example:block/shaft_half`) is dropped. False when already set.
 pub fn register_standalone(mut names: Vec<String>) -> bool {
     names.retain(|n| {
         n.split_once(':')

@@ -648,7 +648,7 @@ impl Game<'_> {
             }
             let mut trip = self.server_trips.remove(k);
             if trip.placed {
-                self.tell_mods_changed_dimension(host, trip.conn, trip.left, trip.dim);
+                self.report_changed_dimension(host, trip.conn, trip.left, trip.dim);
                 continue;
             }
             // A portal's trip (`start_server_trip`): its client waits to land.
@@ -679,7 +679,7 @@ impl Game<'_> {
                     // The respawn already put the player on this column:
                     // vanilla teleports once, so no second move.
                     Ok(at) if host.hub.guests[i].position == [at.x, at.y, at.z] => {
-                        self.tell_mods_changed_dimension(host, trip.conn, trip.left, trip.dim);
+                        self.report_changed_dimension(host, trip.conn, trip.left, trip.dim);
                         continue;
                     }
                     Ok(at) => (at, yaw),
@@ -753,7 +753,7 @@ impl Game<'_> {
             } else {
                 host.hub.teleport(i, Some(at));
             }
-            self.tell_mods_changed_dimension(host, trip.conn, trip.left, trip.dim);
+            self.report_changed_dimension(host, trip.conn, trip.left, trip.dim);
         }
     }
 
@@ -864,7 +864,7 @@ impl Game<'_> {
     /// `left` to the one in place, `to`, with their state swapped in so that
     /// the helpers reach them. Nothing is reported when they did not leave a
     /// level, or ended where they started.
-    pub(super) fn tell_mods_changed_dimension(
+    pub(super) fn report_changed_dimension(
         &mut self,
         host: &mut LanHost,
         conn: u32,

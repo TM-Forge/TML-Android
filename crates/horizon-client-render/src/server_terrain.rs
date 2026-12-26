@@ -765,8 +765,8 @@ mod tests {
             Path::new("/c/a/-7/minecraft/the_nether")
         );
         assert_eq!(
-            level_dir(Path::new("/c"), "a", 0, "mod:../../x"),
-            Path::new("/c/a/0/mod/x")
+            level_dir(Path::new("/c"), "a", 0, "example:../../x"),
+            Path::new("/c/a/0/example/x")
         );
     }
 

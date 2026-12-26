@@ -4,7 +4,7 @@ use std::{fs, path::Path};
 /// APK updates may remove/rename original Java sources. Do not leave those in
 /// the bundle key, but retain the preparer's independent `.local` work cache.
 pub(super) fn reset_kit_sources(dir: &Path) -> Result<(), String> {
-    for name in ["mods", "crates", "exporters"] {
+    for name in ["crates", "exporters"] {
         let path = dir.join(name);
         match fs::symlink_metadata(&path) {
             Ok(metadata) => {
@@ -176,13 +176,13 @@ mod tests {
     #[test]
     fn apk_source_refresh_removes_old_inputs_but_keeps_work_cache() {
         let dir = root();
-        for name in ["mods", "crates", "exporters", ".local"] {
+        for name in ["crates", "exporters", ".local"] {
             fs::create_dir(dir.join(name)).unwrap();
             fs::write(dir.join(name).join("old"), name).unwrap();
         }
         reset_kit_sources(&dir).unwrap();
         assert_eq!(fs::read(dir.join(".local/old")).unwrap(), b".local");
-        for name in ["mods", "crates", "exporters"] {
+        for name in ["crates", "exporters"] {
             assert!(!dir.join(name).exists());
         }
         reset_kit_sources(&dir).unwrap();

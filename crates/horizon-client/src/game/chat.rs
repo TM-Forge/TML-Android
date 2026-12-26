@@ -1632,16 +1632,16 @@ mod tests {
         let root = std::env::temp_dir().join(format!("horizon-loot-ids-{}", std::process::id()));
         for dir in [
             "data/minecraft/loot_table/chests",
-            "data/mymod/loot_table/rooms",
+            "data/example/loot_table/rooms",
         ] {
             std::fs::create_dir_all(root.join(dir)).unwrap();
         }
         std::fs::write(root.join("data/minecraft/loot_table/chests/a.json"), "{}").unwrap();
-        std::fs::write(root.join("data/mymod/loot_table/rooms/b.json"), "{}").unwrap();
-        std::fs::write(root.join("data/mymod/loot_table/notes.txt"), "").unwrap();
+        std::fs::write(root.join("data/example/loot_table/rooms/b.json"), "{}").unwrap();
+        std::fs::write(root.join("data/example/loot_table/notes.txt"), "").unwrap();
         assert_eq!(
             resource_ids(&root).loot_tables,
-            ["minecraft:chests/a", "mymod:rooms/b"]
+            ["minecraft:chests/a", "example:rooms/b"]
         );
         let _ = std::fs::remove_dir_all(&root);
     }

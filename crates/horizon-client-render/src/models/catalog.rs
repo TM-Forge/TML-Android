@@ -118,7 +118,7 @@ fn key(variant: &Variant) -> VariantKey {
     (variant.model.clone(), variant.rotations, variant.uv_lock)
 }
 /// The models the kinetic blocks of a content root turn or move besides their own (`half`,
-/// `extra`, `head`, `pole` and `models` in its kinetic.json, which horizon-client's mod_content
+/// `extra`, `head`, `pole` and `models` in its kinetic.json, which horizon-client's content
 /// writes); none for vanilla's.
 fn partial_models(root: &Path) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
@@ -522,7 +522,7 @@ impl StateModels {
             })
             .as_slice()
     }
-    /// A model baked by [`Self::bake_standalone`], by id (`mymod:block/shaft_half`).
+    /// A model baked by [`Self::bake_standalone`], by id (`example:block/shaft_half`).
     pub fn standalone(&self, name: &str) -> Option<&BakedModel> {
         let &i = self.standalone.get(name)?;
         Some(&self.baked[i as usize].1)

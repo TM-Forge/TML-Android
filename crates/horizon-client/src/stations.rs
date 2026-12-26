@@ -522,11 +522,8 @@ impl StationRecipes {
         let mut files = Vec::new();
         let namespaces = std::iter::once("minecraft".to_owned());
         // NeoForge's load conditions: a file whose don't hold is silently
-        // absent (`mod_loaded` asks which namespaces' data is in this root).
-        let mods: Vec<String> = vec!["minecraft".to_owned()];
-        let conditions_hold = |v: &Value| {
-            horizon_world::conditions::conditions_hold(v, &|id: &str| mods.iter().any(|m| m == id))
-        };
+        // absent.
+        let conditions_hold = |v: &Value| horizon_world::conditions::conditions_hold(v);
         for namespace in namespaces {
             let dir = root.join(format!("data/{namespace}/recipe"));
             if let Ok(folder) = crate::json_folder::read(&dir) {

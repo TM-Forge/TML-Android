@@ -272,9 +272,9 @@ fn bone_meal_on_a_client_succeeds_only_where_its_level_can_tell() {
 /// ahead of the `BonemealableBlock` its template would give it, and the meal
 /// is used up with the growth particles and sound as vanilla's are.
 #[test]
-fn bone_meal_answers_a_mod_blocks_three_questions() {
+fn bone_meal_answers_an_overrides_three_questions() {
     /// A level whose bone meal answers are the test's.
-    struct ModLevel<'a> {
+    struct OverrideLevel<'a> {
         inner: &'a mut Level,
         valid: Option<bool>,
         success: bool,
@@ -283,7 +283,7 @@ fn bone_meal_answers_a_mod_blocks_three_questions() {
         /// `performBonemeal` ran, and what it saw.
         performed: Vec<(BlockPos, BlockStateId)>,
     }
-    impl LevelAccess for ModLevel<'_> {
+    impl LevelAccess for OverrideLevel<'_> {
         fn day_time(&self) -> i64 {
             self.inner.day_time()
         }
@@ -326,7 +326,7 @@ fn bone_meal_answers_a_mod_blocks_three_questions() {
     // A block nothing in TML bonemeals: the level's answers take the meal,
     // the roll grows it, and the caller fires the growth particles and sound.
     w.put(pos, stone);
-    let mut level = ModLevel {
+    let mut level = OverrideLevel {
         inner: &mut w.level,
         valid: Some(true),
         success: true,
@@ -341,7 +341,7 @@ fn bone_meal_answers_a_mod_blocks_three_questions() {
         LevelEvent::LevelEvent { id: 1505, pos: at, data: 15 } if *at == pos
     )));
     // A roll that fails still uses the meal up, without growing it.
-    let mut level = ModLevel {
+    let mut level = OverrideLevel {
         inner: &mut w.level,
         valid: Some(true),
         success: false,
@@ -351,7 +351,7 @@ fn bone_meal_answers_a_mod_blocks_three_questions() {
     assert!(b.use_bone_meal(&mut level, &mut w.ticks, pos, Direction::Up));
     assert!(level.performed.is_empty());
     // Refused: not a target, no roll, no growth, no meal used.
-    let mut level = ModLevel {
+    let mut level = OverrideLevel {
         inner: &mut w.level,
         valid: Some(false),
         success: true,
@@ -363,7 +363,7 @@ fn bone_meal_answers_a_mod_blocks_three_questions() {
     // An override whose template bonemeals (a crop) is used instead: the
     // block's own growth doesn't run.
     w.put(pos, crop);
-    let mut level = ModLevel {
+    let mut level = OverrideLevel {
         inner: &mut w.level,
         valid: Some(true),
         success: true,
@@ -375,7 +375,7 @@ fn bone_meal_answers_a_mod_blocks_three_questions() {
     assert_eq!(level.inner.block_state(pos), crop);
     // Refused by the override: vanilla's growCrop stops, the crop keeps its meal
     // and doesn't grow.
-    let mut level = ModLevel {
+    let mut level = OverrideLevel {
         inner: &mut w.level,
         valid: Some(false),
         success: true,
@@ -385,7 +385,7 @@ fn bone_meal_answers_a_mod_blocks_three_questions() {
     assert!(!b.grow_crop(&mut level, &mut w.ticks, pos));
     assert_eq!(level.inner.block_state(pos), crop);
     // Answered nothing, the crop keeps its own bone meal and grows.
-    let mut level = ModLevel {
+    let mut level = OverrideLevel {
         inner: &mut w.level,
         valid: None,
         success: true,
@@ -398,7 +398,7 @@ fn bone_meal_answers_a_mod_blocks_three_questions() {
     // A client predicts the use with the same answer, where the block itself
     // takes no bone meal on a client.
     w.put(pos, stone);
-    let mut level = ModLevel {
+    let mut level = OverrideLevel {
         inner: &mut w.level,
         valid: Some(true),
         success: true,

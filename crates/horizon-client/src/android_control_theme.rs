@@ -106,7 +106,6 @@ pub enum Icon {
     HorizonLogo,
     ChevronDown,
     Play,
-    Mods,
     Packs,
     Shaders,
     Installed,
@@ -260,21 +259,6 @@ fn icon_hit(icon: Icon, u: f32, v: f32) -> bool {
             let t = ((u - x0) / (x1 - x0)).clamp(0.0, 1.0);
             let half_h = (1.0 - t) * 0.31 + 0.025;
             (v - 0.50).abs() <= half_h
-        }
-        Icon::Mods => {
-            // 4-lobe puzzle / clover grid mark matching the screenshot's grid icon.
-            let centers = [(0.33, 0.33), (0.67, 0.33), (0.33, 0.67), (0.67, 0.67)];
-            let in_lobe = centers.iter().any(|&(cx, cy)| {
-                let dx = (u - cx).abs();
-                let dy = (v - cy).abs();
-                let r = 0.07;
-                let qx = (dx - 0.075).max(0.0);
-                let qy = (dy - 0.075).max(0.0);
-                (qx * qx + qy * qy).sqrt() <= r
-            });
-            let center_bridge = (u - 0.50).abs() <= 0.09 && (v - 0.50).abs() <= 0.09;
-            let hole = ((u - 0.50).powi(2) + (v - 0.50).powi(2)).sqrt() <= 0.065;
-            (in_lobe || center_bridge) && !hole
         }
         Icon::Packs => {
             // Layered isometric diamond/package stack matching the screenshot's Packs icon.

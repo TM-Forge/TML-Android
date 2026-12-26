@@ -1103,7 +1103,7 @@ mod tests {
         item.data_mut().set_other(
             "minecraft:custom_data",
             Some(Tag::compound([(
-                "mymod_material",
+                "example_material",
                 Tag::String("ruby".into()),
             )])),
         );
@@ -1113,7 +1113,7 @@ mod tests {
                 ("colors", Tag::List(vec![Tag::Int(0x00a0_a0a0)])),
                 ("flags", Tag::List(vec![Tag::Byte(1)])),
                 ("floats", Tag::List(vec![Tag::Float(1.0f32.to_bits())])),
-                ("strings", Tag::List(vec![Tag::String("mymod:ruby".into())])),
+                ("strings", Tag::List(vec![Tag::String("example:ruby".into())])),
             ])),
         );
         let wire = crate::lan::guest::stack_to_network(

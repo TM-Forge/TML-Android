@@ -286,13 +286,13 @@ fn region_names_and_dimension_folders() {
     assert_eq!(region_coordinates("r.1.1.mcc"), None);
     let base = Path::new("w");
     assert_eq!(
-        dimension_path(base, "mod:sky"),
+        dimension_path(base, "example:sky"),
         Path::new("w/dimensions/mod/sky")
     );
     let world = TempWorld::new("dims");
     fs::create_dir_all(world.0.join("dimensions/mod/sky")).unwrap();
     assert_eq!(
         world_dimensions(&world.0),
-        [OVERWORLD, NETHER, END, "mod:sky"]
+        [OVERWORLD, NETHER, END, "example:sky"]
     );
 }

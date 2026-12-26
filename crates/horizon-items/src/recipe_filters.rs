@@ -55,7 +55,7 @@ pub struct RecipeFilters {
 impl RecipeFilters {
     /// The filters of the content root's namespaces (`data/<ns>/recipe_filter/`)
     /// with the world's packs' files over them.
-    pub fn load(root: &Path, overlay: &PackOverlay) -> Self {
+    pub fn load(_root: &Path, overlay: &PackOverlay) -> Self {
         let mut files: std::collections::BTreeMap<String, Vec<u8>> = Default::default();
         for (id, versions) in overlay.kind("recipe_filter") {
             files.insert(id.to_owned(), PackOverlay::top(versions).to_vec());
@@ -101,20 +101,6 @@ impl RecipeFilters {
             }
         }
         true
-    }
-}
-
-fn read_dir(dir: &Path, prefix: &str, out: &mut std::collections::BTreeMap<String, Vec<u8>>) {
-    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
-        let path = entry.path();
-        let name = entry.file_name().to_string_lossy().into_owned();
-        if path.is_dir() {
-            read_dir(&path, &format!("{prefix}{name}/"), out);
-        } else if let Some(stem) = name.strip_suffix(".json")
-            && let Ok(bytes) = std::fs::read(&path)
-        {
-            out.insert(format!("{prefix}{stem}"), bytes);
-        }
     }
 }
 
@@ -284,7 +270,7 @@ mod tests {
         assert!(glob("a*b*c", "a-x-b-y-c"));
         assert!(!glob("a*b*c", "a-x-c"));
         assert!(!glob("minecraft:oak", "minecraft:oak_planks"));
-        assert!(glob("*:oak_*", "mod:oak_log"));
+        assert!(glob("*:oak_*", "example:oak_log"));
         assert!(!glob("ab*ba", "aba"));
     }
 
@@ -308,7 +294,7 @@ mod tests {
     }
 
     #[test]
-    fn swaps_reach_mod_types_and_tag_objects() {
+    fn swaps_reach_custom_types_and_tag_objects() {
         let mut machine = json!({"type": "gtceu:macerator",
             "inputs": {"item": [{"tag": "c:ingots/iron"}, "minecraft:iron_ingot"]},
             "outputs": {"item": ["minecraft:iron_ingot"]}});

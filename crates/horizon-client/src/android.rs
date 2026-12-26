@@ -404,15 +404,9 @@ fn game_folder(private: &Path, notes: &mut Vec<String>) -> PathBuf {
             }
         }
     }
-    // TML keeps no old copies of a folder it moved, nor old extra-folder copies: they are only
-    // space the player asked to get back.
+    // TML keeps no old copies of a folder it moved: they are only space the
+    // player asked to get back.
     let _ = std::fs::remove_dir_all(private.join("moved-to-shared"));
-    for base in [private, shared] {
-        for name in ["horizon-mods", "horizon-native-mods"] {
-            let _ = std::fs::remove_dir_all(base.join(name));
-        }
-    }
-    let _ = std::fs::remove_dir_all(private.join("native"));
     clean_heavy_dirs(private, shared, notes);
     free_dead_space(private, shared, notes);
     // Hide what is there from the gallery; a folder the game has not made yet stays absent (an

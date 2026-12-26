@@ -771,7 +771,6 @@ impl Game<'_> {
                             {
                                 let new = !m.has_effect(name);
                                 m.add_effect(name, duration, amp);
-                                self.mod_effect_added(name, Some(id as i32), amp, new);
                             }
                         }
                     }
@@ -873,13 +872,8 @@ impl Game<'_> {
         let mut effects = std::mem::take(&mut self.potions.effects);
         let (actions, raid_omen_added) = effects.tick_with(
             &mut |e, t| {
-                if !brewing::is_mod_effect(e.id) {
-                    self.omen_tick(e)
-                } else if self.mod_effect_tick(e.id, None, t, e.amplifier) {
-                    OmenTick::Continue
-                } else {
-                    OmenTick::Remove
-                }
+                let _ = t;
+                self.omen_tick(e)
             },
             absorption_empty,
         );
@@ -934,39 +928,7 @@ impl Game<'_> {
             let current = p.health.absorption();
             let _ = p.set_health(current.max(target), true);
         }
-        self.mod_effect_added(id, None, amp, new);
         changed
-    }
-    /// `LivingEntity.addEffect` for a non-vanilla effect: its
-    /// `onEffectAdded` when it is new, then its `onEffectStarted`, on a
-    /// server. `entity` is a mob's id, None for the player.
-    pub(super) fn mod_effect_added(
-        &mut self,
-        effect: &str,
-        entity: Option<i32>,
-        amplifier: i32,
-        new: bool,
-    ) {
-        if self.remote.is_none() && brewing::is_mod_effect(effect) {
-            if new {
-            }
-        }
-    }
-    /// `MobEffectInstance.tickServer` for a non-vanilla effect: its
-    /// `shouldApplyEffectTickThisTick`, then its `applyEffectTick`, which
-    /// may end it. Whether it stays.
-    fn mod_effect_tick(
-        &self,
-        effect: &str,
-        entity: Option<i32>,
-        tick_count: i32,
-        amplifier: i32,
-    ) -> bool {
-        let mut apply = false;
-        let mut keep = true;
-        if apply {
-        }
-        keep
     }
     /// The effects' attribute modifiers, armor protection and status flags
     /// on `self.player`.
@@ -1386,7 +1348,6 @@ impl Game<'_> {
                             if mob_can_be_affected(tags, &m.kind.id, id)
                                 && let Some(name) = mob_effect_id(id)
                             {
-                                let new = !m.has_effect(name);
                                 m.add_effect_with(
                                     name,
                                     scaled(*duration),
@@ -1394,7 +1355,6 @@ impl Game<'_> {
                                     ambient.contains(id),
                                     !hidden.contains(id),
                                 );
-                                self.mod_effect_added(name, Some(mob as i32), *amp, new);
                             }
                         }
                     }
@@ -1792,13 +1752,6 @@ impl Game<'_> {
             "active": self.potions.effects.list.iter().map(|e| serde_json::json!({ "id": e.id, "duration": e.duration, "amplifier": e.amplifier })).collect::<Vec<_>>(),
             "thrown": self.potions.thrown.iter().map(|t| [t.position.x, t.position.y, t.position.z]).collect::<Vec<_>>(),
         })
-    }
-}
-
-/// A mob's non-vanilla effects tick in its own tick (`ai::tick_effects`).
-impl horizon_client::mobs::ModEffectTicks for Game<'_> {
-    fn tick_mod_effect(&self, effect: &str, mob: u32, tick_count: i32, amplifier: i32) -> bool {
-        self.mod_effect_tick(effect, Some(mob as i32), tick_count, amplifier)
     }
 }
 

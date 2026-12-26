@@ -46,7 +46,7 @@ pub(super) const LAYOUT_FILE: &str = "touch-layout.json";
 
 /// A button of the player's own on the touch controls, as it is drawn.
 #[derive(Clone, Debug)]
-pub(super) struct ModFace {
+pub(super) struct CustomFace {
     /// `<custom buttons>:<button id>`, its name in the layout.
     pub(super) key: String,
     pub(super) label: String,
@@ -143,7 +143,7 @@ pub(super) struct Touch {
     /// The custom button a picture was asked for: the next one the inbox gets is its.
     import_image: Option<u32>,
     /// The extra buttons as last offered to the layout.
-    faces: Vec<ModFace>,
+    faces: Vec<CustomFace>,
     /// The Sneak button holds sneak now (`touch_sync_sneak`).
     sneaking: bool,
 }
@@ -1399,7 +1399,7 @@ impl Game<'_> {
             let shape = |b: Button| self.control_face(b).shape;
             let skin = |target: Target| match target {
                 Target::Button(b) => self.control_face(b).skin.map(|(sprite, _)| sprite),
-                Target::Stick if !layout.dpad => self.mod_sprite("starling:touch/stick"),
+                Target::Stick if !layout.dpad => self.touch_sprite("starling:touch/stick"),
                 Target::Extra(i) => {
                     let skin = face_of(&config.extra[i].key).and_then(|f| f.skin.as_ref());
                     skin.map(|(sprite, _)| sprite.clone())
@@ -1420,7 +1420,7 @@ impl Game<'_> {
                 layout.stick_alpha
             };
             // TML's own look (packaging/touch), or a pack's, when the atlas has it.
-            let skin = |name: &str| self.mod_sprite(&format!("starling:touch/{name}"));
+            let skin = |name: &str| self.touch_sprite(&format!("starling:touch/{name}"));
             if layout.dpad {
                 // Bedrock's D-pad: four arrows, the one held lit; the middle holds nothing yet.
                 let a = layout.stick_alpha.max(0.35);
@@ -1916,7 +1916,7 @@ pub(super) fn custom_button_size(w: f32, h: f32) -> f32 {
 impl Game<'_> {
     /// The atlas key of a GUI sprite: `<namespace>:my_icon` (a pack's,
     /// `assets/<namespace>/textures/gui/sprites/my_icon.png`) or a plain path.
-    pub(super) fn mod_sprite(&self, sprite: &str) -> Option<String> {
+    pub(super) fn touch_sprite(&self, sprite: &str) -> Option<String> {
         let atlas = &self.gui.atlas;
         let (ns, path) = sprite.split_once(':').unwrap_or(("minecraft", sprite));
         [
@@ -1931,7 +1931,7 @@ impl Game<'_> {
 
     /// The player's own buttons on the touch controls: wide, what they do on them, in a column
     /// until they are placed.
-    pub(super) fn custom_touch_buttons(&self) -> Vec<(ModFace, touch::Place)> {
+    pub(super) fn custom_touch_buttons(&self) -> Vec<(CustomFace, touch::Place)> {
         let Some(config) = &self.touch.config else {
             return Vec::new();
         };
@@ -1944,7 +1944,7 @@ impl Game<'_> {
             .map(|(i, b)| {
                 let label: String = b.label().chars().take(14).collect();
                 let width = HudBatch::text_width(&self.gui.atlas, &label) + 10.0;
-                let sprite = |name: &str| self.mod_sprite(&format!("starling:touch/{name}"));
+                let sprite = |name: &str| self.touch_sprite(&format!("starling:touch/{name}"));
                 let own = |slot: u32| sprite(&format!("own_{slot}"));
                 let icon = |end: &str| {
                     let icon = b.icon.as_deref()?;
@@ -1964,7 +1964,7 @@ impl Game<'_> {
                     (None, Some(down)) => sprite("custom_blank").map(|up| (up, down)),
                     _ => None,
                 };
-                let face = ModFace {
+                let face = CustomFace {
                     key: format!("{}:{}", touch::CUSTOM_BUTTONS, b.id),
                     label,
                     icon: None,
@@ -1990,8 +1990,8 @@ impl Game<'_> {
     /// How one of the game's touch buttons looks now.
     pub(super) fn control_face(&self, button: Button) -> ControlFace {
         let name = button.id();
-        let skin = self.mod_sprite(&format!("starling:touch/{name}")).map(|s| {
-            let pressed = self.mod_sprite(&format!("starling:touch/{name}_pressed"));
+        let skin = self.touch_sprite(&format!("starling:touch/{name}")).map(|s| {
+            let pressed = self.touch_sprite(&format!("starling:touch/{name}_pressed"));
             (s, pressed)
         });
         ControlFace {

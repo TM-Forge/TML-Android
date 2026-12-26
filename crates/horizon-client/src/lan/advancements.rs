@@ -791,12 +791,12 @@ mod tests {
     #[test]
     fn a_recipe_with_an_unknown_ingredient_kind_stays_out_of_the_book() {
         let root = resources(
-            "mymod_kind",
+            "example_kind",
             &[(
-                "mymod_kind",
+                "example_kind",
                 r#"{"type":"minecraft:crafting_shaped",
                 "pattern":["X"],
-                "key":{"X":{"type":"mymod:x"}},
+                "key":{"X":{"type":"example:x"}},
                 "result":{"id":"minecraft:copper_ingot"}}"#,
             )],
         );
@@ -805,12 +805,12 @@ mod tests {
             !sync
                 .advancements
                 .recipes
-                .contains_key("minecraft:mymod_kind"),
+                .contains_key("minecraft:example_kind"),
             "the network copy drops the recipe"
         );
         assert!(
             sync.advancements
-                .book_entries("minecraft:mymod_kind", &sync, NOTIFY_AND_HIGHLIGHT)
+                .book_entries("minecraft:example_kind", &sync, NOTIFY_AND_HIGHLIGHT)
                 .is_empty()
         );
         let _ = std::fs::remove_dir_all(&root);

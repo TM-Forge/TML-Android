@@ -20,7 +20,7 @@ fn display_context_names_round_trip() {
 }
 
 #[test]
-fn a_mods_tint_source_is_untinted_and_an_unknown_vanilla_one_fails() {
+fn a_custom_tint_source_is_untinted_and_an_unknown_vanilla_one_fails() {
     let tint = |json: &str| TintSource::decode(&serde_json::from_str(json).unwrap());
     assert_eq!(
         tint(r#"{"type":"ae2:storage_cell_state"}"#).unwrap(),

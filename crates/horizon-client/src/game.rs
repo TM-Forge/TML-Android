@@ -379,7 +379,6 @@ use horizon_world::{
     },
     registry::BlockStateId,
 };
-pub use maps::{NativeMapDecoration, NativeMapInfo};
 use std::{
     cell::RefCell,
     collections::{HashMap, HashSet},
@@ -917,13 +916,8 @@ struct GameLevel<'w> {
     /// `Level.isClientSide`: a client's copy of the level (a guest of a LAN
     /// world, a window on its server thread, a dedicated server's client).
     client_side: bool,
-    /// Only the integrated or dedicated server dispatches native observations.
-    native_authoritative: bool,
-    native_player: Option<u128>,
     /// `Level.isDebug`: `setBlock` changes nothing.
     debug: bool,
-    native_sounds: &'w mut Vec<creatures::NativeSound>,
-    native_particles: &'w mut Vec<lan_particles::QueuedParticle>,
 }
 struct PlayerCollision {
     y: f64,
@@ -1073,14 +1067,10 @@ impl LevelAccess for GameLevel<'_> {
     }
     fn allow_hopper_pickup_item(&self, pos: BlockPos, item: &str, count: u32) -> bool {
         let mut cancel = false;
-        if self.native_authoritative {
-        }
-        !cancel
+                !cancel
     }
     fn observe_block_changed(&self, pos: BlockPos, old: BlockStateId, new: BlockStateId) {
-        if self.native_authoritative {
-        }
-    }
+            }
     fn observe_neighbor_changed(
         &self,
         pos: BlockPos,
@@ -1088,9 +1078,7 @@ impl LevelAccess for GameLevel<'_> {
         changed: horizon_world::level::BlockId,
         moved: bool,
     ) {
-        if self.native_authoritative {
-        }
-    }
+            }
     fn allow_spread(
         &self,
         kind: horizon_world::level::Spread,
@@ -1098,13 +1086,7 @@ impl LevelAccess for GameLevel<'_> {
         to: BlockPos,
     ) -> bool {
         let mut canceled = false;
-        if self.native_authoritative {
-            let kind = match kind {
-                horizon_world::level::Spread::Fluid => "fluid",
-                horizon_world::level::Spread::Fire => "fire",
-            };
-        }
-        !canceled
+                !canceled
     }
     fn allow_fluid_level_change(
         &self,
@@ -1114,61 +1096,41 @@ impl LevelAccess for GameLevel<'_> {
         to: i32,
     ) -> bool {
         let mut cancel = false;
-        if self.native_authoritative {
-        }
-        !cancel
+                !cancel
     }
     fn allow_block_ignite(&self, pos: BlockPos, cause: &'static str) -> bool {
         let mut cancel = false;
-        if self.native_authoritative {
-        }
-        !cancel
+                !cancel
     }
     fn allow_block_burn(&self, pos: BlockPos) -> bool {
         let mut cancel = false;
-        if self.native_authoritative {
-        }
-        !cancel
+                !cancel
     }
     fn allow_leaves_decay(&self, pos: BlockPos) -> bool {
         let mut cancel = false;
-        if self.native_authoritative {
-        }
-        !cancel
+                !cancel
     }
     fn allow_moisture_change(&self, pos: BlockPos, from: i32, to: i32) -> bool {
         let mut cancel = false;
-        if self.native_authoritative {
-        }
-        !cancel
+                !cancel
     }
     fn observe_sponge_absorb(&self, pos: BlockPos) {
-        if self.native_authoritative {
-        }
-    }
+            }
     fn allow_block_fade(&self, pos: BlockPos, from: BlockStateId, to: BlockStateId) -> bool {
         let mut cancel = false;
-        if self.native_authoritative {
-        }
-        !cancel
+                !cancel
     }
     fn allow_block_form(&self, pos: BlockPos, from: BlockStateId, to: BlockStateId) -> bool {
         let mut cancel = false;
-        if self.native_authoritative {
-        }
-        !cancel
+                !cancel
     }
     fn allow_note_play(&self, pos: BlockPos, instrument: &str, note: i32) -> bool {
         let mut cancel = false;
-        if self.native_authoritative {
-        }
-        !cancel
+                !cancel
     }
     fn allow_bell_ring(&self, pos: BlockPos) -> bool {
         let mut cancel = false;
-        if self.native_authoritative {
-        }
-        !cancel
+                !cancel
     }
     fn allow_cauldron_level_change(
         &self,
@@ -1178,9 +1140,7 @@ impl LevelAccess for GameLevel<'_> {
         reason: &'static str,
     ) -> bool {
         let mut cancel = false;
-        if self.native_authoritative {
-        }
-        !cancel
+                !cancel
     }
     fn allow_piston_move(
         &self,
@@ -1190,16 +1150,11 @@ impl LevelAccess for GameLevel<'_> {
         destroy: &[BlockPos],
     ) -> bool {
         let mut canceled = false;
-        if self.native_authoritative {
-            let step = direction.normal();
-        }
-        !canceled
+                !canceled
     }
     fn adjust_signal_source(&self, state: BlockStateId, vanilla: bool) -> bool {
         let mut source = vanilla;
-        if self.native_authoritative {
-        }
-        source
+                source
     }
     fn adjust_signal(
         &self,
@@ -1210,16 +1165,11 @@ impl LevelAccess for GameLevel<'_> {
         vanilla: i32,
     ) -> i32 {
         let mut signal = vanilla;
-        if self.native_authoritative {
-            let face = direction.opposite();
-        }
-        signal.clamp(0, 15)
+                signal.clamp(0, 15)
     }
     fn adjust_has_analog_output(&self, state: BlockStateId, vanilla: bool) -> bool {
         let mut output = vanilla;
-        if self.native_authoritative {
-        }
-        output
+                output
     }
     fn adjust_analog_output(
         &self,
@@ -1229,9 +1179,7 @@ impl LevelAccess for GameLevel<'_> {
         vanilla: i32,
     ) -> i32 {
         let mut output = vanilla;
-        if self.native_authoritative {
-        }
-        output.clamp(0, 15)
+                output.clamp(0, 15)
     }
     fn before_random_tick(
         &mut self,
@@ -1240,14 +1188,7 @@ impl LevelAccess for GameLevel<'_> {
         state: &mut BlockStateId,
         handled: &mut bool,
     ) {
-        if self.native_authoritative {
-            // Any block the hook writes moves the world's revision on.
-            let revision = self.world.revision;
-            if !*handled && self.world.revision != revision {
-                *state = self.block_state(pos);
             }
-        }
-    }
     fn before_tick_block(
         &mut self,
         ticks: &mut Ticks,
@@ -1255,14 +1196,7 @@ impl LevelAccess for GameLevel<'_> {
         state: &mut BlockStateId,
         handled: &mut bool,
     ) {
-        if self.native_authoritative {
-            // Any block the hook writes moves the world's revision on.
-            let revision = self.world.revision;
-            if !*handled && self.world.revision != revision {
-                *state = self.block_state(pos);
             }
-        }
-    }
     fn before_update_shape(
         &self,
         ticks: &mut Ticks,
@@ -1273,9 +1207,7 @@ impl LevelAccess for GameLevel<'_> {
         neighbour: BlockStateId,
         new: &mut Option<BlockStateId>,
     ) {
-        if self.native_authoritative {
-        }
-    }
+            }
     #[allow(clippy::option_option)]
     fn before_state_for_placement(
         &self,
@@ -1284,13 +1216,9 @@ impl LevelAccess for GameLevel<'_> {
         fluid: FluidState,
         answer: &mut Option<Option<BlockStateId>>,
     ) {
-        if self.native_authoritative {
-        }
-    }
+            }
     fn before_can_survive(&self, pos: BlockPos, state: BlockStateId, survives: &mut Option<bool>) {
-        if self.native_authoritative {
-        }
-    }
+            }
     fn before_may_place_on(
         &self,
         state: BlockStateId,
@@ -1298,9 +1226,7 @@ impl LevelAccess for GameLevel<'_> {
         ground_pos: BlockPos,
         may: &mut Option<bool>,
     ) {
-        if self.native_authoritative {
-        }
-    }
+            }
     fn is_client_side(&self) -> bool {
         self.client_side
     }
@@ -1312,22 +1238,14 @@ impl LevelAccess for GameLevel<'_> {
     }
     fn is_bonemeal_success(&mut self, pos: BlockPos, state: BlockStateId) -> bool {
         let mut success = false;
-        if self.native_authoritative {
-        }
-        success
+                success
     }
     fn perform_bonemeal(&mut self, ticks: &mut Ticks, pos: BlockPos, state: BlockStateId) {
-        if self.native_authoritative {
-        }
-    }
+            }
     fn before_fire_odds(&self, state: BlockStateId, odds: &mut Option<(i32, i32)>) {
-        if self.native_authoritative {
-        }
-    }
+            }
     fn before_smoke_source(&self, state: BlockStateId, smoke: &mut Option<bool>) {
-        if self.native_authoritative {
-        }
-    }
+            }
     fn world_surface(&self, x: i32, z: i32) -> i32 {
         self.world.world_surface(x, z, |s| self.facts.is_air(s))
     }
@@ -1659,9 +1577,6 @@ impl LevelAccess for GameLevel<'_> {
             event => self.events.push(event),
         }
     }
-    fn has_mod_block_entity(&self, _pos: BlockPos) -> bool {
-        false
-    }
     fn remove_block_entity(&mut self, pos: BlockPos, old: BlockStateId, side_effects: bool) -> u8 {
         self.remove_entity(pos, old, side_effects)
     }
@@ -1925,7 +1840,7 @@ impl UiResources {
                 })
             });
             let atlas = startup::time("ui.atlas", || {
-                HudAtlas::build_over_with_image(root, defaults, false)
+                HudAtlas::build_over(root, defaults)
             });
             let panorama = panorama
                 .join()
@@ -2100,9 +2015,8 @@ fn drop_whole_stack(modifiers: winit::keyboard::ModifiersState) -> bool {
 }
 
 /// The modifier `modifiers` stands for, as GLFW words it: `GLFW_MOD_SHIFT` 1,
-/// `GLFW_MOD_CONTROL` 2, `GLFW_MOD_ALT` 4,
-/// `GLFW_MOD_SUPER` 8 — the word a NeoForge listener reads off its event
-/// (`getModifiers`). The lock keys are not modifiers there.
+/// `GLFW_MOD_CONTROL` 2, `GLFW_MOD_ALT` 4, `GLFW_MOD_SUPER` 8. The lock keys
+/// are not modifiers there.
 fn glfw_modifiers(modifiers: winit::keyboard::ModifiersState) -> u32 {
     let mut bits = 0;
     if modifiers.shift_key() {
@@ -4197,7 +4111,6 @@ impl Game<'_> {
             .iter()
             .map(|b| point_box(b.at, 0.0, 0.0))
             .collect();
-        let native_authoritative = false;
         let mut level = GameLevel {
             redstone_experiments: self
                 .level
@@ -4254,17 +4167,12 @@ impl Game<'_> {
             random_tick_sections: &mut self.random_tick_sections,
             lid_openers: &self.lid_openers,
             client_side: self.remote.is_some(),
-            native_authoritative,
-            native_player: self.lan_acting_uuid,
             debug: self.world_debug,
-            native_sounds: &mut self.creatures.lan_sounds,
-            native_particles: &mut self.creatures.lan_particles,
         };
         let result = f(self.res.behaviours(), &mut level, &mut self.block_ticks);
         self.flush_spill();
         if self.lan.is_some() {
             self.flush_lan_particles();
-            self.flush_native_sounds();
         }
         result
     }
@@ -6247,12 +6155,6 @@ impl Game<'_> {
         {
             return Ok(true);
         }
-        // An item used over time: its Item.use, once a block item's useOn had
-        // its turn.
-        if !on_block && (info.block.is_none() || block_hit.is_none()) && self.start_mod_use(&stack)
-        {
-            return Ok(true);
-        }
         if (!on_block && self.use_potion_item(&stack)?)
             || ((!on_block || (spawn_egg && block_hit.is_some())) && self.throw_item(&stack)?)
         {
@@ -6688,10 +6590,6 @@ impl Game<'_> {
             self.tick_bundle(slot, ticks);
             return;
         }
-        if self.mod_use(&stack) {
-            self.tick_mod_use(slot, ticks, &stack);
-            return;
-        }
         let Some(consumable) = info.consumable.as_ref() else {
             self.using = None;
             return;
@@ -6768,9 +6666,6 @@ impl Game<'_> {
             "minecraft:trident" if release => self.release_trident(self.ticks_held(stack, ticks)),
             "minecraft:spyglass" if spyglass => self.stop_spyglass(),
             _ => {}
-        }
-        if release {
-            self.mod_release_using(stack, ticks);
         }
     }
     /// `ServerPlayerGameMode.tick` while a player digs: level event 2020 every
@@ -8202,11 +8097,7 @@ impl Game<'_> {
                 };
                 let at = [p.position.x, p.position.y, p.position.z];
                 // The health HUD rows come from the local layout.
-                let mut native_health_hud = None;
-                let draws = match native_health_hud {
-                    Some(draws) => draws,
-                    None => self.health_hud.layout(&inputs, wi, hi),
-                };
+                let draws = self.health_hud.layout(&inputs, wi, hi);
                 // The rows draw in one pass here, so the `player_health` layer
                 // stands for the armor, food and air rows too.
                 self.gui_layer("minecraft:player_health", &mut batch, |g, batch| {
@@ -19371,12 +19262,6 @@ fn gameplay_tables(
     let (facts, gameplay_projection) =
         BlockFacts::load_with_projection(root, assets.registry, &behaviour_json, parallel)
             .map_err(|e| e.to_string())?;
-    horizon_client::block_contact::set_mod_blocks(
-        facts
-            .states
-            .iter()
-            .any(|s| !s.name.starts_with("minecraft:")),
-    );
     drop(facts_step);
     progress.set(2);
     let (light, motion) = std::thread::scope(|scope| {
@@ -19730,7 +19615,7 @@ fn load_world_rest(
             return Ok(Default::default());
         }
         let mut renderer = BlockEntityRenderer::load_with_visibility(root, registry, visibility)?;
-        renderer.add_mod_signs(facts, registry);
+        renderer.add_custom_signs(facts, registry);
         Ok(renderer)
     };
     let load_animate = || -> Result<_> {
@@ -22201,7 +22086,7 @@ mod tests {
         } else {
             KeyCode::F4
         });
-        let mods = if cfg!(target_os = "macos") {
+        let held = if cfg!(target_os = "macos") {
             super_key
         } else {
             alt
@@ -22213,10 +22098,10 @@ mod tests {
             };
 
         // When enabled, close requests from shortcuts proceed normally.
-        assert!(!should_ignore(quit_shortcuts_enabled, mods, &keys));
+        assert!(!should_ignore(quit_shortcuts_enabled, held, &keys));
 
         // When disabled and the quit shortcut is held, close requests are ignored.
-        assert!(should_ignore(quit_shortcuts_disabled, mods, &keys));
+        assert!(should_ignore(quit_shortcuts_disabled, held, &keys));
 
         // When disabled but shortcut NOT held (e.g. 'X' button clicked), close request proceeds.
         assert!(!should_ignore(

@@ -505,8 +505,8 @@ impl LayoutConfig {
             });
         }
         // The extra buttons, those not offered now too (they keep their places).
-        if let Some(mods) = value["mods"].as_object() {
-            for (key, v) in mods.iter().filter(|(_, v)| v.is_object()).take(256) {
+        if let Some(extra) = value["extra"].as_object() {
+            for (key, v) in extra.iter().filter(|(_, v)| v.is_object()).take(256) {
                 let mut place = place(0.5, 0.5, 0.5);
                 read(v, &mut place, MIN_EXTRA_SIZE);
                 config.extra.push(Extra {
@@ -572,7 +572,7 @@ impl LayoutConfig {
             .iter()
             .map(|(b, p)| (b.id().to_owned(), entry(p)))
             .collect();
-        let mods: Map<String, Value> = self
+        let extra: Map<String, Value> = self
             .extra
             .iter()
             .map(|e| (e.key.clone(), entry(&e.place)))
@@ -617,7 +617,7 @@ impl LayoutConfig {
             "three_fingers": self.three_fingers,
             "stick": entry(&self.stick),
             "buttons": buttons,
-            "mods": mods,
+            "extra": extra,
             "custom": custom,
         });
         serde_json::to_string_pretty(&value).unwrap_or_default()
@@ -2105,11 +2105,11 @@ mod tests {
         config.extra = vec![
             extra(&format!("{CUSTOM_BUTTONS}:1")),
             extra(&format!("{CUSTOM_BUTTONS}:2")),
-            extra("some_mod:key"),
+            extra("example:key"),
         ];
         config.set_custom(vec![custom[1].clone()]);
         let kept: Vec<&str> = config.extra.iter().map(|e| e.key.as_str()).collect();
-        assert_eq!(kept, [&format!("{CUSTOM_BUTTONS}:2"), "some_mod:key"]);
+        assert_eq!(kept, [&format!("{CUSTOM_BUTTONS}:2"), "example:key"]);
     }
 
     #[test]
@@ -2573,7 +2573,7 @@ mod tests {
     }
 
     #[test]
-    fn mod_buttons_keep_the_place_the_player_gave_them() {
+    fn extra_buttons_keep_the_place_the_player_gave_them() {
         let (w, h) = (3200.0, 1440.0);
         let mut config = LayoutConfig::default();
         let wide = Shape::Wide(3.0);

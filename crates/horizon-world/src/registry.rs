@@ -258,7 +258,7 @@ impl<'t, 'r> BlockTable<'t, 'r> {
 
 /// A per-state table read from its file with its state identities checked
 /// while reading, so they never exist as a tree: for 190,000 states (a big
-/// modpack) that tree took 300-600 MB per table.
+/// pack collection) that tree took 300-600 MB per table.
 pub struct BlockTableFile<'r> {
     tag: Tag,
     registry: &'r BlockRegistry,

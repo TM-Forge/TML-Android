@@ -12,28 +12,28 @@ fn model_id(n: &ItemModelNode) -> &str {
 
 #[test]
 fn node_with_a_model_id_draws_that_model() {
-    let n = node(r#"{"type":"mod:thing","model":"mod:item/thing","tints":[{"type":"mod:tint"}]}"#)
+    let n = node(r#"{"type":"example:thing","model":"example:item/thing","tints":[{"type":"example:tint"}]}"#)
         .unwrap();
-    assert_eq!(model_id(&n), "mod:item/thing");
+    assert_eq!(model_id(&n), "example:item/thing");
     let ItemModelNode::Model(leaf) = n else {
         unreachable!()
     };
     assert_eq!(leaf.tints, vec![TintSource::Constant(-1)]);
-    let n = node(r#"{"type":"mod:thing","base_model":"mod:item/base"}"#).unwrap();
-    assert_eq!(model_id(&n), "mod:item/base");
-    let n = node(r#"{"type":"mod:thing","on_model":"mod:item/a"}"#).unwrap();
-    assert_eq!(model_id(&n), "mod:item/a");
+    let n = node(r#"{"type":"example:thing","base_model":"example:item/base"}"#).unwrap();
+    assert_eq!(model_id(&n), "example:item/base");
+    let n = node(r#"{"type":"example:thing","on_model":"example:item/a"}"#).unwrap();
+    assert_eq!(model_id(&n), "example:item/a");
 }
 
 #[test]
 fn node_with_a_nested_node_decodes_it() {
     let n = node(
-        r#"{"type":"neoforge:trimmed_armor","base_model":{"type":"minecraft:model","model":"mod:item/boots"}}"#,
+        r#"{"type":"neoforge:trimmed_armor","base_model":{"type":"minecraft:model","model":"example:item/boots"}}"#,
     )
     .unwrap();
-    assert_eq!(model_id(&n), "mod:item/boots");
+    assert_eq!(model_id(&n), "example:item/boots");
     let n = node(
-        r#"{"type":"mod:x","model":{"type":"mod:y","model":"mod:item/inner"},"transformation":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]}"#,
+        r#"{"type":"example:x","model":{"type":"example:y","model":"example:item/inner"},"transformation":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]}"#,
     )
     .unwrap();
     let ItemModelNode::Composite {
@@ -44,17 +44,17 @@ fn node_with_a_nested_node_decodes_it() {
         panic!("a transformation wraps the nested node")
     };
     assert!(transformation.is_some());
-    assert_eq!(model_id(&models[0]), "mod:item/inner");
+    assert_eq!(model_id(&models[0]), "example:item/inner");
 }
 
 #[test]
 fn node_with_nothing_usable_is_empty() {
     assert!(matches!(
-        node(r#"{"type":"mod:facade"}"#).unwrap(),
+        node(r#"{"type":"example:facade"}"#).unwrap(),
         ItemModelNode::Empty
     ));
     assert!(matches!(
-        node(r#"{"type":"mod:x","model":7}"#).unwrap(),
+        node(r#"{"type":"example:x","model":7}"#).unwrap(),
         ItemModelNode::Empty
     ));
     assert!(ClientItem::from_json(r#"{"model":{"type":"ae2:facade"}}"#).is_ok());
@@ -88,7 +88,7 @@ fn unknown_vanilla_names_still_fail() {
 #[test]
 fn condition_property_is_false() {
     let n = node(
-        r#"{"type":"minecraft:condition","property":"mod:flag",
+        r#"{"type":"minecraft:condition","property":"example:flag",
             "on_true":{"type":"minecraft:model","model":"a:yes"},
             "on_false":{"type":"minecraft:model","model":"a:no"}}"#,
     )
@@ -99,13 +99,13 @@ fn condition_property_is_false() {
 #[test]
 fn select_property_takes_the_fallback_or_nothing() {
     let n = node(
-        r#"{"type":"minecraft:select","property":"mod:level",
+        r#"{"type":"minecraft:select","property":"example:level",
             "cases":[{"when":"low","model":{"type":"minecraft:model","model":"a:low"}}],
             "fallback":{"type":"minecraft:model","model":"a:other"}}"#,
     )
     .unwrap();
     assert_eq!(model_id(&n), "a:other");
-    let n = node(r#"{"type":"minecraft:select","property":"mod:level","cases":[]}"#).unwrap();
+    let n = node(r#"{"type":"minecraft:select","property":"example:level","cases":[]}"#).unwrap();
     assert!(matches!(n, ItemModelNode::Empty));
 }
 
@@ -117,7 +117,7 @@ fn range_property_reads_zero() {
     let fallback = r#","fallback":{"type":"minecraft:model","model":"a:fb"}"#;
     let make = |entries: &[String], fallback: &str| {
         node(&format!(
-            r#"{{"type":"minecraft:range_dispatch","property":"mod:fill","entries":[{}]{fallback}}}"#,
+            r#"{{"type":"minecraft:range_dispatch","property":"example:fill","entries":[{}]{fallback}}}"#,
             entries.join(",")
         ))
         .unwrap()
@@ -140,10 +140,10 @@ fn range_property_reads_zero() {
 #[test]
 fn special_type_keeps_its_base_model() {
     let n = node(
-        r#"{"type":"minecraft:special","base":"mod:item/cube","model":{"type":"mod:energy_cube"}}"#,
+        r#"{"type":"minecraft:special","base":"example:item/cube","model":{"type":"example:energy_cube"}}"#,
     )
     .unwrap();
-    assert_eq!(model_id(&n), "mod:item/cube");
+    assert_eq!(model_id(&n), "example:item/cube");
     let n =
         node(r#"{"type":"minecraft:special","base":"a:b","model":{"type":"minecraft:shield"}}"#)
             .unwrap();
@@ -153,7 +153,7 @@ fn special_type_keeps_its_base_model() {
 #[test]
 fn fluid_container_draws_its_base_without_the_fluid() {
     let n = node(
-        r#"{"type":"neoforge:fluid_container","fluid":"mod:gas","cover_is_mask":false,"flip_gas":true,
+        r#"{"type":"neoforge:fluid_container","fluid":"example:gas","cover_is_mask":false,"flip_gas":true,
             "textures":{"base":"minecraft:item/bucket","fluid":"neoforge:item/mask/bucket_fluid"}}"#,
     )
     .unwrap();

@@ -13,7 +13,7 @@ impl NoiseSettings {
     }
     /// Vanilla's create helper checks the wrapped upper bound, then height
     /// alignment, then minimum alignment. JSON adds stricter field bounds.
-    /// The upper bound is TML's own (`MAX_LEVEL_TOP`), so a modded Overworld
+    /// The upper bound is TML's own (`MAX_LEVEL_TOP`), so a custom Overworld
     /// taller than vanilla's 2032 can be authored.
     pub fn create(min_y: i32, height: i32) -> Result<Self, DecodeError> {
         if min_y.wrapping_add(height) > horizon_core::position::MAX_LEVEL_TOP {

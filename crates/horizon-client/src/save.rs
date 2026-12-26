@@ -4523,7 +4523,6 @@ impl Level {
             if let Some(allow) = self.allow_commands {
                 map.insert("allowCommands".into(), Tag::Byte(i8::from(allow)));
             }
-            map.entry("WasModded".into()).or_insert(Tag::Byte(0));
             // lenientOptionalFieldOf("enabled_features", DEFAULT_FLAGS): the
             // tag is left out when the set is vanilla's default, so a
             // `["minecraft:vanilla"]`-only list does not reach the file.
@@ -7317,7 +7316,7 @@ mod tests {
     }
 
     #[test]
-    fn mod_attachments_save_in_horizons_namespace_only_when_some() {
+    fn attachments_save_in_horizons_namespace_only_when_some() {
         use horizon_world::attachments::Attachments;
         let root = std::env::temp_dir().join(format!("horizon-attach-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);

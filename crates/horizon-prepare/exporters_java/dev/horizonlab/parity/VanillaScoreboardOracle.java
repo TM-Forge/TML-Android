@@ -310,7 +310,7 @@ public final class VanillaScoreboardOracle {
                 board.removeObjective(o);
                 return new JsonPrimitive("ok");
             }
-            case "obj_mod": {
+            case "obj_custom": {
                 Objective o = board.getObjective(op.get("name").getAsString());
                 if (o == null) {
                     return new JsonPrimitive("missing");

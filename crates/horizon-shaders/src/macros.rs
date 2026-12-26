@@ -609,7 +609,7 @@ mod tests {
     }
 
     #[test]
-    fn distant_horizons_block_materials_are_defined_without_the_mod() {
+    fn distant_horizons_block_materials_are_defined_without_distant_horizons() {
         let m = Macros::standard();
         assert_eq!(m.get("DH_BLOCK_UNKNOWN"), Some("0"));
         assert_eq!(m.get("DH_BLOCK_LEAVES"), Some("1"));

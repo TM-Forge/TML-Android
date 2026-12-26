@@ -1817,7 +1817,7 @@ mod tests {
     }
 
     #[test]
-    fn spawner_mobs_write_the_mods_nbt() {
+    fn spawner_mobs_write_the_vanilla_nbt() {
         let s = spawner(json!({
             "mobs": [{"entity": {"id": "minecraft:skeleton", "Health": 30}, "weight": 2}],
             "delay": 10, "spawn_count": 2,

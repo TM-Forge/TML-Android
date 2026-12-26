@@ -342,7 +342,7 @@ mod tests {
     }
 
     #[test]
-    fn liquid_checks_read_the_mods_block() {
+    fn liquid_checks_read_the_custom_block() {
         let top = checks(json!({"liquid": "top"}));
         let lowest = checks(json!({"liquid": "lowest"}));
         let none = BTreeSet::new();

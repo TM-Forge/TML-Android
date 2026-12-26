@@ -435,9 +435,7 @@ impl GameLevel<'_> {
         if let Some(mut xp) = removal::break_experience(&mut self.world.random, &name)
             && self.rules.block_drops
         {
-            if self.native_authoritative {
-            }
-            let centre = [
+                        let centre = [
                 f64::from(pos.x) + 0.5,
                 f64::from(pos.y) + 0.5,
                 f64::from(pos.z) + 0.5,

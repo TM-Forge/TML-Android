@@ -1051,11 +1051,11 @@ mod tests {
         let overlay = horizon_world::loot::PackOverlay { files: &files };
         let tags = horizon_items::items::load_tags(&dir, "item", &overlay).unwrap();
         assert!(tags["pkg:both"].contains("pkg:from_pack"));
-        assert!(!tags["pkg:both"].contains("pkg:from_mod"));
+        assert!(!tags["pkg:both"].contains("pkg:from_custom"));
         // A path only the contribution has reaches the tables too.
         assert_eq!(
-            tags["pkg:mod_only"].iter().collect::<Vec<_>>(),
-            ["pkg:only_mod"]
+            tags["pkg:custom_only"].iter().collect::<Vec<_>>(),
+            ["pkg:only_custom"]
         );
         // The next load asks again: the new contribution, not the first's.
         let files = overlay_files(
@@ -1063,12 +1063,12 @@ mod tests {
             std::path::Path::new(""),
             true,
             &[],
-            vec![("tags/pkg:item/mod_only".to_owned(), tag("pkg:second_load"))],
+            vec![("tags/pkg:item/custom_only".to_owned(), tag("pkg:second_load"))],
         );
         let overlay = horizon_world::loot::PackOverlay { files: &files };
         let tags = horizon_items::items::load_tags(&dir, "item", &overlay).unwrap();
         assert_eq!(
-            tags["pkg:mod_only"].iter().collect::<Vec<_>>(),
+            tags["pkg:custom_only"].iter().collect::<Vec<_>>(),
             ["pkg:second_load"]
         );
         // A file that isn't JSON is skipped alone, not the whole load.
@@ -1078,13 +1078,13 @@ mod tests {
             true,
             &[],
             vec![
-                ("tags/pkg:item/mod_only".to_owned(), b"{not json".to_vec()),
+                ("tags/pkg:item/custom_only".to_owned(), b"{not json".to_vec()),
                 ("tags/pkg:item/good".to_owned(), tag("pkg:good")),
             ],
         );
         let overlay = horizon_world::loot::PackOverlay { files: &files };
         let tags = horizon_items::items::load_tags(&dir, "item", &overlay).unwrap();
-        assert!(!tags.contains_key("pkg:mod_only"));
+        assert!(!tags.contains_key("pkg:custom_only"));
         assert!(tags["pkg:good"].contains("pkg:good"));
         // With nothing contributed the overlay is the packs' own.
         assert_eq!(

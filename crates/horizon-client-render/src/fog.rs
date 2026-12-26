@@ -188,7 +188,7 @@ pub struct FogInputs<'a> {
     pub water_fog_color: [f32; 3],
     pub biome: u16,
     pub render_distance_chunks: i32,
-    /// Extend ordinary Overworld atmosphere for terrain beyond vanilla's range.
+    /// Extend every fog to the far terrain distance (LOD).
     pub distant_terrain: bool,
     /// The Cloud Distance option, in chunks.
     pub cloud_range_chunks: i32,
@@ -309,7 +309,7 @@ pub fn setup_fog(tables: &FogTables, state: &FogState, input: &FogInputs) -> Fog
         environmental_end: 1024.0,
         render_distance_start: 0.0,
         render_distance_end: rd,
-        sky_end: rd.min(512.0),
+        sky_end: rd,
         cloud_end: 2048.0,
     };
     match input.fog_type {
@@ -371,7 +371,7 @@ pub fn setup_fog(tables: &FogTables, state: &FogState, input: &FogInputs) -> Fog
             fog.environmental_start = sky.fog_start + -160.0 * state.rain_fog_multiplier;
             let min_end = sky.fog_end.min(96.0);
             fog.environmental_end = min_end.max(sky.fog_end + -256.0 * state.rain_fog_multiplier);
-            fog.sky_end = rd.min(512.0);
+            fog.sky_end = rd;
             fog.cloud_end = ((input.cloud_range_chunks * 16) as f32).min(sky.cloud_fog_end);
             if input.boss_world_fog {
                 fog.environmental_start = fog.environmental_start.min(10.0);
@@ -384,17 +384,19 @@ pub fn setup_fog(tables: &FogTables, state: &FogState, input: &FogInputs) -> Fog
     let span = (rd / 10.0).clamp(4.0, 64.0);
     fog.render_distance_start = rd - span;
     fog.render_distance_end = rd;
-    if input.distant_terrain
-        && input.skybox
-        && input.fog_type == FogType::Atmospheric
-        && input.blindness.is_none()
-        && input.darkness.is_none()
-        && !input.boss_world_fog
-        && sky.fog_end >= 1024.0
-    {
-        let scale = (rd / 1024.0).max(1.0);
-        fog.environmental_start *= scale;
-        fog.environmental_end *= scale;
+    if input.distant_terrain && fog.environmental_end > 0.0 && rd > fog.environmental_end {
+        // LOD terrain reaches `rd`: every fog (dimension, water, fluid, status
+        // effect, boss world fog) extends to it so nothing fades out before
+        // the far terrain does.
+        let old_end = fog.environmental_end;
+        let ratio = rd / old_end;
+        fog.environmental_start *= ratio;
+        fog.environmental_end = rd;
+        if fog.sky_end <= old_end + 1.0 {
+            fog.sky_end *= ratio;
+        } else {
+            fog.sky_end = fog.sky_end.max(rd);
+        }
     }
     fog
 }
@@ -613,7 +615,7 @@ mod tests {
         assert_eq!(fog.sky_end, 192.0);
     }
     #[test]
-    fn distant_atmosphere_extends_without_extending_environmental_overrides() {
+    fn distant_terrain_extends_every_fog_to_the_far_distance() {
         let sky = Sky {
             fog_end: 1024.,
             ..Sky::default()
@@ -625,23 +627,59 @@ mod tests {
         input.render_distance_chunks = 1024;
         input.distant_terrain = true;
         let fog = setup_fog(&tables, &FogState::default(), &input);
-        assert_eq!(fog.environmental_end, 16384.);
+        assert_eq!((fog.environmental_end, fog.sky_end), (16384., 16384.));
+        // Water, darkness, boss world fog, the fluids and blindness all reach
+        // the far distance when distant terrain is on.
         input.fog_type = FogType::Water;
         assert_eq!(
             setup_fog(&tables, &FogState::default(), &input).environmental_end,
-            24.
+            16384.
         );
         input.fog_type = FogType::Atmospheric;
         input.darkness = Some(1.);
         assert_eq!(
             setup_fog(&tables, &FogState::default(), &input).environmental_end,
-            15.
+            16384.
         );
         input.darkness = None;
         input.boss_world_fog = true;
         assert_eq!(
             setup_fog(&tables, &FogState::default(), &input).environmental_end,
-            96.
+            16384.
+        );
+        input.boss_world_fog = false;
+        for fog_type in [FogType::Lava, FogType::PowderSnow] {
+            input.fog_type = fog_type;
+            assert_eq!(
+                setup_fog(&tables, &FogState::default(), &input).environmental_end,
+                16384.
+            );
+        }
+        input.fog_type = FogType::Atmospheric;
+        input.blindness = Some((0, true));
+        assert_eq!(
+            setup_fog(&tables, &FogState::default(), &input).environmental_end,
+            16384.
+        );
+        // The Nether's and End's own short fog follows LOD too.
+        let nether = Sky {
+            fog_end: 96.,
+            ..Sky::default()
+        };
+        let mut other = inputs(&nether);
+        other.render_distance_chunks = 1024;
+        other.distant_terrain = true;
+        other.skybox = false;
+        assert_eq!(
+            setup_fog(&tables, &FogState::default(), &other).environmental_end,
+            16384.
+        );
+        // The sky fog follows the render distance past 512 blocks.
+        let mut far = inputs(&sky);
+        far.render_distance_chunks = 128;
+        assert_eq!(
+            setup_fog(&tables, &FogState::default(), &far).sky_end,
+            2048.
         );
     }
     #[test]

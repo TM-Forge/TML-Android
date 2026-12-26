@@ -18,7 +18,6 @@ ORIGINAL_ANDROID = {
     "packaging/android/java/io/github/juanluci/starling/StartupRecovery.java",
     "packaging/android/java/io/github/juanluci/starling/TextMirror.java",
     "packaging/android/java/io/github/juanluci/starling/UpdateProvider.java",
-    "packaging/android/java/io/github/juanluci/starling/NativeMods.java",
     "packaging/android/java/io/github/juanluci/starling/WorkService.java",
     "packaging/android/java/io/github/juanluci/starling/HorizonImport.java",
     "packaging/android/java/io/github/juanluci/starling/GameFolder.java",

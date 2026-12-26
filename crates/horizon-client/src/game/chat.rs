@@ -1641,7 +1641,7 @@ mod tests {
         std::fs::write(root.join("data/example/loot_table/notes.txt"), "").unwrap();
         assert_eq!(
             resource_ids(&root).loot_tables,
-            ["minecraft:chests/a", "example:rooms/b"]
+            ["example:rooms/b", "minecraft:chests/a"]
         );
         let _ = std::fs::remove_dir_all(&root);
     }

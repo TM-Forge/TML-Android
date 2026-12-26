@@ -31,8 +31,6 @@ struct Globals {
     dynamic_lights: array<vec4<f32>, 16>,
     colored_lights: array<vec4<f32>, 32>,
     colored_count: vec4<u32>,
-    emissive_layers: array<vec4<u32>, 128>,
-    emissive_count: vec4<u32>,
     // The sunrise fan's 16 triangles (gfx/sunrise_fan.rs): xyz the apex weight's normal, w the
     // triangle's volume with the camera; then each rim vertex's normal against the apex.
     sunrise_fan: array<vec4<f32>, 32>,
@@ -219,7 +217,6 @@ struct TerrainOut {
     @location(8) visibility: f32,
     // The camera-relative height, for the water mirror's cut at the plane.
     @location(9) height: f32,
-    @location(10) @interpolate(flat) emissive_layer: u32,
 }
 // Whether a fading tile or section leaves this pixel out (gfx/lod.rs's
 // `fade_code`, `fade_out_code`). It fades in, or out, chunk by chunk: each
@@ -427,19 +424,6 @@ fn terrain_vertex(position: vec3<f32>, uv: vec2<f32>, layer: u32, color: vec4<f3
     out.local = position;
     out.uv = uv;
     out.layer = layer;
-    out.emissive_layer = 0xffffffffu;
-    // The pairs are sorted by base layer: stop at the first past this one.
-    let sprite_layer = layer & 0x7fffu;
-    for (var i = 0u; i < min(globals.emissive_count.x, 128u); i++) {
-        let pair = globals.emissive_layers[i];
-        if pair.x == sprite_layer {
-            out.emissive_layer = pair.y;
-            break;
-        }
-        if pair.x > sprite_layer {
-            break;
-        }
-    }
     let block = max(f32(light.y), dynamic_block_light(pos));
     out.color = vec4(color.rgb, 1.0) * sample_lightmap(f32(light.x) / 16.0, block / 16.0);
     out.scene = vec2(block / 16.0, f32(light.x) / 16.0);
@@ -524,13 +508,6 @@ fn hdr_mark(tier: u32, y: f32) -> f32 {
         color = mix(globals.fog_color * vec4(1.0, 1.0, 1.0, color.a), color, in.visibility);
     }
     if color.a < CUTOUT_ALPHA && (in.layer & 0x8000u) == 0u { discard; }
-    if in.emissive_layer != 0xffffffffu {
-        var mask = sprite(in.uv, in.emissive_layer & 0x7fffffffu);
-        if (in.emissive_layer & 0x80000000u) != 0u {
-            mask.a = select(0.0, 1.0, mask.a >= 0.1);
-        }
-        return apply_fog(vec4(mix(color.rgb, mask.rgb, mask.a), 1.0), in.spherical, in.cylindrical);
-    }
     return apply_fog(vec4(color.rgb, 1.0), in.spherical, in.cylindrical);
 }
 // `fs_solid` for a frame without HDR output: the frame's alpha carries only HDR marks
@@ -545,13 +522,6 @@ fn hdr_mark(tier: u32, y: f32) -> f32 {
         color = mix(globals.fog_color * vec4(1.0, 1.0, 1.0, color.a), color, in.visibility);
     }
     if color.a < CUTOUT_ALPHA && (in.layer & 0x8000u) == 0u { discard; }
-    if in.emissive_layer != 0xffffffffu {
-        var mask = sprite(in.uv, in.emissive_layer & 0x7fffffffu);
-        if (in.emissive_layer & 0x80000000u) != 0u {
-            mask.a = select(0.0, 1.0, mask.a >= 0.1);
-        }
-        return apply_fog(vec4(mix(color.rgb, mask.rgb, mask.a), 1.0), in.spherical, in.cylindrical);
-    }
     return apply_fog(vec4(color.rgb, 1.0), in.spherical, in.cylindrical);
 }
 fn solid_color(in: TerrainOut) -> vec4<f32> {
@@ -593,14 +563,6 @@ fn solid_finish(in: TerrainOut, texel: vec4<f32>, color: vec4<f32>) -> vec4<f32>
         if whole || y >= t.r {
             emissive = hdr_mark(tier, y * (1.0 - fogged));
         }
-    }
-    if in.emissive_layer != 0xffffffffu {
-        // The high bit: an OptiFine overlay, drawn cutout (opaque where alpha >= 0.1).
-        var mask = sprite(in.uv, in.emissive_layer & 0x7fffffffu);
-        if (in.emissive_layer & 0x80000000u) != 0u {
-            mask.a = select(0.0, 1.0, mask.a >= 0.1);
-        }
-        return apply_fog(vec4(mix(color.rgb, mask.rgb, mask.a), mix(emissive, hdr_mark(3u, 1.0), mask.a)), in.spherical, in.cylindrical);
     }
     return apply_fog(vec4(color.rgb, emissive), in.spherical, in.cylindrical);
 }

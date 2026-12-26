@@ -16,7 +16,6 @@ struct Scene {
     /// Far enough for fog and the fade-in, with fog set.
     far: bool,
     colored_light: bool,
-    emissive_overlay: bool,
     /// `Options.textureFiltering`.
     filtering: f32,
     /// A 16x16 sprite with holes; else one texel.
@@ -28,7 +27,6 @@ struct Scene {
 const PLAIN: Scene = Scene {
     far: false,
     colored_light: false,
-    emissive_overlay: false,
     filtering: 0.0,
     textured: false,
     alpha: 255,
@@ -46,10 +44,6 @@ fn scenes(w: f32) -> Vec<Scene> {
             Scene {
                 far: true,
                 colored_light: true,
-                ..scene
-            },
-            Scene {
-                emissive_overlay: true,
                 ..scene
             },
             Scene {
@@ -249,11 +243,6 @@ impl Gpu {
         };
         if scene.colored_light {
             count("colored_count", 1);
-        }
-        if scene.emissive_overlay {
-            // The first pair: layer 0 over itself.
-            count("emissive_layers", 0);
-            count("emissive_count", 1);
         }
         bytes
     }

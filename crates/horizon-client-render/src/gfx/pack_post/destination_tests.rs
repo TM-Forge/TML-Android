@@ -455,7 +455,6 @@ fn fixture_frame(hud: &HudBatch) -> Frame<'_> {
         static_block_entity_stats: crate::block_entity_render::StaticCacheFrameStats::default(),
         entity_motion: &[],
         colored_lights: &[],
-        emissive_layers: &[],
         shadow_only: &[],
         entity_spans: &[],
         skin: None,

@@ -58,7 +58,6 @@ pub mod mipmap;
 pub mod model_library;
 pub mod models;
 pub mod multiline_edit;
-pub mod native_emissive;
 pub mod offline_name;
 pub mod options_file;
 pub mod options_fixes;

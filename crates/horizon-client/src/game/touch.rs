@@ -921,7 +921,7 @@ impl Game<'_> {
             // Chat comes up with the keyboard down — a tap on its line raises it
             // (`keyboard_after_tap`) instead of every chat opening covering the screen.
             // The other screens made for typing open it with them.
-            self.touch.wanted = matches!(context, Some("sign" | "book" | "command" | "mod"));
+            self.touch.wanted = matches!(context, Some("sign" | "book" | "command"));
             // The finger that opened it lifts on the new screen: that is not a tap beside its field.
             if self.touch.wanted {
                 self.touch.tap_from = None;

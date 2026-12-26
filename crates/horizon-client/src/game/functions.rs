@@ -133,7 +133,7 @@ pub(super) fn overlay_files(
         return files;
     }
     // A path's contributed files in contribution order, under the pack files.
-    let mut mods: std::collections::BTreeMap<String, Vec<Vec<u8>>> = Default::default();
+    let mut extra: std::collections::BTreeMap<String, Vec<Vec<u8>>> = Default::default();
     for (path, bytes) in contributed {
         // One bad file would fail its whole table and drop the world's pack
         // content with it, so it is skipped alone: every kind is JSON.
@@ -141,10 +141,10 @@ pub(super) fn overlay_files(
             log::warn!("TML: data pack file {path} is not JSON, skipped: {e}");
             continue;
         }
-        mods.entry(path).or_default().push(bytes);
+        extra.entry(path).or_default().push(bytes);
     }
     for (path, versions) in files.iter_mut() {
-        let Some(under) = mods.remove(path.as_str()) else {
+        let Some(under) = extra.remove(path.as_str()) else {
             continue;
         };
         let mut merged = under;
@@ -152,7 +152,7 @@ pub(super) fn overlay_files(
         *versions = merged;
     }
     // The paths only a contribution has.
-    files.extend(mods);
+    files.extend(extra);
     files
 }
 

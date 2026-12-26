@@ -287,10 +287,10 @@ fn region_names_and_dimension_folders() {
     let base = Path::new("w");
     assert_eq!(
         dimension_path(base, "example:sky"),
-        Path::new("w/dimensions/mod/sky")
+        Path::new("w/dimensions/example/sky")
     );
     let world = TempWorld::new("dims");
-    fs::create_dir_all(world.0.join("dimensions/mod/sky")).unwrap();
+    fs::create_dir_all(world.0.join("dimensions/example/sky")).unwrap();
     assert_eq!(
         world_dimensions(&world.0),
         [OVERWORLD, NETHER, END, "example:sky"]

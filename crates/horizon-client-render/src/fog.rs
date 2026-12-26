@@ -309,7 +309,7 @@ pub fn setup_fog(tables: &FogTables, state: &FogState, input: &FogInputs) -> Fog
         environmental_end: 1024.0,
         render_distance_start: 0.0,
         render_distance_end: rd,
-        sky_end: rd,
+        sky_end: rd.min(512.0),
         cloud_end: 2048.0,
     };
     match input.fog_type {
@@ -371,7 +371,7 @@ pub fn setup_fog(tables: &FogTables, state: &FogState, input: &FogInputs) -> Fog
             fog.environmental_start = sky.fog_start + -160.0 * state.rain_fog_multiplier;
             let min_end = sky.fog_end.min(96.0);
             fog.environmental_end = min_end.max(sky.fog_end + -256.0 * state.rain_fog_multiplier);
-            fog.sky_end = rd;
+            fog.sky_end = rd.min(512.0);
             fog.cloud_end = ((input.cloud_range_chunks * 16) as f32).min(sky.cloud_fog_end);
             if input.boss_world_fog {
                 fog.environmental_start = fog.environmental_start.min(10.0);
@@ -392,11 +392,10 @@ pub fn setup_fog(tables: &FogTables, state: &FogState, input: &FogInputs) -> Fog
         let ratio = rd / old_end;
         fog.environmental_start *= ratio;
         fog.environmental_end = rd;
-        if fog.sky_end <= old_end + 1.0 {
-            fog.sky_end *= ratio;
-        } else {
-            fog.sky_end = fog.sky_end.max(rd);
-        }
+        // Keep the sky's fog reach at vanilla's 512-block cap: the sky disc
+        // reaches the fog colour at its horizon, so the sky and the far fog
+        // join with one colour instead of two.
+        fog.sky_end = fog.sky_end.min(512.0);
     }
     fog
 }
@@ -627,7 +626,7 @@ mod tests {
         input.render_distance_chunks = 1024;
         input.distant_terrain = true;
         let fog = setup_fog(&tables, &FogState::default(), &input);
-        assert_eq!((fog.environmental_end, fog.sky_end), (16384., 16384.));
+        assert_eq!((fog.environmental_end, fog.sky_end), (16384., 512.));
         // Water, darkness, boss world fog, the fluids and blindness all reach
         // the far distance when distant terrain is on.
         input.fog_type = FogType::Water;
@@ -674,12 +673,12 @@ mod tests {
             setup_fog(&tables, &FogState::default(), &other).environmental_end,
             16384.
         );
-        // The sky fog follows the render distance past 512 blocks.
+        // The sky fog stays at vanilla's 512-block cap even past that range.
         let mut far = inputs(&sky);
         far.render_distance_chunks = 128;
         assert_eq!(
             setup_fog(&tables, &FogState::default(), &far).sky_end,
-            2048.
+            512.
         );
     }
     #[test]
